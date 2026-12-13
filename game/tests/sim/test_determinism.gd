@@ -2,7 +2,8 @@ extends GutTest
 ## Determinism: the same seed and commands always produce the same state, independent of
 ## frame rate; replays reproduce runs. (Golden-seed hashes across builds come later, in tests/golden.)
 
-const TICKS: int = 9000 # 5 minutes at 30 Hz: longer than any run
+const TICKS: int = 3000 # 100 s at 30 Hz with a full greybox army
+const RUN_PATH := "res://data/runs/greybox_run.tres"
 
 
 ## Deterministic "bot": weaves across the lane with occasional ability taps.
@@ -13,10 +14,11 @@ func _bot_command(tick: int, rng: SeededRng) -> InputCommand:
 
 
 func _play(seed_value: int, bot_seed: int) -> GameSim:
-	var sim := GameSim.new(seed_value)
+	var sim := GameSim.new(seed_value, load(RUN_PATH) as RunDef)
 	var bot := SeededRng.new(bot_seed)
 	var held: int = 0
 	for t in TICKS:
+		_army_script(sim, t)
 		var c := _bot_command(t, bot)
 		if c.steer_x != -1:
 			held = c.steer_x
@@ -77,3 +79,14 @@ func test_replay_from_log_matches_live_run() -> void:
 	for t in log_.length():
 		again.step(log_.command_at(t, c2))
 	assert_eq(again.state_hash(), sim.state_hash())
+
+
+## Gate-like army changes at fixed ticks (stands in for gates until G10).
+func _army_script(sim: GameSim, t: int) -> void:
+	var wb := sim.warband
+	var at := Vector2(sim.anchor_x, sim.anchor_z)
+	match t:
+		300: wb.add_units(1, 30, at)
+		700: wb.multiply(-1, 2.0, at)
+		1100: wb.promote(1, 2, 3)
+		1500: wb.remove_units(25)

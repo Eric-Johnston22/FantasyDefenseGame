@@ -34,16 +34,16 @@ var _pending_ability: int = InputCommand.NO_ABILITY
 
 
 ## Starts a new live run. Records commands unless `record` is false.
-func start(seed_value: int, cfg: RunConfig = null, record: bool = true) -> void:
-	sim = GameSim.new(seed_value, cfg)
+func start(seed_value: int, run_def: RunDef = null, record: bool = true) -> void:
+	sim = GameSim.new(seed_value, run_def)
 	recording = CommandLog.new(seed_value) if record else null
 	playback = null
 	_reset_clock()
 
 
-## Replays a recorded run with the same config it was recorded with.
-func start_playback(log_: CommandLog, cfg: RunConfig = null) -> void:
-	sim = GameSim.new(log_.run_seed, cfg)
+## Replays a recorded run with the same content it was recorded with.
+func start_playback(log_: CommandLog, run_def: RunDef = null) -> void:
+	sim = GameSim.new(log_.run_seed, run_def)
 	recording = null
 	playback = log_
 	_reset_clock()

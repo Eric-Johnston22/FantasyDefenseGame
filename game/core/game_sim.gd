@@ -20,11 +20,15 @@ const STREAM_SPAWN: int = 2
 const STREAM_GATES: int = 3
 const STREAM_BOONS: int = 4
 const STREAM_COMBAT: int = 5
+const STREAM_ARMY: int = 6
 
+## Content for this run (null in bare unit tests: default config, empty army).
+var run: RunDef
 var config: RunConfig
 var run_seed: int = 0
 var tick: int = 0
 var events := SimEvents.new()
+var warband: Warband
 
 ## Gameplay RNG streams (cosmetic randomness never comes from here).
 var combat_rng: SeededRng
@@ -47,12 +51,21 @@ var ability_request: int = InputCommand.NO_ABILITY
 var _steer_k: float = 0.0
 
 
-func _init(seed_value: int, cfg: RunConfig = null) -> void:
-	config = cfg if cfg != null else RunConfig.new()
+func _init(seed_value: int, run_def: RunDef = null) -> void:
+	run = run_def
+	config = run.config if run != null and run.config != null else RunConfig.new()
 	run_seed = seed_value
 	combat_rng = SeededRng.new(SeededRng.derive(seed_value, STREAM_COMBAT))
 	boon_rng = SeededRng.new(SeededRng.derive(seed_value, STREAM_BOONS))
 	_steer_k = 1.0 - exp(-config.steer_sharpness * DT)
+	warband = Warband.new(GameSim.collect_unit_types(run), config, SeededRng.new(SeededRng.derive(seed_value, STREAM_ARMY)))
+	if run != null:
+		if run.hero != null:
+			warband.spawn(warband.type_index(run.hero), Vector2.ZERO)
+		for u: UnitDef in run.starting_units:
+			for k in run.starting_units[u]:
+				warband.spawn(warband.type_index(u), Vector2.ZERO)
+		warband.snap_to_formation(Vector2.ZERO)
 
 
 ## Advances the simulation by exactly one tick (DT seconds) using `cmd`.
@@ -71,6 +84,9 @@ func step(cmd: InputCommand) -> void:
 	anchor_x = clampf(anchor_x, -config.steer_limit, config.steer_limit)
 	anchor_z -= config.run_speed * DT
 	distance += config.run_speed * DT
+
+	# 3. Crowd: units follow their formation slots around the anchor.
+	warband.step(DT, Vector2(anchor_x, anchor_z), config.run_speed)
 
 	# 12. End of tick.
 	tick += 1
@@ -93,4 +109,28 @@ func state_hash() -> String:
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(PackedInt64Array([run_seed, tick, combat_rng.state, boon_rng.state, ability_request]).to_byte_array())
 	ctx.update(PackedFloat64Array([anchor_x, anchor_z, prev_anchor_x, prev_anchor_z, steer_target_x, distance]).to_byte_array())
+	ctx.update(warband.hash_bytes())
 	return ctx.finish().hex_encode()
+
+
+## Every unit type a run can field, in a stable order: hero, starting units, then any type a gate
+## can add or promote into. The warband's per-type tables (and the presenter's meshes) use this order.
+static func collect_unit_types(run_def: RunDef) -> Array[UnitDef]:
+	var out: Array[UnitDef] = []
+	if run_def == null:
+		return out
+	var add := func(u: UnitDef) -> void:
+		while u != null and not out.has(u):
+			out.append(u)
+			u = u.promotes_to
+	add.call(run_def.hero)
+	for u: UnitDef in run_def.starting_units:
+		add.call(u)
+	for s in run_def.segments:
+		for r in s.gate_rows:
+			for g: GateDef in [r.left, r.right]:
+				if g != null:
+					add.call(g.unit)
+					if g.flip_to != null:
+						add.call(g.flip_to.unit)
+	return out

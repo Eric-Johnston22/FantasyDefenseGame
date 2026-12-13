@@ -13,3 +13,17 @@ extends Resource
 @export var steer_sharpness: float = 10.0
 ## Cap on sideways speed, metres per second.
 @export var steer_max_speed: float = 14.0
+
+@export_group("Formation")
+## Distance between neighbouring units in the formation grid, metres.
+@export_range(0.3, 3.0, 0.05, "suffix:m") var formation_spacing: float = 0.9
+## Gap between bands (front / mid / back), metres.
+@export_range(0.0, 5.0, 0.05, "suffix:m") var band_gap: float = 0.6
+## Distance from the hero back to the first row of the front band, metres.
+@export_range(0.0, 5.0, 0.05, "suffix:m") var hero_gap: float = 1.2
+## Widest a band gets before it grows deeper instead (9 x 0.9 m = about 8 m).
+@export_range(1, 30) var max_cols: int = 9
+## How hard units pull toward their slot (1/s). Higher = tighter, less "flow".
+@export_range(0.5, 20.0, 0.1) var catchup_gain: float = 5.0
+@export_range(1.0, 60.0, 0.5, "suffix:m/s") var unit_max_speed: float = 18.0
+@export_range(1.0, 400.0, 1.0, "suffix:m/s²") var unit_max_accel: float = 80.0
