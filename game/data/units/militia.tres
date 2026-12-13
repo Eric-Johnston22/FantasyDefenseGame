@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="UnitDef" format=3]
+
+[ext_resource type="Resource" path="res://data/units/knight.tres" id="1_x0c0g"]
+[ext_resource type="Script" path="res://data/defs/unit_def.gd" id="2_h73mq"]
+
+[resource]
+script = ExtResource("2_h73mq")
+id = &"militia"
+display_name = "Militia"
+max_hp = 20
+damage = 4
+promotes_to = ExtResource("1_x0c0g")
+tint = Color(0.75, 0.6, 0.4, 1)

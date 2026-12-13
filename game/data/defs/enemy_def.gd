@@ -1,0 +1,41 @@
+class_name EnemyDef
+extends Resource
+## A horde enemy or boss type. Read-only at runtime. Counter rules are data, so the generator
+## and validator can guarantee each threat has an answer on the road.
+
+enum Trait { NONE = 0, FLYING = 1, REGEN = 2, REASSEMBLE = 4, SHIELD_FRONT = 8, CONVERTS = 16 }
+
+@export var id: StringName = &""
+@export var display_name: String = ""
+@export_range(1, 999999) var max_hp: int = 5
+@export_range(0, 9999) var damage: int = 1
+@export_range(0.05, 10.0, 0.05, "suffix:/s") var attacks_per_sec: float = 1.0
+@export_range(0.0, 40.0, 0.1, "suffix:m") var attack_range: float = 1.2
+@export_range(0.0, 20.0, 0.1, "suffix:m/s") var speed: float = 3.0
+@export_range(0.05, 6.0, 0.05, "suffix:m") var radius: float = 0.3
+@export_flags("Flying", "Regen", "Reassemble", "ShieldFront", "Converts") var traits: int = 0
+## Elements that counter this enemy's trait (fire stops troll regen, fire/holy stop reassembly).
+@export var countered_by: Array[RuneDef.Element] = []
+@export var is_boss: bool = false
+
+@export_group("Regen")
+@export_range(0.0, 9999.0, 0.5, "suffix:HP/s") var regen_per_sec: float = 0.0
+## Regen stays off this long after a hit from a countering element.
+@export_range(0.0, 30.0, 0.1, "suffix:s") var regen_suppress_s: float = 0.0
+
+@export_group("Reassemble")
+@export_range(0.0, 30.0, 0.1, "suffix:s") var reassemble_delay_s: float = 0.0
+@export_range(0.0, 1.0, 0.05) var reassemble_chance: float = 0.0
+@export_range(0, 10) var reassemble_max: int = 0
+
+@export_group("Cleave")
+## Melee hits up to this many targets in an arc (1 = single target).
+@export_range(1, 20) var cleave_targets: int = 1
+@export_range(0.0, 10.0, 0.1, "suffix:m") var cleave_arc_m: float = 0.0
+
+@export_group("Visuals")
+@export var tint: Color = Color(1.0, 0.3, 0.25)
+
+
+func has_trait(t: Trait) -> bool:
+	return (traits & t) != 0

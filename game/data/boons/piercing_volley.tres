@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="BoonDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/boon_def.gd" id="1_tnk73"]
+
+[resource]
+script = ExtResource("1_tnk73")
+id = &"piercing_volley"
+display_name = "Piercing Volley"
+description = "Arrows pierce 1 extra enemy."
+effect = 2
+value = 1.0

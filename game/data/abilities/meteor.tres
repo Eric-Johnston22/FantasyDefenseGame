@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="AbilityDef" format=3]
+
+[ext_resource type="Resource" path="res://data/runes/fire.tres" id="1_w8a4y"]
+[ext_resource type="Script" path="res://data/defs/ability_def.gd" id="2_df23l"]
+
+[resource]
+script = ExtResource("2_df23l")
+id = &"meteor"
+display_name = "Meteor"
+applies_rune = ExtResource("1_w8a4y")

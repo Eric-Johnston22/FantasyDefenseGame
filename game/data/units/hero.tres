@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UnitDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/unit_def.gd" id="1_4gjm7"]
+
+[resource]
+script = ExtResource("1_4gjm7")
+id = &"hero"
+display_name = "Hero"
+max_hp = 300
+damage = 20
+attack_range = 3.0
+radius = 0.45
+is_hero = true
+tint = Color(0.95, 0.8, 0.25, 1)

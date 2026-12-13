@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="BoonDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/boon_def.gd" id="1_nm1ly"]
+
+[resource]
+script = ExtResource("1_nm1ly")
+id = &"kindling"
+display_name = "Kindling"
+description = "Burning enemies take +50% damage."
+value = 50.0

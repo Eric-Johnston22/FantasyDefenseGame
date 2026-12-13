@@ -1,0 +1,94 @@
+[gd_resource type="Resource" script_class="SegmentDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/encounter_def.gd" id="1_by5o8"]
+[ext_resource type="Script" path="res://data/defs/spawn_group_def.gd" id="2_mwcgv"]
+[ext_resource type="Resource" path="res://data/enemies/goblin.tres" id="3_rqnj7"]
+[ext_resource type="Script" path="res://data/defs/gate_row_def.gd" id="4_ypqkp"]
+[ext_resource type="Script" path="res://data/defs/gate_def.gd" id="5_fosr7"]
+[ext_resource type="Resource" path="res://data/units/militia.tres" id="6_fc6vp"]
+[ext_resource type="Resource" path="res://data/units/archer.tres" id="7_fwrt1"]
+[ext_resource type="Script" path="res://data/defs/segment_def.gd" id="8_gsuwi"]
+
+[sub_resource type="Resource" id="Resource_01152"]
+script = ExtResource("2_mwcgv")
+enemy = ExtResource("3_rqnj7")
+count = 20
+
+[sub_resource type="Resource" id="Resource_xnbyb"]
+script = ExtResource("1_by5o8")
+at_m = 120.0
+groups = Array[ExtResource("2_mwcgv")]([SubResource("Resource_01152")])
+
+[sub_resource type="Resource" id="Resource_6pwbv"]
+script = ExtResource("2_mwcgv")
+enemy = ExtResource("3_rqnj7")
+count = 25
+
+[sub_resource type="Resource" id="Resource_jh08w"]
+script = ExtResource("1_by5o8")
+at_m = 250.0
+groups = Array[ExtResource("2_mwcgv")]([SubResource("Resource_6pwbv")])
+
+[sub_resource type="Resource" id="Resource_1n57i"]
+script = ExtResource("5_fosr7")
+unit = ExtResource("6_fc6vp")
+amount = 10.0
+
+[sub_resource type="Resource" id="Resource_ayejn"]
+script = ExtResource("5_fosr7")
+unit = ExtResource("7_fwrt1")
+amount = 5.0
+
+[sub_resource type="Resource" id="Resource_4ugjj"]
+script = ExtResource("4_ypqkp")
+at_m = 60.0
+left = SubResource("Resource_1n57i")
+right = SubResource("Resource_ayejn")
+
+[sub_resource type="Resource" id="Resource_ppaj2"]
+script = ExtResource("5_fosr7")
+op = 2
+amount = 2.0
+
+[sub_resource type="Resource" id="Resource_k0v1n"]
+script = ExtResource("5_fosr7")
+unit = ExtResource("6_fc6vp")
+amount = 20.0
+
+[sub_resource type="Resource" id="Resource_twi4y"]
+script = ExtResource("4_ypqkp")
+at_m = 190.0
+left = SubResource("Resource_ppaj2")
+right = SubResource("Resource_k0v1n")
+is_trap = true
+
+[sub_resource type="Resource" id="Resource_f8g2n"]
+script = ExtResource("5_fosr7")
+unit = ExtResource("6_fc6vp")
+amount = 8.0
+
+[sub_resource type="Resource" id="Resource_sobii"]
+script = ExtResource("5_fosr7")
+op = 1
+amount = 8.0
+cursed = true
+flip_damage = 80
+flip_to = SubResource("Resource_f8g2n")
+
+[sub_resource type="Resource" id="Resource_03b5q"]
+script = ExtResource("5_fosr7")
+unit = ExtResource("7_fwrt1")
+amount = 6.0
+
+[sub_resource type="Resource" id="Resource_5h0jm"]
+script = ExtResource("4_ypqkp")
+at_m = 320.0
+left = SubResource("Resource_sobii")
+right = SubResource("Resource_03b5q")
+
+[resource]
+script = ExtResource("8_gsuwi")
+id = &"seg1"
+preview_text = "Goblins ahead"
+gate_rows = Array[ExtResource("4_ypqkp")]([SubResource("Resource_4ugjj"), SubResource("Resource_twi4y"), SubResource("Resource_5h0jm")])
+encounters = Array[ExtResource("1_by5o8")]([SubResource("Resource_xnbyb"), SubResource("Resource_jh08w")])

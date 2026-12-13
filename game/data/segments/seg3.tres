@@ -1,0 +1,101 @@
+[gd_resource type="Resource" script_class="SegmentDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/encounter_def.gd" id="1_jvtnu"]
+[ext_resource type="Script" path="res://data/defs/spawn_group_def.gd" id="2_18jw7"]
+[ext_resource type="Resource" path="res://data/enemies/goblin.tres" id="3_ugru6"]
+[ext_resource type="Resource" path="res://data/enemies/troll.tres" id="4_7gc3t"]
+[ext_resource type="Resource" path="res://data/enemies/skeleton.tres" id="5_oasyj"]
+[ext_resource type="Script" path="res://data/defs/gate_row_def.gd" id="6_5rbrk"]
+[ext_resource type="Resource" path="res://data/runes/fire.tres" id="7_488hl"]
+[ext_resource type="Script" path="res://data/defs/gate_def.gd" id="8_1iuqu"]
+[ext_resource type="Resource" path="res://data/units/militia.tres" id="9_4tbnc"]
+[ext_resource type="Resource" path="res://data/units/archer.tres" id="10_4t031"]
+[ext_resource type="Script" path="res://data/defs/segment_def.gd" id="11_61u5f"]
+
+[sub_resource type="Resource" id="Resource_mbcqs"]
+script = ExtResource("2_18jw7")
+enemy = ExtResource("3_ugru6")
+count = 40
+
+[sub_resource type="Resource" id="Resource_6kpov"]
+script = ExtResource("2_18jw7")
+enemy = ExtResource("4_7gc3t")
+
+[sub_resource type="Resource" id="Resource_0aohv"]
+script = ExtResource("1_jvtnu")
+at_m = 120.0
+groups = Array[ExtResource("2_18jw7")]([SubResource("Resource_mbcqs"), SubResource("Resource_6kpov")])
+
+[sub_resource type="Resource" id="Resource_yi0o0"]
+script = ExtResource("2_18jw7")
+enemy = ExtResource("5_oasyj")
+count = 10
+
+[sub_resource type="Resource" id="Resource_fmevr"]
+script = ExtResource("2_18jw7")
+enemy = ExtResource("4_7gc3t")
+count = 3
+
+[sub_resource type="Resource" id="Resource_ejttn"]
+script = ExtResource("1_jvtnu")
+at_m = 250.0
+groups = Array[ExtResource("2_18jw7")]([SubResource("Resource_yi0o0"), SubResource("Resource_fmevr")])
+
+[sub_resource type="Resource" id="Resource_y0kcj"]
+script = ExtResource("8_1iuqu")
+op = 4
+rune = ExtResource("7_488hl")
+
+[sub_resource type="Resource" id="Resource_hhf7a"]
+script = ExtResource("8_1iuqu")
+unit = ExtResource("9_4tbnc")
+amount = 30.0
+
+[sub_resource type="Resource" id="Resource_ab7ib"]
+script = ExtResource("6_5rbrk")
+at_m = 60.0
+left = SubResource("Resource_y0kcj")
+right = SubResource("Resource_hhf7a")
+is_trap = true
+
+[sub_resource type="Resource" id="Resource_x2wua"]
+script = ExtResource("8_1iuqu")
+op = 2
+amount = 1.5
+
+[sub_resource type="Resource" id="Resource_qkrck"]
+script = ExtResource("8_1iuqu")
+unit = ExtResource("9_4tbnc")
+amount = 30.0
+
+[sub_resource type="Resource" id="Resource_x8k8l"]
+script = ExtResource("6_5rbrk")
+at_m = 190.0
+left = SubResource("Resource_x2wua")
+right = SubResource("Resource_qkrck")
+
+[sub_resource type="Resource" id="Resource_l87h0"]
+script = ExtResource("8_1iuqu")
+op = 2
+unit = ExtResource("9_4tbnc")
+amount = 2.0
+
+[sub_resource type="Resource" id="Resource_ogi6g"]
+script = ExtResource("8_1iuqu")
+op = 2
+unit = ExtResource("10_4t031")
+amount = 1.5
+
+[sub_resource type="Resource" id="Resource_e64hd"]
+script = ExtResource("6_5rbrk")
+at_m = 320.0
+left = SubResource("Resource_l87h0")
+right = SubResource("Resource_ogi6g")
+is_trap = true
+
+[resource]
+script = ExtResource("11_61u5f")
+id = &"seg3"
+preview_text = "Three trolls, then the Chieftain"
+gate_rows = Array[ExtResource("6_5rbrk")]([SubResource("Resource_ab7ib"), SubResource("Resource_x8k8l"), SubResource("Resource_e64hd")])
+encounters = Array[ExtResource("1_jvtnu")]([SubResource("Resource_0aohv"), SubResource("Resource_ejttn")])

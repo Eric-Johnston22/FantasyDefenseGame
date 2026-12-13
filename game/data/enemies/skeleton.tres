@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/enemy_def.gd" id="1_k7ddm"]
+
+[resource]
+script = ExtResource("1_k7ddm")
+id = &"skeleton"
+display_name = "Skeletons"
+max_hp = 30
+damage = 5
+speed = 2.5
+traits = 4
+countered_by = Array[int]([1])
+reassemble_delay_s = 2.0
+reassemble_chance = 0.75
+reassemble_max = 2

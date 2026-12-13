@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="BoonDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/boon_def.gd" id="1_yawu1"]
+
+[resource]
+script = ExtResource("1_yawu1")
+id = &"iron_line"
+display_name = "Iron Line"
+description = "Knights take 40% less damage from slams and cleaves."
+effect = 3
+value = 40.0

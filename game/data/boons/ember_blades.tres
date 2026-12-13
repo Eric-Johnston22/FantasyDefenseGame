@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="BoonDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/boon_def.gd" id="1_4bfrt"]
+
+[resource]
+script = ExtResource("1_4bfrt")
+id = &"ember_blades"
+display_name = "Ember Blades"
+description = "Militia attacks set enemies on fire."
+effect = 1
+value = 1.0

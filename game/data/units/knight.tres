@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="UnitDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/unit_def.gd" id="1_7sqbm"]
+
+[resource]
+script = ExtResource("1_7sqbm")
+id = &"knight"
+display_name = "Knights"
+max_hp = 90
+damage = 14
+radius = 0.4
+tint = Color(0.55, 0.65, 0.85, 1)

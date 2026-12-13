@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="BoonDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/boon_def.gd" id="1_ax63y"]
+
+[resource]
+script = ExtResource("1_ax63y")
+id = &"wildfire"
+display_name = "Wildfire"
+description = "Meteor cooldown -30%, radius +2 m."
+effect = 5
+value = 30.0
+value_b = 2.0

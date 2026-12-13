@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/enemy_def.gd" id="1_nbtwd"]
+
+[resource]
+script = ExtResource("1_nbtwd")
+id = &"troll_chieftain"
+display_name = "Troll Chieftain"
+max_hp = 13500
+damage = 60
+attacks_per_sec = 0.5
+attack_range = 6.0
+speed = 0.0
+radius = 2.0
+traits = 2
+countered_by = Array[int]([1])
+is_boss = true
+regen_per_sec = 65.0
+regen_suppress_s = 4.0

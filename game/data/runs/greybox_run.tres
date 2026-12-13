@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="RunDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/boon_def.gd" id="1_fm52x"]
+[ext_resource type="Resource" path="res://data/boons/kindling.tres" id="2_rfjwi"]
+[ext_resource type="Resource" path="res://data/boons/ember_blades.tres" id="3_8vkdn"]
+[ext_resource type="Resource" path="res://data/boons/piercing_volley.tres" id="4_ann8d"]
+[ext_resource type="Resource" path="res://data/boons/iron_line.tres" id="5_g2lj7"]
+[ext_resource type="Resource" path="res://data/boons/rally_horn.tres" id="6_nvr0n"]
+[ext_resource type="Resource" path="res://data/boons/wildfire.tres" id="7_vwmni"]
+[ext_resource type="Resource" path="res://data/enemies/troll_chieftain.tres" id="8_u3hr3"]
+[ext_resource type="Resource" path="res://data/runs/greybox_config.tres" id="9_qxvgf"]
+[ext_resource type="Resource" path="res://data/units/hero.tres" id="10_r7co6"]
+[ext_resource type="Resource" path="res://data/abilities/meteor.tres" id="11_lyyd6"]
+[ext_resource type="Script" path="res://data/defs/run_def.gd" id="12_8p8g6"]
+[ext_resource type="Script" path="res://data/defs/segment_def.gd" id="13_w7ric"]
+[ext_resource type="Resource" path="res://data/segments/seg1.tres" id="14_0dsi4"]
+[ext_resource type="Resource" path="res://data/segments/seg2.tres" id="15_leb3o"]
+[ext_resource type="Resource" path="res://data/segments/seg3.tres" id="16_7dmm3"]
+[ext_resource type="Script" path="res://data/defs/unit_def.gd" id="17_uprv5"]
+[ext_resource type="Resource" path="res://data/units/militia.tres" id="18_yuxjn"]
+[ext_resource type="Resource" path="res://data/units/archer.tres" id="19_21vki"]
+
+[resource]
+script = ExtResource("12_8p8g6")
+id = &"greybox"
+config = ExtResource("9_qxvgf")
+hero = ExtResource("10_r7co6")
+hero_ability = ExtResource("11_lyyd6")
+starting_units = Dictionary[ExtResource("17_uprv5"), int]({
+ExtResource("18_yuxjn"): 10,
+ExtResource("19_21vki"): 4
+})
+segments = Array[ExtResource("13_w7ric")]([ExtResource("14_0dsi4"), ExtResource("15_leb3o"), ExtResource("16_7dmm3")])
+boss = ExtResource("8_u3hr3")
+boon_pool = Array[ExtResource("1_fm52x")]([ExtResource("2_rfjwi"), ExtResource("3_8vkdn"), ExtResource("4_ann8d"), ExtResource("5_g2lj7"), ExtResource("6_nvr0n"), ExtResource("7_vwmni")])

@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="RuneDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/rune_def.gd" id="1_s5wrh"]
+
+[resource]
+script = ExtResource("1_s5wrh")
+id = &"fire"
+display_name = "Fire Arrows"
