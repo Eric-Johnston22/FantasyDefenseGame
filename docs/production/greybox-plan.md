@@ -1,0 +1,139 @@
+# M2 Greybox "Find the Fun" — Plan v1 (2026-12-13)
+
+**Goal:** prove the core loop is fun with capsules on PC before any art, device or meta work.
+**Timebox:** 16 work weeks = **~160 user hours** (at ~10 focus h/week). Review target **2027-04-19** (optimistic 2027-03-29; one extension of max +4 weeks -> 2027-05-17). Scope is the variable, not the date.
+**Plan total:** 168 h above the line -> already ~8 h over; **G26 is pre-cut** unless we are ahead at week 8.
+
+## Scope
+
+| IN | OUT (explicitly not doing) |
+|---|---|
+| PC build, portrait window, mouse drag = one finger | Android/iOS builds (except the optional perf spike G03b) |
+| Capsule/box placeholder shapes, flat colors, placeholder SFX | Blender, final art, VAT, animation, music |
+| Units: Militia, Archers, Knights (promotion), Hero | Magic row (hero's Meteor covers AoE), other unit types |
+| Enemies: goblin swarm, skeletons, trolls | Orcs, harpies, cultists, shield walls |
+| Gates: add, multiply, cursed (shootable flip), promotion, Fire rune | Other runes (holy, frost), gate editor UI |
+| 3 **handmade** segments as data, 1 boon checkpoint (1 of 3), 1 boss (Troll Chieftain) | Procedural `SegmentGenerator`, daily/endless modes, Hydra |
+| One hero, one ability (Meteor) | Second ability, hero roster |
+| Restart/Retry + results screen, debug overlay, metrics log | Menus, settings, save, meta, Armory, monetization, onboarding text |
+
+## The five proofs (exit = all pass in 2 consecutive rounds of 5–6 testers)
+
+| # | Proof | Pass evidence |
+|---|---|---|
+| P1 | Steering is precise and readable | Intended = actual gate >= 90% (asked after each run + log); <= 1 `LOST` per run |
+| P2 | Gate choices are decisions, not reflexes | >= 1 trap pair per segment; trap correct pick >= 60% by run 3; no pair > 85%; testers explain why |
+| P3 | The crowd clash pays off | `WOW` reactions at gates/clashes; >= 3 of 5 name a gate or clash as best moment |
+| P4 | One full run loop holds up | 3 segments + boon (after seg 2, provisional) + boss in 3–5 min; >= 60% Retry within 10 s; median >= 3 voluntary runs |
+| P5 | Counter-play is legible | After 2–3 runs >= 70% can say what beats trolls/skeletons, no tutorial text |
+
+P2 or P5 failing in 2 rounds -> pivot discussion, not more polish. Art will not fix it.
+
+## Code layout (canonical, godot-engine skill)
+
+Sim = `res://core/` (pure RefCounted, no Node/`get_tree`/`Input`/`$`, 30 Hz fixed tick, seeded RNG). Presentation = `res://features/*` (reads sim, interpolates, writes MultiMesh, drains `SimEvents`). Data = `res://data/defs/*.gd` + `res://data/**.tres`. Also `autoload/`, `ui/`, `shaders/`, `tools/`, `tests/`. `core/` never imports `features/` or `ui/` (CI grep).
+
+## Build order (tasks ~2–8 h; Est = user hours incl. briefing/reviewing agent work)
+
+Status: `todo / doing / done / cut`. Record **Actual h** — it calibrates every later estimate.
+
+| ID | Task | Owner | Est h | Depends | Status | Actual h |
+|---|---|---|---|---|---|---|
+| **A. Foundation (M1)** | | | | | | |
+| G01 | Git repo + `.gitignore`, Godot 4.8 project, Mobile renderer, portrait window, canonical folder skeleton | godot-engineer | 3 | — | done | ~0.2 (agent-built, `game/`) |
+| G02 | Test framework (GUT or gdUnit4) + headless test script + `core/` purity grep | godot-engineer | 3 | G01 | todo | |
+| G03 | **T4 crowd spike:** SoA move + MultiMesh capsules at 150/300/500 units, PC frame times | godot-engineer | 6 | G01 | done | ~0.3 (agent-built; results `docs/production/spikes/crowd-spike.md`) |
+| G03b | Same spike exported to a mid-range Android phone (only if a phone is available) | godot-engineer | 3 | G03 | todo | |
+| G04 | Agree project goals; start hours log; start tester contact list | user + production-lead | 2 | — | todo | |
+| **B. Primary ring: steer + gates + clash** | | | | | | |
+| G05 | `GameSim` + `SimDriver` (30 Hz, interpolation), `SeededRng`, `InputCommand`, determinism test | gameplay-programmer | 6 | G02 | todo | |
+| G06 | Data defs (`UnitDef`, `EnemyDef`, `GateDef`, `BoonDef`, `AbilityDef`, `SegmentDef`) + greybox `.tres` from tuning tables | gameplay-programmer (game-designer reviews) | 5 | G05 | todo | |
+| G07 | `Warband` SoA + formation rows (front/mid) + steering spring; `CrowdPresenter` MultiMesh capsules per type | gameplay-programmer | 7 | G06 | todo | |
+| G08 | Portrait camera framing + mouse-drag steer via `InputCommand` (touch-ready) | godot-engineer | 4 | G07 | todo | |
+| G09 | Debug overlay + console: FPS, unit counts, time scale, spawn N, jump to segment, god mode | godot-engineer | 5 | G07 | todo | |
+| G10 | Gate ops (add, multiply, cursed, promote 3:1, Fire rune flag) + crossing; gate view with large labels/icons | gameplay-programmer | 7 | G07 | todo | |
+| G11 | Readability materials: gate color code (gain / cursed / transform / rune), team tint + hit flash via `INSTANCE_CUSTOM` per crowd data contract | shader-artist | 4 | G07 | todo | |
+| G12 | `Horde` SoA + `SpatialGrid` + contacts + melee via `DamageQueue`/`CombatResolver`; goblins | gameplay-programmer | 7 | G07 | todo | |
+| G13 | Steer + clash feel pass; **primary-ring toy test** (3 people, informal) | game-designer | 4 | G08–G12 | todo | |
+| **C. Secondary ring** | | | | | | |
+| G14 | Archers: targeting + DIRECT projectiles; Burning status; Fire rune applies burn | gameplay-programmer | 7 | G12 | todo | |
+| G15 | Skeleton reassembly + troll regen with fire suppression; distinct enemy silhouettes/colors | gameplay-programmer | 5 | G14 | todo | |
+| G16 | Clash payoff juice: count pop, death puffs, gate-pass flash, light shake (never during telegraphs), placeholder SFX | godot-engineer | 4 | G12 | todo | |
+| G17 | Hero + Meteor (tap button >= 64 pt, burn), auto-cast toggle | gameplay-programmer | 6 | G14 | todo | |
+| **D. Run loop + tertiary ring** | | | | | | |
+| G18 | Author 3 segments as data: gate rows, encounters, threat-preview banners (tables below) | game-designer | 5 | G06 | todo | |
+| G19 | Segment runner: load `SegmentDef`s, spawn encounters, place gates | gameplay-programmer | 4 | G18 | todo | |
+| G20 | Boon checkpoint: 3 offered from 6, seeded; `StatBlock` modifiers | gameplay-programmer | 6 | G19 | todo | |
+| G21 | Troll Chieftain: `BossBrain` 2 phases, slam w/ 1.0 s telegraph, stuck-club weak window, add spawns | gameplay-programmer | 7 | G15 | todo | |
+| G22 | Telegraph decal (lane-third fill, readable over crowds, no overdraw blowout) | shader-artist | 3 | G21 | todo | |
+| G23 | Run flow + HUD: start -> segs -> boon -> boss -> results (cause, army per checkpoint) -> Retry | godot-engineer | 5 | G19 | todo | |
+| G24 | Cursed gate flips positive after damage threshold (shootable) | gameplay-programmer | 3 | G14 | todo | |
+| G25 | Metrics logger: event schema (playtesting.md §6) -> JSONL/CSV per run + spreadsheet template | gameplay-programmer | 4 | G23 | todo | |
+| G26 | Headless bot runner: greedy-number vs counter-aware policy over 100 seeds | gameplay-programmer | 5 | G25 | **pre-cut** | |
+| **E. Validate** | | | | | | |
+| G27 | Self-play tuning: 10 consecutive runs, fix top 3 issues | game-designer | 5 | G23 | todo | |
+| G28 | Playtest round 1: prep, 5–6 sessions, analysis, report | user + production-lead | 10 | G27 | todo | |
+| G29 | Fix round from R1 (budget, prioritized by severity x frequency) | per issue | 10 | G28 | todo | |
+| G30 | Playtest round 2 (fresh testers for P1/P5; returning OK for P2 depth) | user + production-lead | 10 | G29 | todo | |
+| G31 | Milestone review + mini-postmortem + re-baseline `milestones.md` from actual hours | production-lead | 3 | G30 | todo | |
+
+Totals: A 17, B 49, C 22, D 42 (37 without G26), E 38 -> **~163 h with G26 cut** vs 160 h timebox (G03b drops 3 h if there is no phone).
+Checkpoint: primary ring (G05–G13) done by ~2027-02-22. If not, cut from the greybox cut list in `risks-and-cuts.md`.
+
+## Greybox tuning targets (all "greybox, tune later" — from game-designer)
+
+**Army** — start 10 Militia + 4 Archers + Hero. All units move at run speed with spring smoothing.
+
+| Unit | HP | Dmg | Rate/s | Range m | Row | Note |
+|---|---|---|---|---|---|---|
+| Militia | 20 | 4 | 1.0 | 1.5 | Front | Cheap mass |
+| Archer | 10 | 6 | 1.0 | 12 | Mid | Fires before contact; carries Fire rune (Burning 4 s, 2 dmg/s, no stack, suppresses regen/reassembly) |
+| Knight (3 Militia -> 1) | 90 | 14 | 1.0 | 1.5 | Front | ~1.3x the 3 Militia it replaces |
+| Hero | 300 | 20 | 1.0 | 3 | Front centre | Loss = army reaches 0 (provisional) |
+
+**Enemies**
+
+| Enemy | HP | Dmg / rate | Rule | Counts |
+|---|---|---|---|---|
+| Goblin | 8 | 3 / 1.0 | none (count check) | seg1 20+25, seg2 15, seg3 40 |
+| Skeleton | 30 | 5 / 1.0 | Reassembles after 2.0 s, 75% chance, max 2; none if burning/fire-killed (dust burst) | seg2 12+8, seg3 10 |
+| Troll | 400 | 25 / 0.5, cleave 3 in 2 m arc | Regen 20 HP/s, off for 4 s after any fire hit | seg2 1, seg3 3+1 |
+| Troll Chieftain | 13,500 | Slam 60, lane-third, 1.0 s telegraph | Regen 65 HP/s unless burning. P2 (<50%): alternating slams, 8 goblins / 15 s, roar doubles regen 5 s unless burning | ~60 s w/ fire, ~84 s without |
+
+**Gates** (left | right; **bold** = trap pair where the bigger number is wrong). Caps: max one multiplier per row, max x2 (x1.5 role-specific), never two all-unit multiplier rows in a row. Cursed: -8 / -12 / -20 by segment.
+
+| Seg | Row 1 | Row 2 | Row 3 |
+|---|---|---|---|
+| 1 (arrive 14) | +10 Militia \| +5 Archers | **x2 \| +20 Militia** (crossover 20; arrive 19–24) | -8 cursed (flips at 80 dmg) \| +6 Archers |
+| 2 (preview: skeletons, troll) | **+Fire to arrows \| +20 Militia** | Militia -> Knights \| x2 Archers | -12 cursed (flips at 150 dmg) \| +12 Militia |
+| 3 (preview: 3 trolls, boss) | **+Fire to arrows \| +30 Militia** | x1.5 \| +30 (crossover 60) | **x2 Militia \| x1.5 Archers** (slam punishes Militia clumps) |
+
+**Pacing**
+
+| Parameter | Value |
+|---|---|
+| Run speed / preview | 8 m/s; gates readable 2.5 s (20 m) ahead |
+| Segment | ~50 s (400 m), 3 gate rows, 2 encounters |
+| Boon | After seg 2 (provisional), 10 s pause, 3 of 6 |
+| Boss | 45–75 s, target 60 s |
+| Run total | ~3:45–4:15 |
+| Army at seg 1 / 2 / 3 end | good 45 / 80 / 110; poor 22 / 35 / 40 (ratio <= 4x) |
+| Peak on screen | <= 120 allies + <= 60 enemies; render cap 150 per side |
+
+**Boons:** Kindling (burning enemies take +50%), Ember Blades (Militia attacks ignite), Piercing Volley (arrows pierce 1), Iron Line (Knights -40% slam/cleave dmg), Rally Horn (add gates +50%), Wildfire (Meteor CD -30%, radius +2 m).
+**Meteor:** tap, 0.4 s cast, 6 m radius 15 m ahead in hero's lane, 60 dmg + Burning 4 s, CD 20 s; auto-cast on densest cluster, 10–25% weaker than manual.
+**Win targets:** run 1 reach boss 70%, win 30–45%; run 3 reach boss 90%, win 60–75%.
+
+**Knobs most likely to move after round 1:** steering spring/gate width (P1 < 90%); troll regen + skeleton reassembly (fire pick < 40% or > 90%); run speed + preview distance ("didn't see it"); boss HP/regen (outside 45–75 s, or fire vs no-fire win gap > 30 pts); encounter counts (clash bland, or poor runs die in seg 1).
+
+## Definition of done
+
+**Per task:** runs in the PC build from main; typed GDScript, no new warnings/errors; `core/` purity grep and tests pass; numbers live in `.tres`, not code; player-facing tasks played once by someone other than the implementing agent (the user counts); actual hours logged.
+
+**Milestone (M2):**
+- [ ] One full run (3 segs + boon + boss) playable start to Retry, 3–5 min, PC 60 fps at peak counts
+- [ ] Determinism test passes; metrics file written for every run
+- [ ] Debug tools work (spawn, jump, god mode, time scale, overlay)
+- [ ] 2 playtest reports, both rounds pass all 5 proofs (or a written pivot/extend decision)
+- [ ] T4 spike numbers recorded (PC; device if available)
+- [ ] Milestone review written with go / extend / pivot / cancel; calendar re-baselined from actual hours

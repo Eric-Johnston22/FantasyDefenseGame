@@ -1,0 +1,23 @@
+# Godot
+.godot/
+game/.godot/
+*.translation
+export_credentials.cfg
+# Builds / exports
+builds/
+*.apk
+*.aab
+*.ipa
+# Secrets: never commit keystores or credentials
+*.keystore
+*.jks
+.env
+# Claude Code local settings
+.claude/settings.local.json
+# OS / editor
+.DS_Store
+Thumbs.db
+*.tmp
+# Blender backups
+*.blend1
+*.blend2
