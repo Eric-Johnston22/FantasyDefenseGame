@@ -200,6 +200,10 @@ func _init(p_capacity: int, p_defs: Array[UnitDef]) -> void:
 	_neighbors.resize(48)
 
 
+## NOTE: this illustration uses the global randf()/randf_range(), which is NOT deterministic.
+## In the project, spawn position jitter and cooldown offsets are gameplay: draw them from the
+## sim's SeededRng stream (core/seeded_rng.gd, e.g. sim.combat_rng.randf()). Only the cosmetic
+## `phase` may use unseeded randomness. scripts/run-tests.ps1 rejects global random calls in core/.
 func spawn(type: int, n: int, at: Vector3) -> int:
 	var added: int = 0
 	var def: UnitDef = defs[type]

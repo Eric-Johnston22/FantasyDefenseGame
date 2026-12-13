@@ -110,6 +110,8 @@ class_name SeededRng
 extends RefCounted
 ## Small 32-bit xorshift PRNG with a stable algorithm across engine versions.
 ## Integer-only, so it's safe from float differences. Good enough for content, not for crypto.
+## GOTCHA (verified on Godot 4.8): inside this class a bare `randf()` call resolves to the GLOBAL
+## randf(), not this method. Always write `self.randf()`. scripts/run-tests.ps1 flags bare calls in core/.
 
 const MASK32: int = 0xFFFFFFFF
 var state: int = 1
@@ -134,13 +136,13 @@ func randi_range(lo: int, hi: int) -> int:
 	return lo + int(next_u32() % (hi - lo + 1))      # tiny modulo bias, fine for gameplay
 
 func chance(p: float) -> bool:
-	return randf() < p
+	return self.randf() < p  # self. is REQUIRED: a bare randf() calls the GLOBAL rng (verified Godot 4.8)
 
 func pick_weighted(weights: PackedFloat32Array) -> int:
 	var total: float = 0.0
 	for w: float in weights:
 		total += w
-	var r: float = randf() * total
+	var r: float = self.randf() * total
 	for i: int in weights.size():
 		r -= weights[i]
 		if r < 0.0:

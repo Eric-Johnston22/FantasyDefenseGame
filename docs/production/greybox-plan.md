@@ -46,7 +46,7 @@ Status: `todo / doing / done / cut`. Record **Actual h** — it calibrates every
 | G03b | Same spike exported to a mid-range Android phone (only if a phone is available) | godot-engineer | 3 | G03 | todo | |
 | G04 | Agree project goals; start hours log; start tester contact list | user + production-lead | 2 | — | todo | |
 | **B. Primary ring: steer + gates + clash** | | | | | | |
-| G05 | `GameSim` + `SimDriver` (30 Hz, interpolation), `SeededRng`, `InputCommand`, determinism test | gameplay-programmer | 6 | G02 | todo | |
+| G05 | `GameSim` + `SimDriver` (30 Hz, interpolation), `SeededRng`, `InputCommand`, determinism test | gameplay-programmer | 6 | G02 | done | ~0.5 (agent-built; 42 tests; run scene `features/level/run.tscn`) |
 | G06 | Data defs (`UnitDef`, `EnemyDef`, `GateDef`, `BoonDef`, `AbilityDef`, `SegmentDef`) + greybox `.tres` from tuning tables | gameplay-programmer (game-designer reviews) | 5 | G05 | todo | |
 | G07 | `Warband` SoA + formation rows (front/mid) + steering spring; `CrowdPresenter` MultiMesh capsules per type | gameplay-programmer | 7 | G06 | todo | |
 | G08 | Portrait camera framing + mouse-drag steer via `InputCommand` (touch-ready) | godot-engineer | 4 | G07 | todo | |
