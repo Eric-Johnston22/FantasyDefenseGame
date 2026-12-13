@@ -41,7 +41,7 @@ Status: `todo / doing / done / cut`. Record **Actual h** — it calibrates every
 |---|---|---|---|---|---|---|
 | **A. Foundation (M1)** | | | | | | |
 | G01 | Git repo + `.gitignore`, Godot 4.8 project, Mobile renderer, portrait window, canonical folder skeleton | godot-engineer | 3 | — | done | ~0.2 (agent-built, `game/`) |
-| G02 | Test framework (GUT or gdUnit4) + headless test script + `core/` purity grep | godot-engineer | 3 | G01 | todo | |
+| G02 | Test framework (GUT or gdUnit4) + headless test script + `core/` purity grep | godot-engineer | 3 | G01 | done | ~0.2 (GUT 9.7.1; `scripts/run-tests.ps1`) |
 | G03 | **T4 crowd spike:** SoA move + MultiMesh capsules at 150/300/500 units, PC frame times | godot-engineer | 6 | G01 | done | ~0.3 (agent-built; results `docs/production/spikes/crowd-spike.md`) |
 | G03b | Same spike exported to a mid-range Android phone (only if a phone is available) | godot-engineer | 3 | G03 | todo | |
 | G04 | Agree project goals; start hours log; start tester contact list | user + production-lead | 2 | — | todo | |

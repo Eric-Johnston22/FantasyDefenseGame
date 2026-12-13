@@ -28,6 +28,7 @@ Ideation -> early preproduction. Next milestone: PC greybox prototype ("find the
 - `docs/` — brief and production plan (`docs/production/`; task status lives in `greybox-plan.md`, update it as tasks finish).
 - `art-src/` (later) — Blender sources, outside `res://`.
 - Commit at every working step; keep `greybox-plan.md` status current so any session can resume.
+- **Run all checks:** `powershell -ExecutionPolicy Bypass -File scripts\run-tests.ps1` (core/ purity check + GUT 9.7.1 tests headless; config in `game/.gutconfig.json`). Tests live in `game/tests/{unit,sim,golden}/`, files named `test_*.gd`.
 
 ## Environment
 - **Project engine: Godot 4.8 stable** (standard build) at `C:\Users\ericm\Downloads\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe` (use the `_console.exe` for headless/CLI). Skill shaders and GDScript verified on 4.8. Godot 4.6 .NET is also installed but not used.

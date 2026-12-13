@@ -9,7 +9,7 @@ scenes lightly (smoke tests: instance, step N frames, assert no errors).
 
 | | **GUT** (bitwes/Gut) | **gdUnit4** (godot-gdunit-labs/gdUnit4) |
 |---|---|---|
-| Latest (Dec 2026) | v9.6.1 (Jul 2026, built for Godot 4.6) | v6.2.3 (Nov 2026; 6.x requires Godot 4.5+) |
+| Latest (Dec 2026) | **v9.7.1** (Jul 2026, the 9.7.x line is for Godot 4.7+; **installed in this project**). v9.6.1 is the Godot 4.6 line | v6.2.3 (Nov 2026; 6.x requires Godot 4.5+) |
 | Style | `extends GutTest`, `assert_eq`, `assert_true`, doubles, stubs, `watch_signals`, parameterized tests | `extends GdUnitTestSuite`, fluent `assert_that(x).is_equal(y)`, scene runner (simulate input and frames), mocks, spies, fuzzers, C# support |
 | CLI | `addons/gut/gut_cmdln.gd` | `addons/gdUnit4/runtest.sh` / `runtest.cmd` |
 | CI | Plain `godot --headless` command | Official GitHub Action `godot-gdunit-labs/gdUnit4-action@v1` |
