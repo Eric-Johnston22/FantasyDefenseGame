@@ -36,7 +36,7 @@ var encounters: EncounterTrack
 var combat: CombatSystem
 ## 0 = full run speed, 1 = fully braked for a clash (smoothed).
 var clash_brake: float = 0.0
-## Active rune per UnitDef.Role (null = none), set by rune gates. Combat reads it from G14.
+## Active rune per UnitDef.Role (null = none), set by rune gates; CombatSystem applies it to hits.
 var runes_by_role: Array[RuneDef] = [null, null, null]
 
 ## Gameplay RNG streams (cosmetic randomness never comes from here).
@@ -121,7 +121,7 @@ func step(cmd: InputCommand) -> void:
 	horde.step(DT, warband, anchor)
 
 	# 4-9. Combat.
-	combat.step(tick, elapsed(), warband, horde, anchor)
+	combat.step(tick, elapsed(), warband, horde, anchor, runes_by_role)
 	for g in horde.just_cleared:
 		events.push(&"encounter_cleared", tick, {"encounter": g})
 	horde.just_cleared.clear()

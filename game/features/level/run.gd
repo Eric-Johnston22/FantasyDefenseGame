@@ -15,6 +15,7 @@ var _driver: SimDriver
 var _run_def: RunDef
 var _crowd: CrowdPresenter
 var _horde_view: CrowdPresenter
+var _arrows: ProjectilePresenter
 var _gates: GatePresenter
 var _popup: Label
 var _popup_tween: Tween
@@ -74,6 +75,10 @@ func _build_view() -> void:
 	_horde_view.name = "Horde"
 	add_child(_horde_view)
 
+	_arrows = ProjectilePresenter.new()
+	_arrows.name = "Arrows"
+	add_child(_arrows)
+
 	_gates = GatePresenter.new()
 	_gates.name = "Gates"
 	add_child(_gates)
@@ -123,6 +128,7 @@ func _on_frame_advanced(_steps: int) -> void:
 	var now: float = sim.elapsed() + _driver.alpha * GameSim.DT
 	_crowd.update_view(_driver.alpha, now)
 	_horde_view.update_view(_driver.alpha, now)
+	_arrows.update_view(_driver.alpha)
 	_camera.follow(p, sim.warband.formation_depth, sim.config.run_speed, sim.config.lane_half_width, get_process_delta_time())
 	_gates.update_view(p.z, get_process_delta_time())
 	_show_events(sim.events.drain())
@@ -134,18 +140,19 @@ func _on_frame_advanced(_steps: int) -> void:
 		_markers[i].position = Vector3(0, 0.01, base + MARKER_SPACING * 2.0 - MARKER_SPACING * i)
 	var wb := sim.warband
 	var cb := sim.combat
-	_label.text = "ARMY %d   seg %d/%d%s%s\n%.1f s  %.0f m  %.1f m/s  fps %d   (tick %d)\nM %d  A %d  K %d   enemies %d  killed %d  lost %d\nkeys: R 1 2 3 4 5" % [
+	_label.text = "ARMY %d   seg %d/%d%s%s\n%.1f s  %.0f m  %.1f m/s  fps %d   (tick %d)\nM %d  A %d  K %d   enemies %d  killed %d  lost %d  arrows %d\nkeys: R 1 2 3 4 5" % [
 		wb.army_count(), sim.gates.segment_at(sim.distance) + 1, sim.gates.segment_start.size() - 1,
 		"   FIRE ARROWS" if fire != null else "", "   HERO DOWN" if cb.hero_dead else "",
 		sim.elapsed(), sim.distance, sim.run_speed_now(), Engine.get_frames_per_second(), sim.tick,
 		wb.count_of(_type(&"militia")), wb.count_of(_type(&"archer")), wb.count_of(_type(&"knight")),
-		sim.horde.alive_count(), cb.enemies_killed, cb.units_lost]
+		sim.horde.alive_count(), cb.enemies_killed, cb.units_lost, cb.projectiles.count]
 
 
 func _restart() -> void:
 	_driver.start(1, _run_def)
 	_crowd.setup(_driver.sim.warband, Warband.DIE_TIME)
 	_horde_view.setup(_driver.sim.horde, Horde.DIE_TIME)
+	_arrows.setup(_driver.sim.combat.projectiles)
 	_camera.reset_view()
 	_gates.setup(_driver.sim)
 

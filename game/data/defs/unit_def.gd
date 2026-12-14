@@ -17,6 +17,8 @@ enum Row { FRONT, MID, BACK }
 @export_range(0.0, 40.0, 0.1, "suffix:m") var attack_range: float = 1.5
 @export_range(0.05, 3.0, 0.05, "suffix:m") var radius: float = 0.3
 @export var can_hit_air: bool = false
+## Arrow speed for RANGED units (straight-line DIRECT projectiles). Unused by melee.
+@export_range(5.0, 120.0, 1.0, "suffix:m/s") var projectile_speed: float = 24.0
 ## The hero is a unit too, but only ever one, outside the counted army.
 @export var is_hero: bool = false
 @export_group("Promotion")

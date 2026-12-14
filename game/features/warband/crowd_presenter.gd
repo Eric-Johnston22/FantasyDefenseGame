@@ -14,8 +14,11 @@ const STRIDE: int = 20
 const SHADER := preload("res://shaders/crowd_unit.gdshader")
 ## Speed at which the run animation is at full strength, m/s.
 const FULL_MOVE_SPEED: float = 3.0
+## Burning stores (those with a `burn_t` column) glow toward this, flickering.
+const BURN_COLOR := Color(1.0, 0.85, 0.2) # yellow-orange: must not read as a red goblin
 
 var _store: Object
+var _has_burn: bool = false
 var _die_time: float = 0.35
 var _material: ShaderMaterial
 var _mm: Array[MultiMesh] = []
@@ -30,6 +33,7 @@ func setup(store: Object, die_time: float = 0.35) -> void:
 	_buffers.clear()
 	_half_heights.clear()
 	_store = store
+	_has_burn = "burn_t" in store
 	_die_time = die_time
 	_material = ShaderMaterial.new()
 	_material.shader = SHADER
@@ -78,6 +82,9 @@ func update_view(alpha: float, sim_time: float) -> void:
 	var vel: PackedVector2Array = s.vel
 	var ids: PackedInt32Array = s.ids
 	var hit_t: PackedFloat32Array = s.hit_t
+	var burn_t := PackedFloat32Array()
+	if _has_burn:
+		burn_t = s.burn_t
 	for t in _mm.size():
 		var buf: PackedFloat32Array = _buffers[t] # shares storage with _buffers[t]: no copy
 		var tint: Color = types[t].tint
@@ -99,7 +106,10 @@ func update_view(alpha: float, sim_time: float) -> void:
 			buf[o] = sc; buf[o + 1] = 0.0; buf[o + 2] = 0.0; buf[o + 3] = p.x
 			buf[o + 4] = 0.0; buf[o + 5] = sc; buf[o + 6] = 0.0; buf[o + 7] = half_h * sc
 			buf[o + 8] = 0.0; buf[o + 9] = 0.0; buf[o + 10] = sc; buf[o + 11] = p.y
-			buf[o + 12] = tint.r; buf[o + 13] = tint.g; buf[o + 14] = tint.b; buf[o + 15] = 1.0
+			var c: Color = tint
+			if _has_burn and burn_t[i] > 0.0:
+				c = tint.lerp(BURN_COLOR, 0.55 + 0.25 * sin(sim_time * 18.0 + float(ids[i])))
+			buf[o + 12] = c.r; buf[o + 13] = c.g; buf[o + 14] = c.b; buf[o + 15] = 1.0
 			buf[o + 16] = fposmod(float(ids[i]) * 0.618034, 1.0)
 			buf[o + 17] = fmod(hit_t[i], 64.0) + 1.0 if hit_t[i] >= 0.0 else 0.0
 			buf[o + 18] = 0.0

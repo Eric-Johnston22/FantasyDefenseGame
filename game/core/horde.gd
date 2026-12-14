@@ -33,6 +33,11 @@ var target_idx := PackedInt32Array()      # warband row, -1 = none
 var target_id := PackedInt32Array()       # warband id snapshot
 var next_attack_tick := PackedInt32Array()
 var hit_t := PackedFloat32Array()         # sim time of the last hit, -1 = never (hit flash)
+var burn_t := PackedFloat32Array()        # Burning seconds left (0 = not burning)
+var burn_dps := PackedFloat32Array()
+## Damage already on its way (arrows in flight), recomputed every tick: archers skip enemies that
+## are as good as dead, so a volley sweeps the horde instead of overkilling the nearest goblin.
+var incoming := PackedFloat32Array()
 
 ## Per encounter group: 1 once it has noticed the army.
 var group_awake := PackedByteArray()
@@ -67,6 +72,9 @@ func _init(p_types: Array[EnemyDef], cfg: RunConfig) -> void:
 	target_id.resize(CAPACITY)
 	next_attack_tick.resize(CAPACITY)
 	hit_t.resize(CAPACITY)
+	burn_t.resize(CAPACITY)
+	burn_dps.resize(CAPACITY)
+	incoming.resize(CAPACITY)
 	for e in types:
 		max_radius = maxf(max_radius, e.radius)
 
@@ -106,6 +114,9 @@ func spawn(t: int, at: Vector2, grp: int) -> int:
 	target_id[i] = 0
 	next_attack_tick[i] = 0
 	hit_t[i] = -1.0
+	burn_t[i] = 0.0
+	burn_dps[i] = 0.0
+	incoming[i] = 0.0
 	while group_awake.size() <= grp:
 		group_awake.append(0)
 		group_alive.append(0)
@@ -186,6 +197,9 @@ func _swap_remove(i: int) -> void:
 		target_id[i] = target_id[last]
 		next_attack_tick[i] = next_attack_tick[last]
 		hit_t[i] = hit_t[last]
+		burn_t[i] = burn_t[last]
+		burn_dps[i] = burn_dps[last]
+		incoming[i] = incoming[last]
 	count -= 1
 
 
@@ -199,6 +213,7 @@ func hash_bytes() -> PackedByteArray:
 	b.append_array(pos.slice(0, count).to_byte_array())
 	b.append_array(vel.slice(0, count).to_byte_array())
 	b.append_array(hp.slice(0, count).to_byte_array())
+	b.append_array(burn_t.slice(0, count).to_byte_array())
 	b.append_array(target_id.slice(0, count).to_byte_array())
 	b.append_array(next_attack_tick.slice(0, count).to_byte_array())
 	return b

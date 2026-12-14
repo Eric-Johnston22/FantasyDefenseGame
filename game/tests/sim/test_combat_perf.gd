@@ -12,7 +12,9 @@ func test_big_clash_tick_cost() -> void:
 	var goblin: EnemyDef = load("res://data/enemies/goblin.tres")
 	sim.horde.types.append(goblin)
 	sim.horde.max_radius = maxf(sim.horde.max_radius, goblin.radius)
-	sim.warband.add_units(1, 136, Vector2.ZERO) # 150 soldiers
+	var wb := sim.warband
+	wb.add_units(wb.type_index(load("res://data/units/militia.tres")), 90 - wb.count_of(wb.type_index(load("res://data/units/militia.tres"))), Vector2.ZERO)
+	wb.add_units(wb.type_index(load("res://data/units/archer.tres")), 60 - wb.count_of(wb.type_index(load("res://data/units/archer.tres"))), Vector2.ZERO)
 	sim.step(InputCommand.make(0, 0))
 	var rng := SeededRng.new(4)
 	for k in 150:
@@ -23,6 +25,6 @@ func test_big_clash_tick_cost() -> void:
 	for k in n:
 		sim.step(InputCommand.make(sim.tick, 0))
 	var ms: float = (Time.get_ticks_usec() - t0) / 1000.0 / n
-	gut.p("150 vs 150 clash: %.2f ms per tick (killed %d, lost %d)" % [ms, sim.combat.enemies_killed, sim.combat.units_lost])
+	gut.p("150 (90 melee + 60 archers) vs 150 clash: %.2f ms per tick (killed %d, lost %d, arrows %d)" % [ms, sim.combat.enemies_killed, sim.combat.units_lost, sim.combat.projectiles.fired])
 	assert_gt(sim.combat.enemies_killed, 0, "the clash actually happened")
 	assert_lt(ms, 12.0, "sim tick far over budget")

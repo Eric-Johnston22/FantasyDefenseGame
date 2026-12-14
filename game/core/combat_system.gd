@@ -3,7 +3,8 @@ extends RefCounted
 ## Crowd-vs-horde combat, phases 4-9 of the canonical tick (game-programming SKILL.md):
 ##   4 rebuild grids  5 contacts (push-apart, enemy separation)  6 targeting (time-sliced)
 ##   7 melee swings push DamageQueue packets  9 resolve both queues (deaths marked, not removed).
-## Ranged attacks arrive in G14 (projectiles), statuses in G14/G15; archers don't attack yet.
+## Archers shoot DIRECT arrows (Projectiles); runes add an element and Burning to a role's hits.
+## Phase 8 (statuses) ticks Burning into DoT packets. Regen and reassembly rules arrive in G15.
 
 const CELL: float = 2.0
 const WINDOW_AHEAD: float = 46.0  # grid covers this far ahead of the hero...
@@ -21,7 +22,10 @@ var horde_grid: SpatialGrid
 var unit_grid: SpatialGrid
 var horde_dq := DamageQueue.new() # packets against enemies
 var unit_dq := DamageQueue.new()  # packets against the warband
+var projectiles := Projectiles.new()
 var _scratch := PackedInt32Array()
+var _scratch_wide := PackedInt32Array() # ranged queries can see a whole blob
+var _runes: Array[RuneDef] = [null, null, null]
 
 ## Running totals (metrics, HUD, tests).
 var enemies_killed: int = 0
@@ -38,9 +42,13 @@ func _init(cfg: RunConfig) -> void:
 	horde_grid = SpatialGrid.new(cols, rows, CELL, Horde.CAPACITY)
 	unit_grid = SpatialGrid.new(cols, rows, CELL, Warband.CAPACITY)
 	_scratch.resize(96)
+	_scratch_wide.resize(Horde.CAPACITY)
 
 
-func step(tick: int, now: float, w: Warband, h: Horde, anchor: Vector2) -> void:
+## `runes` is GameSim.runes_by_role (index = UnitDef.Role; null = no rune).
+func step(tick: int, now: float, w: Warband, h: Horde, anchor: Vector2, runes: Array[RuneDef] = []) -> void:
+	for r in 3:
+		_runes[r] = runes[r] if r < runes.size() else null
 	# 4. Grids over a window that scrolls with the hero.
 	var origin := Vector2(-config.lane_half_width - 2.0, anchor.y - WINDOW_AHEAD)
 	horde_grid.rebuild(origin, h.pos, h.ustate, h.flags, h.count)
@@ -48,13 +56,18 @@ func step(tick: int, now: float, w: Warband, h: Horde, anchor: Vector2) -> void:
 	# 5. Contacts.
 	_unit_contacts(w, h)
 	_enemy_separation(h)
-	# 6. Targeting.
+	# 6. Targeting (melee; archers pick their target as they shoot).
+	_recount_incoming(h)
 	_target_units(tick, w, h)
 	_target_enemies(tick, w, h)
-	# 7. Swings.
+	# 7. Attacks: arrows in flight land, then swings and new volleys.
+	projectiles.step(GameSim.DT, h, horde_grid, _scratch, horde_dq)
 	_unit_swings(tick, w, h)
+	_unit_volleys(tick, w, h)
 	_enemy_swings(tick, w, h)
 	_set_engagement(w, h, anchor)
+	# 8. Statuses.
+	_tick_statuses(h)
 	# 9. Resolve (simultaneous: both sides' swings this tick land).
 	_resolve_horde(now, h)
 	_resolve_units(now, w)
@@ -165,10 +178,16 @@ func _unit_swings(tick: int, w: Warband, h: Horde) -> void:
 			w.target_idx[i] = -1 # target gone: pick a new one next slice
 			continue
 		var u: UnitDef = w.types[w.type_idx[i]]
+		if u.role != UnitDef.Role.MELEE:
+			continue # ranged units attack only through _unit_volleys
 		var reach: float = u.attack_range + u.radius + h.radius[t]
 		if (h.pos[t] - w.pos[i]).length_squared() > reach * reach:
 			continue
-		horde_dq.push(t, h.ids[t], u.damage)
+		var rune: RuneDef = _runes[u.role]
+		if rune != null:
+			horde_dq.push(t, h.ids[t], u.damage, rune.element, DamageQueue.SRC_MELEE, rune.status_dps, rune.status_duration_s)
+		else:
+			horde_dq.push(t, h.ids[t], u.damage)
 		w.next_attack_tick[i] = tick + _period(u.attacks_per_sec)
 
 
@@ -195,7 +214,11 @@ func _resolve_horde(now: float, h: Horde) -> void:
 		if e >= h.count or h.ids[e] != dq.target_id[k] or h.ustate[e] != Horde.UState.ALIVE:
 			continue # stale, or already dead this tick: overkill is dropped
 		h.hp[e] -= dq.amount[k]
-		h.hit_t[e] = now
+		if dq.src[k] != DamageQueue.SRC_DOT:
+			h.hit_t[e] = now # DoT ticks don't flash (burning has its own look)
+		if dq.burn_dps[k] > 0.0: # Burning: refresh, strongest wins (no stacking)
+			h.burn_t[e] = maxf(h.burn_t[e], dq.burn_s[k])
+			h.burn_dps[e] = maxf(h.burn_dps[e], dq.burn_dps[k])
 		if h.hp[e] <= 0.0:
 			h.kill(e)
 			enemies_killed += 1
@@ -229,7 +252,9 @@ func _count_enemies_on_army(w: Warband, h: Horde, anchor: Vector2) -> void:
 
 
 func hash_bytes() -> PackedByteArray:
-	return PackedInt32Array([enemies_killed, units_lost, 1 if hero_dead else 0, enemies_on_army]).to_byte_array()
+	var b := PackedInt32Array([enemies_killed, units_lost, 1 if hero_dead else 0, enemies_on_army]).to_byte_array()
+	b.append_array(projectiles.hash_bytes())
+	return b
 
 
 ## Melee soldiers with a target close to their slot leave the formation to fight it: they head
@@ -253,3 +278,77 @@ func _set_engagement(w: Warband, h: Horde, anchor: Vector2) -> void:
 			continue # too far from where it belongs: let it go
 		w.engage[i] = 1
 		w.engage_pos[i] = goal
+
+
+## Damage already flying at each enemy, from the arrows still in the air.
+func _recount_incoming(h: Horde) -> void:
+	for e in h.count:
+		h.incoming[e] = 0.0
+	var p := projectiles
+	for k in p.count:
+		var e: int = p.target_idx[k]
+		if e >= 0 and e < h.count and h.ids[e] == p.target_id[k]:
+			h.incoming[e] += p.damage[k]
+
+
+## Ranged units shoot when their cooldown is up: the nearest enemy in reach that isn't already
+## doomed by arrows in flight (else the nearest at all), leading it by its velocity. With nothing in
+## reach they check again in a few ticks, staggered by id (time-slicing; also ragged first volleys).
+func _unit_volleys(tick: int, w: Warband, h: Horde) -> void:
+	for i in w.count:
+		if w.ustate[i] != Warband.UState.ALIVE or tick < w.next_attack_tick[i]:
+			continue
+		var u: UnitDef = w.types[w.type_idx[i]]
+		if u.role != UnitDef.Role.RANGED:
+			continue
+		var p: Vector2 = w.pos[i]
+		var reach: float = u.attack_range + u.radius
+		var reject: int = 0 if u.can_hit_air else Horde.FLAG_FLYING
+		var n: int = horde_grid.query_radius(p, reach + h.max_radius, _scratch_wide, reject)
+		var best: int = -1
+		var best_d2: float = INF
+		var any: int = -1
+		var any_d2: float = INF
+		for k in n:
+			var e: int = _scratch_wide[k]
+			var d2: float = (h.pos[e] - p).length_squared()
+			var r: float = reach + h.radius[e]
+			if d2 > r * r:
+				continue
+			if d2 < any_d2:
+				any_d2 = d2
+				any = e
+			if d2 < best_d2 and h.incoming[e] < h.hp[e]:
+				best_d2 = d2
+				best = e
+		if best < 0:
+			best = any
+		if best < 0:
+			w.next_attack_tick[i] = tick + 1 + (w.ids[i] + tick) % RETARGET_EVERY
+			continue
+		var flight: float = sqrt(best_d2 if best_d2 < INF else any_d2) / u.projectile_speed
+		var aim: Vector2 = h.pos[best] + h.vel[best] * flight
+		var rune: RuneDef = _runes[u.role]
+		if rune != null:
+			projectiles.fire(p, aim, u.projectile_speed, u.damage, rune.element, rune.status_dps, rune.status_duration_s, best, h.ids[best])
+		else:
+			projectiles.fire(p, aim, u.projectile_speed, u.damage, RuneDef.Element.NONE, 0.0, 0.0, best, h.ids[best])
+		h.incoming[best] += u.damage
+		w.target_idx[i] = best # for the debug overlay; ranged units don't hold targets
+		w.target_id[i] = h.ids[best]
+		w.next_attack_tick[i] = tick + _period(u.attacks_per_sec)
+
+
+## Burning deals its damage per second as one FIRE packet per tick, then runs out.
+func _tick_statuses(h: Horde) -> void:
+	for e in h.count:
+		if h.burn_t[e] <= 0.0:
+			continue
+		if h.ustate[e] != Horde.UState.ALIVE:
+			h.burn_t[e] = 0.0
+			continue
+		horde_dq.push(e, h.ids[e], h.burn_dps[e] * GameSim.DT, RuneDef.Element.FIRE, DamageQueue.SRC_DOT)
+		h.burn_t[e] -= GameSim.DT
+		if h.burn_t[e] <= 0.0:
+			h.burn_t[e] = 0.0
+			h.burn_dps[e] = 0.0
