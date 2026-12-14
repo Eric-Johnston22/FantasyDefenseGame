@@ -51,7 +51,7 @@ Status: `todo / doing / done / cut`. Record **Actual h** — it calibrates every
 | G07 | `Warband` SoA + formation rows (front/mid) + steering spring; `CrowdPresenter` MultiMesh capsules per type | gameplay-programmer | 7 | G06 | done | ~0.4 (`core/warband.gd`, `features/warband/crowd_presenter.gd`, debug army keys 1-5 in run scene; 16 tests) |
 | G08 | Portrait camera framing + mouse-drag steer via `InputCommand` (touch-ready) | godot-engineer | 4 | G07 | done | ~0.3 (`features/level/run_camera.gd` solves framing; `steer_input.gd` relative drag + A/D; 15 tests. Note: render cap 150/type hides rear rows above that) |
 | G09 | Debug overlay + console: FPS, unit counts, time scale, spawn N, jump to segment, god mode | godot-engineer | 5 | G07 | todo | |
-| G10 | Gate ops (add, multiply, cursed, promote 3:1, Fire rune flag) + crossing; gate view with large labels/icons | gameplay-programmer | 7 | G07 | todo | |
+| G10 | Gate ops (add, multiply, cursed, promote 3:1, Fire rune flag) + crossing; gate view with large labels/icons | gameplay-programmer | 7 | G07 | done | ~0.4 (`core/gate_track.gd`, `GameSim.apply_gate`, `features/gates/gate_presenter.gd` + rune portal shader; hero lane picks; interim cursed shooting = ranged DPS in range while in that lane, G12 replaces; 13 tests) |
 | G11 | Readability materials: gate color code (gain / cursed / transform / rune), team tint + hit flash via `INSTANCE_CUSTOM` per crowd data contract | shader-artist | 4 | G07 | todo | |
 | G12 | `Horde` SoA + `SpatialGrid` + contacts + melee via `DamageQueue`/`CombatResolver`; goblins | gameplay-programmer | 7 | G07 | todo | |
 | G13 | Steer + clash feel pass; **primary-ring toy test** (3 people, informal) | game-designer | 4 | G08–G12 | todo | |

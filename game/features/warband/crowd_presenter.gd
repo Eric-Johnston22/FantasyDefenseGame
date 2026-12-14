@@ -94,3 +94,10 @@ func update_view(alpha: float, sim_time: float) -> void:
 ## Instances drawn for type `t` last frame (for tests and the debug HUD).
 func drawn_count(t: int) -> int:
 	return _mm[t].visible_instance_count
+
+
+## Rune glow on every unit type of `role` (e.g. Fire on archers). Color(0,0,0,0) turns it off.
+func set_role_glow(role: UnitDef.Role, glow: Color) -> void:
+	for t in _mm.size():
+		if _warband.types[t].role == role:
+			(get_child(t) as GeometryInstance3D).set_instance_shader_parameter("rune_glow", glow)

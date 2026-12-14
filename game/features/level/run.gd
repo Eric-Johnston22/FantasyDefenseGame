@@ -4,7 +4,7 @@ extends Node3D
 ## and steering feel.
 ##
 ## Controls: drag (mouse or touch, relative) or A/D / arrows to steer (SteerInput). R restarts.
-## Debug army keys (until gates exist, G10): 1 +10 Militia, 2 +5 Archers, 3 x2 all, 4 -8,
+## Gates (G10) come from the run data; pass one by being in its lane. Debug army keys: 1 +10 Militia, 2 +5 Archers, 3 x2 all, 4 -8,
 ## 5 promote Militia -> Knights. They change the sim directly, so they are NOT in the replay log.
 
 const MARKER_SPACING: float = 10.0
@@ -14,6 +14,9 @@ const RUN_PATH := "res://data/runs/greybox_run.tres"
 var _driver: SimDriver
 var _run_def: RunDef
 var _crowd: CrowdPresenter
+var _gates: GatePresenter
+var _popup: Label
+var _popup_tween: Tween
 var _camera: RunCamera
 var _steer: SteerInput
 var _markers: Array[MeshInstance3D] = []
@@ -66,6 +69,10 @@ func _build_view() -> void:
 	_crowd.name = "Crowd"
 	add_child(_crowd)
 
+	_gates = GatePresenter.new()
+	_gates.name = "Gates"
+	add_child(_gates)
+
 	_camera = RunCamera.new()
 	_camera.name = "RunCamera"
 	add_child(_camera)
@@ -79,10 +86,19 @@ func _build_view() -> void:
 	add_child(layer)
 	_label = Label.new()
 	_label.position = Vector2(12, 12)
-	_label.add_theme_font_size_override("font_size", 22)
+	_label.add_theme_font_size_override("font_size", 15)
 	_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_label.add_theme_constant_override("outline_size", 6)
 	layer.add_child(_label)
+	_popup = Label.new()
+	_popup.position = Vector2(0, 330)
+	_popup.size = Vector2(720, 120)
+	_popup.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_popup.add_theme_font_size_override("font_size", 54)
+	_popup.add_theme_color_override("font_outline_color", Color.BLACK)
+	_popup.add_theme_constant_override("outline_size", 12)
+	_popup.modulate.a = 0.0
+	layer.add_child(_popup)
 
 
 func _flat(c: Color) -> StandardMaterial3D:
@@ -101,13 +117,18 @@ func _on_frame_advanced(_steps: int) -> void:
 	var p: Vector3 = sim.anchor_at(_driver.alpha)
 	_crowd.update_view(_driver.alpha, sim.elapsed() + _driver.alpha * GameSim.DT)
 	_camera.follow(p, sim.warband.formation_depth, sim.config.run_speed, sim.config.lane_half_width, get_process_delta_time())
+	_gates.update_view(p.z, get_process_delta_time())
+	_show_events(sim.events.drain())
+	var fire: RuneDef = sim.runes_by_role[UnitDef.Role.RANGED]
+	_crowd.set_role_glow(UnitDef.Role.RANGED, Color(1.0, 0.45, 0.1, 0.8) if fire != null else Color(0, 0, 0, 0))
 	get_node("Ground").position.z = p.z - 150.0
 	var base: float = floorf(p.z / MARKER_SPACING) * MARKER_SPACING
 	for i in _markers.size():
 		_markers[i].position = Vector3(0, 0.01, base + MARKER_SPACING * 2.0 - MARKER_SPACING * i)
 	var wb := sim.warband
-	_label.text = "ARMY %d\ntick %d   %.1f s   %.0f m   fps %d\nmilitia %d  archers %d  knights %d\ndrag / arrows steer, R restart\ndebug: 1 +10M  2 +5A  3 x2  4 -8  5 promote" % [
-		wb.army_count(), sim.tick, sim.elapsed(), sim.distance, Engine.get_frames_per_second(),
+	_label.text = "ARMY %d   seg %d/%d%s\n%.1f s  %.0f m  fps %d   (tick %d)\nM %d  A %d  K %d    keys: R 1 2 3 4 5" % [
+		wb.army_count(), sim.gates.segment_at(sim.distance) + 1, sim.gates.segment_start.size() - 1,
+		"   FIRE ARROWS" if fire != null else "", sim.elapsed(), sim.distance, Engine.get_frames_per_second(), sim.tick,
 		wb.count_of(_type(&"militia")), wb.count_of(_type(&"archer")), wb.count_of(_type(&"knight"))]
 
 
@@ -115,6 +136,7 @@ func _restart() -> void:
 	_driver.start(1, _run_def)
 	_crowd.setup(_driver.sim.warband)
 	_camera.reset_view()
+	_gates.setup(_driver.sim)
 
 
 func _type(id: StringName) -> int:
@@ -135,3 +157,30 @@ func _on_key(key: Key) -> void:
 		KEY_3: wb.multiply(-1, 2.0, at)
 		KEY_4: wb.remove_units(8)
 		KEY_5: wb.promote(_type(&"militia"), _type(&"knight"), 3)
+
+
+func _show_events(events: Array[Dictionary]) -> void:
+	for e in events:
+		match e["kind"]:
+			&"gate_passed":
+				var delta: int = e["army_after"] - e["army_before"]
+				var good: bool = delta >= 0
+				_popup.text = "%s\narmy %d -> %d" % [String(e["label"]), e["army_before"], e["army_after"]]
+				_popup.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6) if good else Color(1.0, 0.5, 0.45))
+				_flash_popup()
+			&"gate_flipped":
+				_popup.text = "Cursed gate cleansed!"
+				_popup.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
+				_flash_popup()
+
+
+func _flash_popup() -> void:
+	if _popup_tween != null:
+		_popup_tween.kill()
+	_popup.modulate.a = 1.0
+	_popup.scale = Vector2(1.15, 1.15)
+	_popup.pivot_offset = _popup.size * 0.5
+	_popup_tween = create_tween()
+	_popup_tween.tween_property(_popup, "scale", Vector2.ONE, 0.2)
+	_popup_tween.tween_interval(0.9)
+	_popup_tween.tween_property(_popup, "modulate:a", 0.0, 0.4)

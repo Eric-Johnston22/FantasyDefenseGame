@@ -29,6 +29,9 @@ var run_seed: int = 0
 var tick: int = 0
 var events := SimEvents.new()
 var warband: Warband
+var gates: GateTrack
+## Active rune per UnitDef.Role (null = none), set by rune gates. Combat reads it from G12.
+var runes_by_role: Array[RuneDef] = [null, null, null]
 
 ## Gameplay RNG streams (cosmetic randomness never comes from here).
 var combat_rng: SeededRng
@@ -66,6 +69,7 @@ func _init(seed_value: int, run_def: RunDef = null) -> void:
 			for k in run.starting_units[u]:
 				warband.spawn(warband.type_index(u), Vector2.ZERO)
 		warband.snap_to_formation(Vector2.ZERO)
+	gates = GateTrack.new(run)
 
 
 ## Advances the simulation by exactly one tick (DT seconds) using `cmd`.
@@ -83,7 +87,14 @@ func step(cmd: InputCommand) -> void:
 	anchor_x += clampf((steer_target_x - anchor_x) * _steer_k, -max_dx, max_dx)
 	anchor_x = clampf(anchor_x, -config.steer_limit, config.steer_limit)
 	anchor_z -= config.run_speed * DT
+	var prev_distance: float = distance
 	distance += config.run_speed * DT
+
+	# 2b. Gates: archers shoot the cursed gate in the hero's lane (interim, G12 replaces), then
+	#     every row passed this tick applies the gate on the hero's side to the whole army.
+	_shoot_cursed_gates()
+	for row in gates.cross(prev_distance, distance, anchor_x):
+		_pass_gate(row)
 
 	# 3. Crowd: units follow their formation slots around the anchor.
 	warband.step(DT, Vector2(anchor_x, anchor_z), config.run_speed)
@@ -110,8 +121,67 @@ func state_hash() -> String:
 	ctx.update(PackedInt64Array([run_seed, tick, combat_rng.state, boon_rng.state, ability_request]).to_byte_array())
 	ctx.update(PackedFloat64Array([anchor_x, anchor_z, prev_anchor_x, prev_anchor_z, steer_target_x, distance]).to_byte_array())
 	ctx.update(warband.hash_bytes())
+	ctx.update(gates.hash_bytes())
+	var rune_ids := PackedStringArray()
+	for r in runes_by_role:
+		rune_ids.append(String(r.id) if r != null else "")
+	ctx.update(",".join(rune_ids).to_utf8_buffer())
 	return ctx.finish().hex_encode()
 
+
+
+## Applies one gate to the army at the anchor. Public so debug tools and tests can trigger gates.
+func apply_gate(g: GateDef) -> void:
+	if g == null:
+		return
+	var at := Vector2(anchor_x, anchor_z)
+	var t: int = warband.type_index(g.unit) if g.unit != null else -1
+	match g.op:
+		GateDef.Op.ADD:
+			if t >= 0:
+				warband.add_units(t, roundi(g.amount), at)
+		GateDef.Op.SUBTRACT:
+			warband.remove_units(roundi(g.amount), t)
+		GateDef.Op.MULTIPLY:
+			warband.multiply(t, g.amount, at)
+		GateDef.Op.PROMOTE:
+			if t >= 0 and g.unit.promotes_to != null:
+				warband.promote(t, warband.type_index(g.unit.promotes_to), g.unit.promote_ratio)
+		GateDef.Op.RUNE:
+			if g.rune != null:
+				runes_by_role[g.rune.applies_to_role] = g.rune
+
+
+## Damage per second of every living ranged unit, and their longest reach.
+func ranged_dps() -> Vector2:
+	var dps: float = 0.0
+	var reach: float = 0.0
+	for i in warband.count:
+		if warband.ustate[i] != Warband.UState.ALIVE:
+			continue
+		var u: UnitDef = warband.types[warband.type_idx[i]]
+		if u.role == UnitDef.Role.RANGED:
+			dps += u.damage * u.attacks_per_sec
+			reach = maxf(reach, u.attack_range)
+	return Vector2(dps, reach)
+
+
+func _shoot_cursed_gates() -> void:
+	var r := ranged_dps()
+	var flipped_row: int = gates.shoot_cursed(distance, anchor_x, r.x * DT, r.y)
+	if flipped_row >= 0:
+		events.push(&"gate_flipped", tick, {"row": flipped_row, "side": GateTrack.side_of(anchor_x)})
+
+
+func _pass_gate(row: int) -> void:
+	var side: int = gates.chosen[row]
+	var g: GateDef = gates.gate(row, side)
+	var before: int = warband.army_count()
+	apply_gate(g)
+	events.push(&"gate_passed", tick, {
+		"row": row, "side": side, "label": g.display_text() if g != null else "",
+		"op": g.op if g != null else -1, "army_before": before, "army_after": warband.army_count(),
+	})
 
 ## Every unit type a run can field, in a stable order: hero, starting units, then any type a gate
 ## can add or promote into. The warband's per-type tables (and the presenter's meshes) use this order.
