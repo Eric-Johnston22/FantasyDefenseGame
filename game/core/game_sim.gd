@@ -5,9 +5,10 @@ extends RefCounted
 ## headless tests, replays and faster-than-real-time balance sims.
 ##
 ## Tick order (game-programming SKILL.md, "Canonical tick order"):
-##   1 apply InputCommand        2 anchor move (+ gate crossings, G10)
-##   3-11 crowd, grids, contacts, targeting, attacks, status, damage, boss, compaction (later tasks)
-##   12 events appended during the tick; tick += 1
+##   1 apply InputCommand        2 anchor move (clash brake), gate crossings, encounter spawns
+##   3 warband + horde movement (each compacts its dead rows here, before any index is shared)
+##   4-9 CombatSystem: grids, contacts, targeting, swings, (statuses: G14), resolve damage
+##   10 boss / abilities (later)  12 events appended during the tick; tick += 1
 ##
 ## Coordinates: metres; the warband runs toward -Z (Godot's forward); X is across the lane.
 
@@ -30,12 +31,18 @@ var tick: int = 0
 var events := SimEvents.new()
 var warband: Warband
 var gates: GateTrack
-## Active rune per UnitDef.Role (null = none), set by rune gates. Combat reads it from G12.
+var horde: Horde
+var encounters: EncounterTrack
+var combat: CombatSystem
+## 0 = full run speed, 1 = fully braked for a clash (smoothed).
+var clash_brake: float = 0.0
+## Active rune per UnitDef.Role (null = none), set by rune gates. Combat reads it from G14.
 var runes_by_role: Array[RuneDef] = [null, null, null]
 
 ## Gameplay RNG streams (cosmetic randomness never comes from here).
 var combat_rng: SeededRng
 var boon_rng: SeededRng
+var spawn_rng: SeededRng
 
 ## The anchor is the point the formation hangs off; the hero stands on it.
 ## Double-buffered: prev_* is the state before the last tick, for render interpolation.
@@ -52,6 +59,7 @@ var distance: float = 0.0
 var ability_request: int = InputCommand.NO_ABILITY
 
 var _steer_k: float = 0.0
+var _hero_death_reported: bool = false
 
 
 func _init(seed_value: int, run_def: RunDef = null) -> void:
@@ -60,6 +68,7 @@ func _init(seed_value: int, run_def: RunDef = null) -> void:
 	run_seed = seed_value
 	combat_rng = SeededRng.new(SeededRng.derive(seed_value, STREAM_COMBAT))
 	boon_rng = SeededRng.new(SeededRng.derive(seed_value, STREAM_BOONS))
+	spawn_rng = SeededRng.new(SeededRng.derive(seed_value, STREAM_SPAWN))
 	_steer_k = 1.0 - exp(-config.steer_sharpness * DT)
 	warband = Warband.new(GameSim.collect_unit_types(run), config, SeededRng.new(SeededRng.derive(seed_value, STREAM_ARMY)))
 	if run != null:
@@ -70,6 +79,10 @@ func _init(seed_value: int, run_def: RunDef = null) -> void:
 				warband.spawn(warband.type_index(u), Vector2.ZERO)
 		warband.snap_to_formation(Vector2.ZERO)
 	gates = GateTrack.new(run)
+	horde = Horde.new(EncounterTrack.collect_enemy_types(run), config)
+	encounters = EncounterTrack.new(run)
+	combat = CombatSystem.new(config)
+	_spawn_encounters()
 
 
 ## Advances the simulation by exactly one tick (DT seconds) using `cmd`.
@@ -80,15 +93,19 @@ func step(cmd: InputCommand) -> void:
 	steer_target_x = cmd.steer_normalized() * config.steer_limit
 	ability_request = cmd.ability_id
 
-	# 2. Anchor: spring toward the steer target with a capped sideways speed; constant forward run.
+	# 2. Anchor: spring toward the steer target with a capped sideways speed. The run brakes while
+	#    enemies are on the army (decided last tick) so the clash stays on screen.
 	prev_anchor_x = anchor_x
 	prev_anchor_z = anchor_z
 	var max_dx: float = config.steer_max_speed * DT
 	anchor_x += clampf((steer_target_x - anchor_x) * _steer_k, -max_dx, max_dx)
 	anchor_x = clampf(anchor_x, -config.steer_limit, config.steer_limit)
-	anchor_z -= config.run_speed * DT
+	var brake_goal: float = 1.0 if combat.enemies_on_army > 0 else 0.0
+	clash_brake = lerpf(clash_brake, brake_goal, 1.0 - exp(-config.clash_brake_sharpness * DT))
+	var speed: float = run_speed_now()
+	anchor_z -= speed * DT
 	var prev_distance: float = distance
-	distance += config.run_speed * DT
+	distance += speed * DT
 
 	# 2b. Gates: archers shoot the cursed gate in the hero's lane (interim, G12 replaces), then
 	#     every row passed this tick applies the gate on the hero's side to the whole army.
@@ -96,11 +113,34 @@ func step(cmd: InputCommand) -> void:
 	for row in gates.cross(prev_distance, distance, anchor_x):
 		_pass_gate(row)
 
-	# 3. Crowd: units follow their formation slots around the anchor.
-	warband.step(DT, Vector2(anchor_x, anchor_z), config.run_speed)
+	_spawn_encounters()
+
+	# 3. Movement: units follow their formation slots; awake enemies charge their targets.
+	var anchor := Vector2(anchor_x, anchor_z)
+	warband.step(DT, anchor, speed)
+	horde.step(DT, warband, anchor)
+
+	# 4-9. Combat.
+	combat.step(tick, elapsed(), warband, horde, anchor)
+	for g in horde.just_cleared:
+		events.push(&"encounter_cleared", tick, {"encounter": g})
+	horde.just_cleared.clear()
+	if combat.hero_dead and not _hero_death_reported:
+		_hero_death_reported = true
+		events.push(&"hero_died", tick)
 
 	# 12. End of tick.
 	tick += 1
+
+
+## Current forward speed, m/s (run speed reduced by the clash brake).
+func run_speed_now() -> float:
+	return config.run_speed * lerpf(1.0, config.clash_speed_mult, clash_brake)
+
+
+func _spawn_encounters() -> void:
+	for e in encounters.spawn_due(distance, horde, spawn_rng, config.lane_half_width):
+		events.push(&"encounter_spawned", tick, {"encounter": e, "at_m": encounters.enc_dist[e]})
 
 
 ## Anchor position between the previous and current tick. alpha in [0, 1] comes from SimDriver.
@@ -118,10 +158,13 @@ func elapsed() -> float:
 func state_hash() -> String:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
-	ctx.update(PackedInt64Array([run_seed, tick, combat_rng.state, boon_rng.state, ability_request]).to_byte_array())
-	ctx.update(PackedFloat64Array([anchor_x, anchor_z, prev_anchor_x, prev_anchor_z, steer_target_x, distance]).to_byte_array())
+	ctx.update(PackedInt64Array([run_seed, tick, combat_rng.state, boon_rng.state, spawn_rng.state, ability_request]).to_byte_array())
+	ctx.update(PackedFloat64Array([anchor_x, anchor_z, prev_anchor_x, prev_anchor_z, steer_target_x, distance, clash_brake]).to_byte_array())
 	ctx.update(warband.hash_bytes())
 	ctx.update(gates.hash_bytes())
+	ctx.update(horde.hash_bytes())
+	ctx.update(encounters.hash_bytes())
+	ctx.update(combat.hash_bytes())
 	var rune_ids := PackedStringArray()
 	for r in runes_by_role:
 		rune_ids.append(String(r.id) if r != null else "")

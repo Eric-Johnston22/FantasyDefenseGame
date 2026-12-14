@@ -27,3 +27,15 @@ extends Resource
 @export_range(0.5, 20.0, 0.1) var catchup_gain: float = 5.0
 @export_range(1.0, 60.0, 0.5, "suffix:m/s") var unit_max_speed: float = 18.0
 @export_range(1.0, 400.0, 1.0, "suffix:m/s²") var unit_max_accel: float = 80.0
+
+@export_group("Clash")
+## Run speed multiplier while enemies are on top of the army, so the fight stays on screen.
+@export_range(0.0, 1.0, 0.05) var clash_speed_mult: float = 0.35
+## How fast the run brakes and recovers (1/s).
+@export_range(0.5, 30.0, 0.5) var clash_brake_sharpness: float = 6.0
+## Enemies closer than this ahead of the hero (or inside the formation) count as "on the army".
+@export_range(0.0, 30.0, 0.5, "suffix:m") var clash_brake_ahead: float = 6.0
+## Idle enemies wake up and charge when the hero comes this close.
+@export_range(1.0, 60.0, 0.5, "suffix:m") var enemy_aggro_range: float = 18.0
+## Encounters are placed on the road this far ahead of the hero (beyond what the camera shows).
+@export_range(20.0, 200.0, 1.0, "suffix:m") var encounter_spawn_ahead: float = 90.0

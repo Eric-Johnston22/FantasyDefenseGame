@@ -3,7 +3,7 @@ extends RefCounted
 ## The player's army as struct-of-arrays (game-programming data-oriented-crowds.md, adapted).
 ## Units hold formation slots relative to the anchor: the hero on the anchor, then bands
 ## front (melee) -> mid (ranged) -> back (magic) extending behind it (+Z; the run goes -Z).
-## Positions are Vector2(x, z) in metres. Combat columns (targets, cooldowns) arrive in G12.
+## Positions are Vector2(x, z) in metres. Combat (targets, swings, damage) is run by CombatSystem.
 
 enum UState { ALIVE, DYING }
 
@@ -24,6 +24,13 @@ var prev := PackedVector2Array()   # previous tick, for render interpolation
 var vel := PackedVector2Array()
 var slot := PackedVector2Array()   # formation offset from the anchor
 var hp := PackedFloat32Array()
+var target_idx := PackedInt32Array()      # horde row, -1 = none
+var target_id := PackedInt32Array()       # horde id snapshot
+var next_attack_tick := PackedInt32Array()
+var hit_t := PackedFloat32Array()         # sim time of the last hit, -1 = never (hit flash)
+## Set by CombatSystem: 1 = this melee soldier left its slot to fight, heading for engage_pos.
+var engage := PackedByteArray()
+var engage_pos := PackedVector2Array()
 ## Units beyond CAPACITY, per type.
 var reserve := PackedInt32Array()
 
@@ -50,6 +57,12 @@ func _init(p_types: Array[UnitDef], cfg: RunConfig, rng: SeededRng) -> void:
 	vel.resize(CAPACITY)
 	slot.resize(CAPACITY)
 	hp.resize(CAPACITY)
+	target_idx.resize(CAPACITY)
+	target_id.resize(CAPACITY)
+	next_attack_tick.resize(CAPACITY)
+	hit_t.resize(CAPACITY)
+	engage.resize(CAPACITY)
+	engage_pos.resize(CAPACITY)
 	reserve.resize(types.size())
 	reserve.fill(0)
 	_band_of_type.resize(types.size())
@@ -107,6 +120,11 @@ func spawn(t: int, at: Vector2) -> int:
 	vel[i] = Vector2.ZERO
 	slot[i] = Vector2.ZERO
 	hp[i] = types[t].max_hp
+	target_idx[i] = -1
+	target_id[i] = 0
+	next_attack_tick[i] = 0
+	hit_t[i] = -1.0
+	engage[i] = 0
 	_formation_dirty = true
 	return i
 
@@ -191,10 +209,13 @@ func step(dt: float, anchor: Vector2, forward_speed: float) -> void:
 		if ustate[i] == UState.DYING:
 			continue
 		# Feed-forward the march, plus a proportional pull toward the slot (arrival without overshoot).
+		# A soldier in a fight stops marching and closes on its enemy instead (on a leash, see CombatSystem).
 		var r: float = types[type_idx[i]].radius
-		var target := anchor + slot[i]
+		var fighting: bool = engage[i] != 0
+		var target: Vector2 = engage_pos[i] if fighting else anchor + slot[i]
 		target.x = clampf(target.x, -wall + r, wall - r) # squeeze against the lane edge
-		var desired: Vector2 = (forward + (target - pos[i]) * config.catchup_gain).limit_length(config.unit_max_speed)
+		var march: Vector2 = Vector2.ZERO if fighting else forward
+		var desired: Vector2 = (march + (target - pos[i]) * config.catchup_gain).limit_length(config.unit_max_speed)
 		vel[i] = vel[i].move_toward(desired, config.unit_max_accel * dt)
 		pos[i] += vel[i] * dt
 	_compact_dead()
@@ -230,6 +251,12 @@ func _swap_remove(i: int) -> void:
 		vel[i] = vel[last]
 		slot[i] = slot[last]
 		hp[i] = hp[last]
+		target_idx[i] = target_idx[last]
+		target_id[i] = target_id[last]
+		next_attack_tick[i] = next_attack_tick[last]
+		hit_t[i] = hit_t[last]
+		engage[i] = engage[last]
+		engage_pos[i] = engage_pos[last]
 	count -= 1
 	_formation_dirty = true
 
@@ -294,4 +321,7 @@ func hash_bytes() -> PackedByteArray:
 	b.append_array(pos.slice(0, count).to_byte_array())
 	b.append_array(vel.slice(0, count).to_byte_array())
 	b.append_array(hp.slice(0, count).to_byte_array())
+	b.append_array(target_id.slice(0, count).to_byte_array())
+	b.append_array(next_attack_tick.slice(0, count).to_byte_array())
+	b.append_array(engage.slice(0, count))
 	return b

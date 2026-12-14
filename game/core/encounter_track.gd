@@ -1,0 +1,93 @@
+class_name EncounterTrack
+extends RefCounted
+## Places each segment's encounters on the road `encounter_spawn_ahead` metres before the hero
+## reaches them, as a relaxed blob (sunflower layout + push-apart) so nobody overlaps.
+
+const SPACING_PAD: float = 1.15
+
+var encounters: Array[EncounterDef] = []
+var enc_dist := PackedFloat32Array() # distance from the run start, metres
+var next: int = 0
+
+
+func _init(run_def: RunDef) -> void:
+	if run_def == null:
+		return
+	var start: float = 0.0
+	for seg in run_def.segments:
+		for enc in seg.encounters:
+			encounters.append(enc)
+			enc_dist.append(start + enc.at_m)
+		start += seg.length_m
+
+
+## Every enemy type the run's encounters use, in a stable order.
+static func collect_enemy_types(run_def: RunDef) -> Array[EnemyDef]:
+	var out: Array[EnemyDef] = []
+	if run_def == null:
+		return out
+	for seg in run_def.segments:
+		for enc in seg.encounters:
+			for g in enc.groups:
+				if g.enemy != null and not out.has(g.enemy):
+					out.append(g.enemy)
+	return out
+
+
+## Spawns every encounter now within reach. Returns the indices spawned.
+func spawn_due(dist: float, h: Horde, rng: SeededRng, lane_half: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	while next < encounters.size() and enc_dist[next] - dist <= h.config.encounter_spawn_ahead:
+		_spawn_blob(next, h, rng, lane_half)
+		out.append(next)
+		next += 1
+	return out
+
+
+func _spawn_blob(e: int, h: Horde, rng: SeededRng, lane_half: float) -> void:
+	var enc: EncounterDef = encounters[e]
+	var types := PackedInt32Array()
+	var radii := PackedFloat32Array()
+	for g in enc.groups:
+		var t: int = h.type_index(g.enemy)
+		for k in g.count:
+			types.append(t)
+			radii.append(g.enemy.radius)
+	var n: int = types.size()
+	if n == 0:
+		return
+	var avg_r: float = 0.0
+	for r in radii:
+		avg_r += r
+	avg_r /= n
+	var c: float = 2.0 * avg_r * SPACING_PAD / sqrt(PI) # sunflower: ~one spacing^2 of area per enemy
+	var centre := Vector2(enc.lane_x * (lane_half - 2.0), -enc_dist[e])
+	var p := PackedVector2Array()
+	p.resize(n)
+	for k in n:
+		var rr: float = c * sqrt(float(k) + 0.5)
+		var a: float = float(k) * 2.39996323 # golden angle
+		var jitter := Vector2(rng.randf() - 0.5, rng.randf() - 0.5) * avg_r * 0.5
+		p[k] = centre + Vector2(cos(a), sin(a)) * rr + jitter
+	# Relax overlaps (big enemies in a small-enemy spiral) and keep everyone inside the lane.
+	for it in 12:
+		for i in n:
+			for j in range(i + 1, n):
+				var d: Vector2 = p[i] - p[j]
+				var rsum: float = (radii[i] + radii[j]) * SPACING_PAD
+				var d2: float = d.length_squared()
+				if d2 >= rsum * rsum:
+					continue
+				var dist: float = sqrt(d2)
+				var nrm: Vector2 = d / dist if dist > 0.0001 else Vector2(1.0, 0.0)
+				var push: float = (rsum - dist) * 0.5
+				p[i] += nrm * push
+				p[j] -= nrm * push
+		for i in n:
+			p[i].x = clampf(p[i].x, -lane_half + radii[i], lane_half - radii[i])
+	for k in n:
+		h.spawn(types[k], p[k], e)
+
+
+func hash_bytes() -> PackedByteArray:
+	return PackedInt32Array([next]).to_byte_array()

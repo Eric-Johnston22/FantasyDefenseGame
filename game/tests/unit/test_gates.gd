@@ -10,7 +10,10 @@ var sim: GameSim
 
 
 func before_each() -> void:
-	run_def = load(RUN_PATH) as RunDef
+	# Gate maths only: a copy of the run without encounters, so fight losses don't blur the counts.
+	run_def = (load(RUN_PATH) as RunDef).duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as RunDef
+	for s in run_def.segments:
+		s.encounters.clear()
 	sim = GameSim.new(1, run_def)
 
 

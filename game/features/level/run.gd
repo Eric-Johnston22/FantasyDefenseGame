@@ -1,10 +1,10 @@
 extends Node3D
-## Greybox run scene: drives GameSim through SimDriver and draws the warband (CrowdPresenter)
-## running down the lane. Gates and enemies plug in here in later tasks; G08 refines the camera
-## and steering feel.
+## Greybox run scene: drives GameSim through SimDriver and draws the warband and the horde
+## (CrowdPresenter x2), gates (GatePresenter), camera (RunCamera) and steering (SteerInput).
 ##
 ## Controls: drag (mouse or touch, relative) or A/D / arrows to steer (SteerInput). R restarts.
-## Gates (G10) come from the run data; pass one by being in its lane. Debug army keys: 1 +10 Militia, 2 +5 Archers, 3 x2 all, 4 -8,
+## Gates and encounters come from the run data; pass a gate by being in its lane.
+## Debug army keys: 1 +10 Militia, 2 +5 Archers, 3 x2 all, 4 -8,
 ## 5 promote Militia -> Knights. They change the sim directly, so they are NOT in the replay log.
 
 const MARKER_SPACING: float = 10.0
@@ -14,6 +14,7 @@ const RUN_PATH := "res://data/runs/greybox_run.tres"
 var _driver: SimDriver
 var _run_def: RunDef
 var _crowd: CrowdPresenter
+var _horde_view: CrowdPresenter
 var _gates: GatePresenter
 var _popup: Label
 var _popup_tween: Tween
@@ -69,6 +70,10 @@ func _build_view() -> void:
 	_crowd.name = "Crowd"
 	add_child(_crowd)
 
+	_horde_view = CrowdPresenter.new()
+	_horde_view.name = "Horde"
+	add_child(_horde_view)
+
 	_gates = GatePresenter.new()
 	_gates.name = "Gates"
 	add_child(_gates)
@@ -115,7 +120,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_frame_advanced(_steps: int) -> void:
 	var sim := _driver.sim
 	var p: Vector3 = sim.anchor_at(_driver.alpha)
-	_crowd.update_view(_driver.alpha, sim.elapsed() + _driver.alpha * GameSim.DT)
+	var now: float = sim.elapsed() + _driver.alpha * GameSim.DT
+	_crowd.update_view(_driver.alpha, now)
+	_horde_view.update_view(_driver.alpha, now)
 	_camera.follow(p, sim.warband.formation_depth, sim.config.run_speed, sim.config.lane_half_width, get_process_delta_time())
 	_gates.update_view(p.z, get_process_delta_time())
 	_show_events(sim.events.drain())
@@ -126,15 +133,19 @@ func _on_frame_advanced(_steps: int) -> void:
 	for i in _markers.size():
 		_markers[i].position = Vector3(0, 0.01, base + MARKER_SPACING * 2.0 - MARKER_SPACING * i)
 	var wb := sim.warband
-	_label.text = "ARMY %d   seg %d/%d%s\n%.1f s  %.0f m  fps %d   (tick %d)\nM %d  A %d  K %d    keys: R 1 2 3 4 5" % [
+	var cb := sim.combat
+	_label.text = "ARMY %d   seg %d/%d%s%s\n%.1f s  %.0f m  %.1f m/s  fps %d   (tick %d)\nM %d  A %d  K %d   enemies %d  killed %d  lost %d\nkeys: R 1 2 3 4 5" % [
 		wb.army_count(), sim.gates.segment_at(sim.distance) + 1, sim.gates.segment_start.size() - 1,
-		"   FIRE ARROWS" if fire != null else "", sim.elapsed(), sim.distance, Engine.get_frames_per_second(), sim.tick,
-		wb.count_of(_type(&"militia")), wb.count_of(_type(&"archer")), wb.count_of(_type(&"knight"))]
+		"   FIRE ARROWS" if fire != null else "", "   HERO DOWN" if cb.hero_dead else "",
+		sim.elapsed(), sim.distance, sim.run_speed_now(), Engine.get_frames_per_second(), sim.tick,
+		wb.count_of(_type(&"militia")), wb.count_of(_type(&"archer")), wb.count_of(_type(&"knight")),
+		sim.horde.alive_count(), cb.enemies_killed, cb.units_lost]
 
 
 func _restart() -> void:
 	_driver.start(1, _run_def)
-	_crowd.setup(_driver.sim.warband)
+	_crowd.setup(_driver.sim.warband, Warband.DIE_TIME)
+	_horde_view.setup(_driver.sim.horde, Horde.DIE_TIME)
 	_camera.reset_view()
 	_gates.setup(_driver.sim)
 
@@ -171,6 +182,14 @@ func _show_events(events: Array[Dictionary]) -> void:
 			&"gate_flipped":
 				_popup.text = "Cursed gate cleansed!"
 				_popup.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
+				_flash_popup()
+			&"encounter_cleared":
+				_popup.text = "Horde broken!"
+				_popup.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
+				_flash_popup()
+			&"hero_died":
+				_popup.text = "The hero has fallen"
+				_popup.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
 				_flash_popup()
 
 

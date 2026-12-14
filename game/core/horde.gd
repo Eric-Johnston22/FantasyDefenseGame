@@ -1,0 +1,204 @@
+class_name Horde
+extends RefCounted
+## Enemies on the road as struct-of-arrays, the same shape as Warband (data-oriented-crowds.md §5).
+## Encounters spawn idle; a group wakes when the hero comes within `enemy_aggro_range` and then
+## each enemy charges its target unit. Positions are Vector2(x, z); the run goes toward -Z.
+
+enum UState { ALIVE, DYING } # same values as Warband.UState (presenters rely on ALIVE == 0)
+
+const CAPACITY: int = 400
+const DIE_TIME: float = 0.35
+const ACCEL: float = 25.0
+## Enemies this far behind the hero have been outrun: they leave the road.
+const DESPAWN_BEHIND: float = 30.0
+const FLAG_FLYING: int = 1
+
+var types: Array[EnemyDef] = []
+var config: RunConfig
+
+var count: int = 0
+var ids := PackedInt32Array()
+var type_idx := PackedInt32Array()
+var ustate := PackedByteArray()
+var state_t := PackedFloat32Array()
+var pos := PackedVector2Array()
+var prev := PackedVector2Array()
+var vel := PackedVector2Array()
+var hp := PackedFloat32Array()
+var flags := PackedByteArray()
+var radius := PackedFloat32Array()
+var mass := PackedFloat32Array()
+var group := PackedInt32Array()           # encounter index
+var target_idx := PackedInt32Array()      # warband row, -1 = none
+var target_id := PackedInt32Array()       # warband id snapshot
+var next_attack_tick := PackedInt32Array()
+var hit_t := PackedFloat32Array()         # sim time of the last hit, -1 = never (hit flash)
+
+## Per encounter group: 1 once it has noticed the army.
+var group_awake := PackedByteArray()
+## Per encounter group: members still alive.
+var group_alive := PackedInt32Array()
+## Groups wiped out by combat since the last drain (GameSim turns them into events).
+var just_cleared := PackedInt32Array()
+## Largest radius of any type (grid query padding).
+var max_radius: float = 0.3
+## Enemies that left the road behind the army (not killed).
+var escaped: int = 0
+
+var _next_id: int = 1
+
+
+func _init(p_types: Array[EnemyDef], cfg: RunConfig) -> void:
+	types = p_types
+	config = cfg
+	ids.resize(CAPACITY)
+	type_idx.resize(CAPACITY)
+	ustate.resize(CAPACITY)
+	state_t.resize(CAPACITY)
+	pos.resize(CAPACITY)
+	prev.resize(CAPACITY)
+	vel.resize(CAPACITY)
+	hp.resize(CAPACITY)
+	flags.resize(CAPACITY)
+	radius.resize(CAPACITY)
+	mass.resize(CAPACITY)
+	group.resize(CAPACITY)
+	target_idx.resize(CAPACITY)
+	target_id.resize(CAPACITY)
+	next_attack_tick.resize(CAPACITY)
+	hit_t.resize(CAPACITY)
+	for e in types:
+		max_radius = maxf(max_radius, e.radius)
+
+
+func type_index(def: EnemyDef) -> int:
+	return types.find(def)
+
+
+func alive_count() -> int:
+	var n: int = 0
+	for i in count:
+		if ustate[i] == UState.ALIVE:
+			n += 1
+	return n
+
+
+func spawn(t: int, at: Vector2, grp: int) -> int:
+	if count >= CAPACITY:
+		return -1 # encounters are authored well below capacity; the validator can enforce it later
+	var def: EnemyDef = types[t]
+	var i: int = count
+	count += 1
+	ids[i] = _next_id
+	_next_id += 1
+	type_idx[i] = t
+	ustate[i] = UState.ALIVE
+	state_t[i] = 0.0
+	pos[i] = at
+	prev[i] = at
+	vel[i] = Vector2.ZERO
+	hp[i] = def.max_hp
+	flags[i] = FLAG_FLYING if def.has_trait(EnemyDef.Trait.FLYING) else 0
+	radius[i] = def.radius
+	mass[i] = def.radius * def.radius # bigger = heavier: a troll barely gets pushed
+	group[i] = grp
+	target_idx[i] = -1
+	target_id[i] = 0
+	next_attack_tick[i] = 0
+	hit_t[i] = -1.0
+	while group_awake.size() <= grp:
+		group_awake.append(0)
+		group_alive.append(0)
+	group_alive[grp] += 1
+	return i
+
+
+## Killed in combat. (Enemies that are outrun leave through step() and don't count as a clear.)
+func kill(i: int) -> void:
+	if ustate[i] == UState.DYING:
+		return
+	ustate[i] = UState.DYING
+	state_t[i] = 0.0
+	group_alive[group[i]] -= 1
+	if group_alive[group[i]] == 0:
+		just_cleared.append(group[i])
+
+
+## Wakes groups the hero has reached, moves awake enemies toward their targets, removes the dead
+## and the outrun. `w` is read for target positions.
+func step(dt: float, w: Warband, anchor: Vector2) -> void:
+	for i in count:
+		if ustate[i] == UState.ALIVE and group_awake[group[i]] == 0 and anchor.y - pos[i].y < config.enemy_aggro_range:
+			group_awake[group[i]] = 1
+	for i in count:
+		prev[i] = pos[i]
+		state_t[i] += dt
+		if ustate[i] != UState.ALIVE:
+			continue
+		if pos[i].y > anchor.y + DESPAWN_BEHIND:
+			ustate[i] = UState.DYING
+			state_t[i] = DIE_TIME # gone this tick, no death effect
+			escaped += 1
+			group_alive[group[i]] -= 1
+			continue
+		var desired := Vector2.ZERO
+		if group_awake[group[i]] != 0:
+			var def: EnemyDef = types[type_idx[i]]
+			var goal: Vector2 = anchor
+			var stop_at: float = 0.0
+			var t: int = target_idx[i]
+			if t >= 0 and t < w.count and w.ids[t] == target_id[i] and w.ustate[t] == Warband.UState.ALIVE:
+				goal = w.pos[t]
+				stop_at = (def.attack_range + radius[i] + w.types[w.type_idx[t]].radius) * 0.8
+			var to_goal: Vector2 = goal - pos[i]
+			var d: float = to_goal.length()
+			if d > stop_at and d > 0.001:
+				desired = to_goal / d * def.speed
+		vel[i] = vel[i].move_toward(desired, ACCEL * dt)
+		pos[i] += vel[i] * dt
+	_compact_dead()
+
+
+func _compact_dead() -> void:
+	var i: int = count - 1
+	while i >= 0:
+		if ustate[i] == UState.DYING and state_t[i] >= DIE_TIME:
+			_swap_remove(i)
+		i -= 1
+
+
+func _swap_remove(i: int) -> void:
+	var last: int = count - 1
+	if i != last:
+		ids[i] = ids[last]
+		type_idx[i] = type_idx[last]
+		ustate[i] = ustate[last]
+		state_t[i] = state_t[last]
+		pos[i] = pos[last]
+		prev[i] = prev[last]
+		vel[i] = vel[last]
+		hp[i] = hp[last]
+		flags[i] = flags[last]
+		radius[i] = radius[last]
+		mass[i] = mass[last]
+		group[i] = group[last]
+		target_idx[i] = target_idx[last]
+		target_id[i] = target_id[last]
+		next_attack_tick[i] = next_attack_tick[last]
+		hit_t[i] = hit_t[last]
+	count -= 1
+
+
+func hash_bytes() -> PackedByteArray:
+	var b := PackedByteArray()
+	b.append_array(PackedInt32Array([count, _next_id, escaped]).to_byte_array())
+	b.append_array(group_awake)
+	b.append_array(group_alive.to_byte_array())
+	b.append_array(type_idx.slice(0, count).to_byte_array())
+	b.append_array(ustate.slice(0, count))
+	b.append_array(pos.slice(0, count).to_byte_array())
+	b.append_array(vel.slice(0, count).to_byte_array())
+	b.append_array(hp.slice(0, count).to_byte_array())
+	b.append_array(target_id.slice(0, count).to_byte_array())
+	b.append_array(next_attack_tick.slice(0, count).to_byte_array())
+	return b
