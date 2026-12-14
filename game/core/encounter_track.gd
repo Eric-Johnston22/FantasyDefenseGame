@@ -44,15 +44,28 @@ func spawn_due(dist: float, h: Horde, rng: SeededRng, lane_half: float) -> Packe
 	return out
 
 
+## Moves past encounters that start before `dist` without spawning them (debug jump).
+func skip_before(dist: float) -> void:
+	while next < encounters.size() and enc_dist[next] < dist:
+		next += 1
+
+
 func _spawn_blob(e: int, h: Horde, rng: SeededRng, lane_half: float) -> void:
 	var enc: EncounterDef = encounters[e]
 	var types := PackedInt32Array()
-	var radii := PackedFloat32Array()
 	for g in enc.groups:
 		var t: int = h.type_index(g.enemy)
 		for k in g.count:
 			types.append(t)
-			radii.append(g.enemy.radius)
+	spawn_blob(types, Vector2(enc.lane_x * (lane_half - 2.0), -enc_dist[e]), e, h, rng, lane_half)
+
+
+## Places enemies of `types` (Horde type indices) as a relaxed sunflower blob around `centre`,
+## all in encounter group `grp`. Also used by the debug spawn command.
+static func spawn_blob(types: PackedInt32Array, centre: Vector2, grp: int, h: Horde, rng: SeededRng, lane_half: float) -> void:
+	var radii := PackedFloat32Array()
+	for t in types:
+		radii.append(h.types[t].radius)
 	var n: int = types.size()
 	if n == 0:
 		return
@@ -61,7 +74,6 @@ func _spawn_blob(e: int, h: Horde, rng: SeededRng, lane_half: float) -> void:
 		avg_r += r
 	avg_r /= n
 	var c: float = 2.0 * avg_r * SPACING_PAD / sqrt(PI) # sunflower: ~one spacing^2 of area per enemy
-	var centre := Vector2(enc.lane_x * (lane_half - 2.0), -enc_dist[e])
 	var p := PackedVector2Array()
 	p.resize(n)
 	for k in n:
@@ -86,7 +98,7 @@ func _spawn_blob(e: int, h: Horde, rng: SeededRng, lane_half: float) -> void:
 		for i in n:
 			p[i].x = clampf(p[i].x, -lane_half + radii[i], lane_half - radii[i])
 	for k in n:
-		h.spawn(types[k], p[k], e)
+		h.spawn(types[k], p[k], grp)
 
 
 func hash_bytes() -> PackedByteArray:

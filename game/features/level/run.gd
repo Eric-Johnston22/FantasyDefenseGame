@@ -4,8 +4,9 @@ extends Node3D
 ##
 ## Controls: drag (mouse or touch, relative) or A/D / arrows to steer (SteerInput). R restarts.
 ## Gates and encounters come from the run data; pass a gate by being in its lane.
-## Debug army keys: 1 +10 Militia, 2 +5 Archers, 3 x2 all, 4 -8,
-## 5 promote Militia -> Knights. They change the sim directly, so they are NOT in the replay log.
+## Debug (debug builds only, G09): F3 stats overlay, ` console (help lists commands), P pause,
+## . single tick, [ ] halve/double sim speed. Army keys: 1 +10 Militia, 2 +5 Archers, 3 x2 all,
+## 4 -8, 5 promote Militia -> Knights. Debug changes are NOT in the replay log (sim.debug_used).
 
 const MARKER_SPACING: float = 10.0
 const MARKER_COUNT: int = 12
@@ -23,6 +24,9 @@ var _camera: RunCamera
 var _steer: SteerInput
 var _markers: Array[MeshInstance3D] = []
 var _label: Label
+var _console: DebugConsole
+var _overlay: DebugOverlay
+var _seed: int = 1
 
 
 func _ready() -> void:
@@ -110,6 +114,22 @@ func _build_view() -> void:
 	_popup.modulate.a = 0.0
 	layer.add_child(_popup)
 
+	if OS.is_debug_build():
+		_overlay = DebugOverlay.new()
+		_overlay.name = "DebugOverlay"
+		_overlay.driver = _driver
+		add_child(_overlay)
+		_console = DebugConsole.new()
+		_console.name = "DebugConsole"
+		_console.driver = _driver
+		add_child(_console)
+		_console.toggled.connect(func(open: bool) -> void: _steer.enabled = not open)
+		_console.register("restart", "restart [seed]: new run (same seed if none)", func(a: PackedStringArray) -> String:
+			if a.size() > 0:
+				_seed = a[0].to_int()
+			_restart()
+			return "seed %d" % _seed)
+
 
 func _flat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -119,6 +139,8 @@ func _flat(c: Color) -> StandardMaterial3D:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.is_echo():
+		if _console != null and _console.is_open():
+			return # typing into the console
 		_on_key((event as InputEventKey).keycode)
 
 
@@ -140,16 +162,15 @@ func _on_frame_advanced(_steps: int) -> void:
 		_markers[i].position = Vector3(0, 0.01, base + MARKER_SPACING * 2.0 - MARKER_SPACING * i)
 	var wb := sim.warband
 	var cb := sim.combat
-	_label.text = "ARMY %d   seg %d/%d%s%s\n%.1f s  %.0f m  %.1f m/s  fps %d   (tick %d)\nM %d  A %d  K %d   enemies %d  killed %d  lost %d  arrows %d\nkeys: R 1 2 3 4 5" % [
+	_label.text = "ARMY %d   seg %d/%d%s%s\nMilitia %d  Archers %d  Knights %d   enemies %d" % [
 		wb.army_count(), sim.gates.segment_at(sim.distance) + 1, sim.gates.segment_start.size() - 1,
 		"   FIRE ARROWS" if fire != null else "", "   HERO DOWN" if cb.hero_dead else "",
-		sim.elapsed(), sim.distance, sim.run_speed_now(), Engine.get_frames_per_second(), sim.tick,
 		wb.count_of(_type(&"militia")), wb.count_of(_type(&"archer")), wb.count_of(_type(&"knight")),
-		sim.horde.alive_count(), cb.enemies_killed, cb.units_lost, cb.projectiles.count]
+		sim.horde.alive_count()]
 
 
 func _restart() -> void:
-	_driver.start(1, _run_def)
+	_driver.start(_seed, _run_def)
 	_crowd.setup(_driver.sim.warband, Warband.DIE_TIME)
 	_horde_view.setup(_driver.sim.horde, Horde.DIE_TIME)
 	_arrows.setup(_driver.sim.combat.projectiles)
@@ -175,6 +196,16 @@ func _on_key(key: Key) -> void:
 		KEY_3: wb.multiply(-1, 2.0, at)
 		KEY_4: wb.remove_units(8)
 		KEY_5: wb.promote(_type(&"militia"), _type(&"knight"), 3)
+		KEY_F3:
+			if _overlay != null: _overlay.toggle()
+		KEY_P: _driver.paused = not _driver.paused
+		KEY_PERIOD:
+			_driver.paused = true
+			_driver.step_once()
+		KEY_BRACKETLEFT: _driver.time_scale = maxf(0.125, _driver.time_scale * 0.5)
+		KEY_BRACKETRIGHT: _driver.time_scale = minf(16.0, _driver.time_scale * 2.0)
+	if key >= KEY_1 and key <= KEY_5:
+		_driver.sim.debug_used = true
 
 
 func _show_events(events: Array[Dictionary]) -> void:

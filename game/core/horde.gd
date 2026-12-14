@@ -200,6 +200,14 @@ func step(dt: float, w: Warband, anchor: Vector2) -> void:
 	_compact_dead()
 
 
+## Removes every enemy at once (debug jump). Their groups count as gone, not cleared.
+func clear() -> void:
+	count = 0
+	for g in group_alive.size():
+		group_alive[g] = 0
+	just_cleared.clear()
+
+
 func _compact_dead() -> void:
 	var i: int = count - 1
 	while i >= 0:

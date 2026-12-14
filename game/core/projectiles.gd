@@ -116,6 +116,11 @@ static func segment_circle_t(a: Vector2, b: Vector2, c: Vector2, r: float) -> fl
 	return hit_t if hit_t <= 1.0 else -1.0
 
 
+## Drops every arrow in flight (debug jump).
+func clear() -> void:
+	count = 0
+
+
 func _swap_remove(i: int) -> void:
 	var last: int = count - 1
 	if i != last:

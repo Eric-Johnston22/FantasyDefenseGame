@@ -231,6 +231,17 @@ func snap_to_formation(anchor: Vector2) -> void:
 		vel[i] = Vector2.ZERO
 
 
+## Moves every unit by `offset` and drops their targets (debug jump: the formation teleports along).
+func debug_shift(offset: Vector2) -> void:
+	for i in count:
+		pos[i] += offset
+		prev[i] += offset
+		engage_pos[i] += offset
+		engage[i] = 0
+		target_idx[i] = -1
+		target_id[i] = 0
+
+
 func _compact_dead() -> void:
 	var i: int = count - 1
 	while i >= 0: # backwards, so swap-remove is safe

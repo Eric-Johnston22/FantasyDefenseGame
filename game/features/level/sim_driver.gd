@@ -26,6 +26,10 @@ var recording: CommandLog
 var playback: CommandLog
 ## Total simulated time dropped because the device fell behind (spiral-of-death guard).
 var dropped_time: float = 0.0
+## Sim cost per tick (microseconds), gathered for the debug overlay; take_timing() reads and resets.
+var _t_steps: int = 0
+var _t_usec: int = 0
+var _t_max_usec: int = 0
 
 var _accum: float = 0.0
 var _cmd := InputCommand.new()
@@ -79,9 +83,7 @@ func advance(delta: float) -> int:
 			paused = true
 			playback_finished.emit()
 			break
-		sim.step(_cmd)
-		if recording != null:
-			recording.record(_cmd)
+		_timed_step()
 		_accum -= GameSim.DT
 		steps += 1
 	if _accum >= GameSim.DT and not paused:
@@ -91,6 +93,36 @@ func advance(delta: float) -> int:
 	alpha = clampf(_accum / GameSim.DT, 0.0, 1.0)
 	frame_advanced.emit(steps)
 	return steps
+
+
+## Debug: runs exactly one tick now, paused or not. Returns false if a playback log ran out.
+func step_once() -> bool:
+	if sim == null or not _next_command():
+		return false
+	_timed_step()
+	alpha = 0.0
+	frame_advanced.emit(1)
+	return true
+
+
+## Average and worst sim tick cost in ms, and ticks run, since the last call.
+func take_timing() -> Vector3:
+	var out := Vector3(_t_usec / 1000.0 / maxi(1, _t_steps), _t_max_usec / 1000.0, _t_steps)
+	_t_steps = 0
+	_t_usec = 0
+	_t_max_usec = 0
+	return out
+
+
+func _timed_step() -> void:
+	var t0: int = Time.get_ticks_usec()
+	sim.step(_cmd)
+	var us: int = Time.get_ticks_usec() - t0
+	_t_steps += 1
+	_t_usec += us
+	_t_max_usec = maxi(_t_max_usec, us)
+	if recording != null:
+		recording.record(_cmd)
 
 
 ## Fills _cmd for the sim's current tick. Returns false when a playback log is exhausted.

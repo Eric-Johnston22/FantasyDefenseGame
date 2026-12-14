@@ -226,6 +226,76 @@ func _pass_gate(row: int) -> void:
 		"op": g.op if g != null else -1, "army_before": before, "army_after": warband.army_count(),
 	})
 
+
+# --- Debug tools (G09) ---------------------------------------------------------------------------
+# They change state outside InputCommands, so a run that used them no longer matches its CommandLog
+# (`debug_used` says so). They never draw from the gameplay RNG streams.
+
+## Any debug command changed this run.
+var debug_used: bool = false
+var _debug_groups: int = 0
+
+
+## Spawns `n` enemies of type `enemy_id` as a blob `ahead_m` in front of the hero. Returns the
+## number spawned (0 if the run has no such enemy type).
+func debug_spawn(enemy_id: StringName, n: int, ahead_m: float = 30.0) -> int:
+	var t: int = -1
+	for k in horde.types.size():
+		if horde.types[k].id == enemy_id:
+			t = k
+	if t < 0 or n <= 0:
+		return 0
+	n = mini(n, Horde.CAPACITY - horde.count)
+	var types := PackedInt32Array()
+	for k in n:
+		types.append(t)
+	var grp: int = encounters.encounters.size() + _debug_groups # past the authored encounters
+	_debug_groups += 1
+	EncounterTrack.spawn_blob(types, Vector2(anchor_x, anchor_z - ahead_m), grp, horde, SeededRng.new(tick + 1),
+		config.lane_half_width)
+	debug_used = true
+	return n
+
+
+## Kills every enemy on the road (counts as kills; their encounters report cleared).
+func debug_clear_enemies() -> int:
+	var n: int = 0
+	for i in horde.count:
+		if horde.ustate[i] != Horde.UState.DYING:
+			horde.kill(i)
+			n += 1
+	combat.enemies_killed += n
+	debug_used = true
+	return n
+
+
+## Teleports the army to the start of segment `seg` (0-based). Forward only: gates and encounters
+## in between are skipped (not applied), enemies and arrows on the road are removed.
+func debug_jump_to_segment(seg: int) -> bool:
+	if seg < 0 or seg >= gates.segment_start.size() - 1:
+		return false
+	return debug_jump_to(gates.segment_start[seg])
+
+
+func debug_jump_to(dist: float) -> bool:
+	var delta: float = dist - distance
+	if delta <= 0.0:
+		return false
+	distance = dist
+	anchor_z -= delta
+	prev_anchor_z -= delta
+	warband.debug_shift(Vector2(0.0, -delta))
+	horde.clear()
+	combat.projectiles.clear()
+	combat.enemies_on_army = 0
+	clash_brake = 0.0
+	gates.cross(dist, dist, anchor_x) # marks the rows behind as missed
+	encounters.skip_before(dist)
+	_spawn_encounters()
+	debug_used = true
+	return true
+
+
 ## Every unit type a run can field, in a stable order: hero, starting units, then any type a gate
 ## can add or promote into. The warband's per-type tables (and the presenter's meshes) use this order.
 static func collect_unit_types(run_def: RunDef) -> Array[UnitDef]:

@@ -21,6 +21,8 @@ enum Mode { RELATIVE, ABSOLUTE }
 ## A touch that travels less than this (in pixels) is a tap, not a drag.
 @export var tap_max_px: float = 12.0
 
+## Off while the debug console has the keyboard (typing "a" must not steer).
+var enabled: bool = true
 var _finger: int = -1
 var _travel_px: float = 0.0
 
@@ -78,8 +80,10 @@ func handle(event: InputEvent, screen_w: float) -> bool:
 	return false
 
 
+
+
 func _process(delta: float) -> void:
-	if target == null:
+	if target == null or not enabled:
 		return
 	var keys: float = Input.get_axis(&"steer_left", &"steer_right")
 	if keys != 0.0:
