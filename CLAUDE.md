@@ -32,4 +32,5 @@ Ideation -> early preproduction. Next milestone: PC greybox prototype ("find the
 
 ## Environment
 - **Project engine: Godot 4.8 stable** (standard build) at `C:\Users\ericm\Downloads\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe` (use the `_console.exe` for headless/CLI). Skill shaders and GDScript verified on 4.8. Godot 4.6 .NET is also installed but not used.
-- No Blender or Python on this machine yet; Blender scripts in the blender-3d skill are untested.
+- Python 3.14 is installed (`python` / `py`, real install at `C:\Users\ericm\AppData\Local\Python\pythoncore-3.14-64`): use it for tooling (metrics/CSV analysis, image checks, batch file edits).
+- No Blender on this machine yet; Blender scripts in the blender-3d skill are untested.
