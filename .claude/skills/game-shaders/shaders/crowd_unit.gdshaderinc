@@ -9,6 +9,8 @@
 // MULTIMESH SETUP (set before instance_count):
 //   multimesh.transform_format = MultiMesh.TRANSFORM_3D
 //   multimesh.use_colors = true        -> COLOR.rgb = team tint (multiplied with mesh vertex colors, if any)
+//                                         COLOR.a   = 1 - burn amount (1 = not burning, 0 = fully ablaze),
+//                                         so instances that never write alpha don't burn
 //   multimesh.use_custom_data = true   -> INSTANCE_CUSTOM:
 //       x = bob phase 0..1 (randomize per unit so the crowd doesn't march in lockstep)
 //       y = hit stamp   = fmod(t, 64) + 1 when last hit; 0 = never (see fw_elapsed in fw_common)
@@ -54,6 +56,13 @@ uniform float flash_pop = 0.12;     // scale punch on hit
 // set_instance_shader_parameter("rune_glow", Color(1, 0.4, 0.1, 0.8)) on the archers' MultiMeshInstance3D.
 instance uniform vec4 rune_glow : source_color = vec4(0.0);
 
+group_uniforms Burning;
+// Status look for Burning (fire DoT): flame tongues licking up the body. Driven by COLOR.a.
+uniform vec4 burn_deep : source_color = vec4(1.0, 0.3, 0.04, 1.0);
+uniform vec4 burn_bright : source_color = vec4(1.0, 0.86, 0.3, 1.0);
+uniform float burn_rise_speed = 9.0;   // radians/s of the upward scroll
+uniform float burn_tongue_freq = 9.0;  // tongues per model unit of height (x 1/TAU)
+
 group_uniforms LOD;
 // Fade cosmetic motion and rim out with distance. This reduces visual noise, it does NOT reduce
 // vertex cost -- for that, render far rows from a second MultiMesh with a lower-poly mesh.
@@ -74,12 +83,18 @@ group_uniforms;
 varying float v_ndl;
 varying float v_rim;
 varying flat float v_flash;
+varying flat float v_burn;
+varying flat float v_phase;
+varying vec3 v_local; // mesh-space position before animation (flame pattern)
 #ifdef CROWD_DISSOLVE
 varying flat float v_dissolve;
 #endif
 
 void vertex() {
 	vec4 cd = INSTANCE_CUSTOM;
+	v_burn = 1.0 - COLOR.a;
+	v_phase = cd.x;
+	v_local = VERTEX;
 	float movement = clamp(cd.w, 0.0, 1.0);
 
 	// Instance origin in world space. In Godot 4, MODEL_MATRIX inside a MultiMesh draw already
@@ -133,7 +148,21 @@ void fragment() {
 	float pulse = 0.65 + 0.35 * sin(TIME * 6.0);
 	col += rune_glow.rgb * rune_glow.a * pulse * (0.25 + v_rim * 1.5);
 
+	// Burning: wavering vertical tongues (3 around the body) with pulses rising through them, over a
+	// deep-orange glow. The glow goes under the hit flash, the tongues over it: a burning enemy under
+	// constant arrow fire still reads as burning. Branch is per instance (flat varying).
+	float tongue = 0.0;
+	if (v_burn > 0.001) {
+		float around = atan(v_local.z, v_local.x) * 3.0 + v_phase * TAU;
+		float sway = sin(v_local.y * 5.0 - TIME * 7.0 + v_phase * 11.0) * 0.9;
+		float column = 0.5 + 0.5 * sin(around + sway);
+		float rise = 0.5 + 0.5 * sin(v_local.y * burn_tongue_freq - TIME * burn_rise_speed + around * 0.5);
+		tongue = smoothstep(0.45, 0.95, column * 0.65 + rise * 0.55);
+		col = mix(col, burn_deep.rgb, v_burn * 0.6);
+	}
+
 	col = mix(col, flash_color.rgb, v_flash);
+	col = mix(col, mix(burn_deep.rgb, burn_bright.rgb, tongue), v_burn * tongue);
 
 #ifdef CROWD_DISSOLVE
 	float n = texture(dissolve_noise, UV * dissolve_noise_scale).r;

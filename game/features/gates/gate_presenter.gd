@@ -2,8 +2,10 @@ class_name GatePresenter
 extends Node3D
 ## Draws every gate row of the run: a frame, the rune-portal membrane (shaders/rune_gate_portal)
 ## and a big two-line label: the number on top, the unit below ("+10" / "Militia").
-## Readability (game-design pillars): number large and high-contrast; kind told by colour AND
-## shape/text (cursed gates also get the shader's jagged corruption edge and a "SHOOT" line).
+## Readability (fantasy-theming-readability.md §3): number large and high-contrast; the gate's kind
+## is told by colour AND shape (colour-blind safe): gain = blue + up chevron, loss = red + jagged
+## membrane + down chevron, promotion = gold + up arrow, rune = element colour + diamond glyph.
+## Cursed gates also show a "SHOOT IT" line with their damage.
 ## Reads sim state only.
 
 const PORTAL_SHADER := preload("res://shaders/rune_gate_portal.gdshader")
@@ -12,11 +14,19 @@ const SHOW_BEHIND_M: float = 12.0
 const GATE_HEIGHT: float = 3.6
 const FLASH_TIME: float = 0.6
 
-const TINT_ADD := Color(0.3, 0.75, 1.0)
-const TINT_MULTIPLY := Color(1.0, 0.8, 0.2)
-const TINT_PROMOTE := Color(0.75, 0.45, 1.0)
-const TINT_RUNE := Color(1.0, 0.5, 0.12)
-const TINT_BAD := Color(1.0, 0.18, 0.15)
+## A gate's readable class (G11 colour code).
+enum Kind { GAIN, LOSS, PROMOTE, RUNE }
+
+const TINT_GAIN := Color(0.3, 0.7, 1.0)
+const TINT_LOSS := Color(0.95, 0.1, 0.3) # crimson: keeps clear of Fire orange and promotion gold
+const TINT_PROMOTE := Color(1.0, 0.8, 0.2)
+const TINT_RUNE_DEFAULT := Color(1.0, 0.45, 0.1) # when the rune has no tint of its own
+const ICON_Y: float = GATE_HEIGHT + 1.0
+const ICON_SCALE: float = 1.4
+const ICON_BAR := Vector3(0.22, 0.8, 0.12)
+const BIG_FONT: int = 160
+## Longer number-line words ("KNIGHTS") shrink so they stay inside the gate.
+const BIG_FONT_MAX_CHARS: int = 5
 
 var _sim: GameSim
 var _material: ShaderMaterial
@@ -25,6 +35,7 @@ var _rows: Array[Node3D] = []
 var _portals: Array[MeshInstance3D] = []
 var _big: Array[Label3D] = []
 var _small: Array[Label3D] = []
+var _icons: Array[Node3D] = []
 var _shown_flipped := PackedByteArray()
 var _flash_t := PackedFloat32Array()
 var _pass_flashed := PackedByteArray() # per row
@@ -37,6 +48,7 @@ func setup(sim: GameSim) -> void:
 	_portals.clear()
 	_big.clear()
 	_small.clear()
+	_icons.clear()
 	_sim = sim
 	_material = ShaderMaterial.new()
 	_material.shader = PORTAL_SHADER
@@ -76,12 +88,17 @@ func setup(sim: GameSim) -> void:
 			portal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			row.add_child(portal)
 			_portals.append(portal)
-			var big := _label(160, cx, GATE_HEIGHT * 0.62)
+			var big := _label(BIG_FONT, cx, GATE_HEIGHT * 0.62)
 			var small := _label(64, cx, GATE_HEIGHT * 0.27)
 			row.add_child(big)
 			row.add_child(small)
 			_big.append(big)
 			_small.append(small)
+			var icon := Node3D.new()
+			icon.position = Vector3(cx, ICON_Y, 0.1)
+			icon.scale = Vector3.ONE * ICON_SCALE
+			row.add_child(icon)
+			_icons.append(icon)
 			_refresh_gate(r, side)
 
 
@@ -134,19 +151,69 @@ static func label_parts(g: GateDef) -> PackedStringArray:
 	return PackedStringArray(["?", ""])
 
 
+static func big_font_size(text: String) -> int:
+	if text.length() <= BIG_FONT_MAX_CHARS:
+		return BIG_FONT
+	return int(float(BIG_FONT * BIG_FONT_MAX_CHARS) / text.length())
+
+
+static func kind_for(g: GateDef) -> Kind:
+	if g == null:
+		return Kind.GAIN
+	match g.op:
+		GateDef.Op.SUBTRACT:
+			return Kind.LOSS
+		GateDef.Op.MULTIPLY:
+			return Kind.LOSS if g.amount < 1.0 else Kind.GAIN
+		GateDef.Op.PROMOTE:
+			return Kind.PROMOTE
+		GateDef.Op.RUNE:
+			return Kind.RUNE
+	return Kind.GAIN
+
+
 static func tint_for(g: GateDef) -> Color:
 	if g == null:
 		return Color.GRAY
-	match g.op:
-		GateDef.Op.SUBTRACT:
-			return TINT_BAD
-		GateDef.Op.MULTIPLY:
-			return TINT_MULTIPLY
-		GateDef.Op.PROMOTE:
+	match kind_for(g):
+		Kind.LOSS:
+			return TINT_LOSS
+		Kind.PROMOTE:
 			return TINT_PROMOTE
-		GateDef.Op.RUNE:
-			return TINT_RUNE
-	return TINT_ADD
+		Kind.RUNE:
+			return g.rune.tint if g.rune != null else TINT_RUNE_DEFAULT
+	return TINT_GAIN
+
+
+## Bars of the shape icon for a kind: [centre (x, y), z rotation degrees] in metres. Up chevron,
+## down chevron, up arrow (chevron + shaft) or a diamond glyph (one square turned 45 degrees).
+static func icon_bars(kind: Kind) -> Array[Vector3]:
+	match kind:
+		Kind.LOSS:
+			return [Vector3(-0.25, 0.0, 40.0), Vector3(0.25, 0.0, -40.0)] as Array[Vector3]
+		Kind.PROMOTE:
+			return [Vector3(-0.25, 0.25, -40.0), Vector3(0.25, 0.25, 40.0), Vector3(0.0, -0.2, 0.0)] as Array[Vector3]
+		Kind.RUNE:
+			return [Vector3(0.0, 0.0, 45.0)] as Array[Vector3]
+	return [Vector3(-0.25, 0.0, -40.0), Vector3(0.25, 0.0, 40.0)] as Array[Vector3]
+
+
+func _build_icon(icon: Node3D, kind: Kind, tint: Color) -> void:
+	for c in icon.get_children():
+		c.queue_free()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = tint.lerp(Color.WHITE, 0.15)
+	for b in GatePresenter.icon_bars(kind):
+		var bar := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.7, 0.7, ICON_BAR.z) if kind == Kind.RUNE else ICON_BAR
+		bar.mesh = box
+		bar.material_override = mat
+		bar.position = Vector3(b.x, b.y, 0.0)
+		bar.rotation_degrees = Vector3(0.0, 0.0, b.z)
+		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		icon.add_child(bar)
 
 
 func _refresh_gate(r: int, side: int) -> void:
@@ -154,11 +221,16 @@ func _refresh_gate(r: int, side: int) -> void:
 	var g := _sim.gates.gate(r, side)
 	var parts := GatePresenter.label_parts(g)
 	_big[gi].text = parts[0]
+	_big[gi].font_size = GatePresenter.big_font_size(parts[0])
 	_small[gi].text = parts[1]
 	var cursed: bool = _sim.gates.is_cursed_active(r, side)
-	_portals[gi].set_instance_shader_parameter("gate_tint", GatePresenter.tint_for(g))
-	_portals[gi].set_instance_shader_parameter("corruption", 1.0 if cursed else 0.0)
-	_big[gi].modulate = Color(1.0, 0.55, 0.5) if cursed or (g != null and g.op == GateDef.Op.SUBTRACT) else Color.WHITE
+	var kind := GatePresenter.kind_for(g)
+	var bad: bool = cursed or kind == Kind.LOSS
+	var tint := GatePresenter.tint_for(g)
+	_portals[gi].set_instance_shader_parameter("gate_tint", tint)
+	_portals[gi].set_instance_shader_parameter("corruption", 1.0 if bad else 0.0) # jagged = bad
+	_big[gi].modulate = Color(1.0, 0.55, 0.5) if bad else Color.WHITE
+	_build_icon(_icons[gi], kind, tint)
 	_shown_flipped[gi] = _sim.gates.flipped[gi]
 
 
@@ -192,3 +264,4 @@ func update_view(anchor_z: float, delta: float) -> void:
 			var faded: bool = gt.chosen[r] >= 0 and gt.chosen[r] != side
 			_big[gi].modulate.a = 0.25 if faded else 1.0
 			_small[gi].modulate.a = 0.25 if faded else 1.0
+			_icons[gi].visible = not faded

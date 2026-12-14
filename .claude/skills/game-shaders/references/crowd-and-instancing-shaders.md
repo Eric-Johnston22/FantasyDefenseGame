@@ -12,7 +12,7 @@ Recipes: `shaders/crowd_unit.gdshaderinc` (+ `crowd_unit.gdshader`, `crowd_unit_
 | Channel | Enable | Shader access | Per | Our use |
 |---|---|---|---|---|
 | Transform | `transform_format = TRANSFORM_3D` | built into `MODEL_MATRIX` | instance | position, facing, scale |
-| Color | `use_colors = true` | `COLOR` (multiplied into vertex color) | instance | team tint (rgb). Alpha: blob fade |
+| Color | `use_colors = true` | `COLOR` (multiplied into vertex color) | instance | team tint (rgb). Alpha: `1 - burn amount` (crowd_unit flames; 1 = none), blob fade (blob_shadow) |
 | Custom | `use_custom_data = true` | `INSTANCE_CUSTOM` (vertex stage only) | instance | animation phase, event stamps, clip data |
 | Instance uniform | `instance uniform` in the shader | by name | **whole MultiMeshInstance3D** | per unit *type*: rune enchantment glow |
 | Material uniform | `uniform` | by name | material | `sim_time`, sun direction, look |

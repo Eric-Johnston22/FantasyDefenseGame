@@ -9,4 +9,4 @@ display_name = "Knights"
 max_hp = 90
 damage = 14
 radius = 0.4
-tint = Color(0.55, 0.65, 0.85, 1)
+tint = Color(0.86, 0.9, 1, 1)

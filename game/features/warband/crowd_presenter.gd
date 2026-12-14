@@ -5,7 +5,7 @@ extends Node3D
 ## The store must have: types (defs with radius, tint, id), count, type_idx, ustate (0 = alive),
 ## state_t, pos, prev, vel, ids, hit_t.
 ## Buffer layout per instance (verified on 4.8, crowd data contract in game-shaders SKILL.md):
-##   12 floats transform (row-major 3x4) + 4 color (type tint) + 4 custom (INSTANCE_CUSTOM:
+##   12 floats transform (row-major 3x4) + 4 color (rgb type tint, a = 1 - burn amount) + 4 custom (INSTANCE_CUSTOM:
 ##   x bob phase, y hit stamp = fmod(t, 64) + 1 or 0, z death stamp (dying variant, later), w movement).
 
 ## Most instances drawn per type; extra units still exist in the sim (HUD shows the true count).
@@ -14,8 +14,9 @@ const STRIDE: int = 20
 const SHADER := preload("res://shaders/crowd_unit.gdshader")
 ## Speed at which the run animation is at full strength, m/s.
 const FULL_MOVE_SPEED: float = 3.0
-## Burning stores (those with a `burn_t` column) glow toward this, flickering.
-const BURN_COLOR := Color(1.0, 0.85, 0.2) # yellow-orange: must not read as a red goblin
+## Stores with a `burn_t` column show Burning as shader flames (COLOR.a); they fade out over the
+## last BURN_FADE seconds of the status.
+const BURN_FADE: float = 0.5
 ## Collapsed enemies (Horde.UState.DOWN, skeletons) lie as a flat, dimmed pile; on rising they
 ## stretch back up over RISE_TIME.
 const DOWN_STATE: int = 2
@@ -153,9 +154,8 @@ func update_view(alpha: float, sim_time: float) -> void:
 			buf[o + 4] = 0.0; buf[o + 5] = sc.y; buf[o + 6] = 0.0; buf[o + 7] = half_h * sc.y
 			buf[o + 8] = 0.0; buf[o + 9] = 0.0; buf[o + 10] = sc.z; buf[o + 11] = p.y
 			var c: Color = tint * dim
-			if _has_burn and burn_t[i] > 0.0:
-				c = tint.lerp(BURN_COLOR, 0.55 + 0.25 * sin(sim_time * 18.0 + float(ids[i])))
-			buf[o + 12] = c.r; buf[o + 13] = c.g; buf[o + 14] = c.b; buf[o + 15] = 1.0
+			var burn: float = clampf(burn_t[i] / BURN_FADE, 0.0, 1.0) if _has_burn else 0.0
+			buf[o + 12] = c.r; buf[o + 13] = c.g; buf[o + 14] = c.b; buf[o + 15] = 1.0 - burn
 			buf[o + 16] = fposmod(float(ids[i]) * 0.618034, 1.0)
 			buf[o + 17] = fmod(hit_t[i], 64.0) + 1.0 if hit_t[i] >= 0.0 else 0.0
 			buf[o + 18] = 0.0

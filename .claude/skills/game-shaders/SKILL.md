@@ -112,7 +112,8 @@ are in each file's header comment and explained in the reference docs.
 
 ### The crowd data contract (summary)
 
-- `multimesh.use_colors = true`: `COLOR.rgb` is the team tint, masked by the albedo alpha.
+- `multimesh.use_colors = true`: `COLOR.rgb` is the team tint, masked by the albedo alpha. `COLOR.a` is
+  `1 - burn amount` in the crowd shader (1 = not burning), so instances that never write alpha stay unburnt.
 - `multimesh.use_custom_data = true`: `INSTANCE_CUSTOM` holds
   `x` = bob phase, `y` = hit stamp, `z` = death stamp, `w` = movement amount (crowd shader), or
   `x` = first frame, `y` = frame count, `z` = phase or start stamp, `w` = ±fps (VAT shader).
