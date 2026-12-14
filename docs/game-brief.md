@@ -1,7 +1,7 @@
 # Game Brief — Fantasy Warband Runner (working title)
 
 ## One-liner
-A high-fantasy "math-gate crowd runner" for mobile: you steer a growing warband down a lane, pass through rune gates that add, multiply or transform your units, and smash through monster hordes and multi-phase bosses. The game IS the action segment — no time-locked base builder.
+A high-fantasy "math-gate" defense for mobile: your warband holds the road in front of its keep while rune gates that add, multiply or transform your units slide down the side lanes and monster hordes and multi-phase bosses march down the middle. You shift the army across the road to catch the gates you want, then brace for the wave. The game IS the action segment — no time-locked base builder.
 
 ## Pillars
 1. **The ad is the game.** The thing players see in a trailer is the thing they play.
@@ -10,7 +10,8 @@ A high-fantasy "math-gate crowd runner" for mobile: you steer a growing warband 
 4. **Respectful monetization.** No energy, no timers, no loot boxes, no pay-to-win. Cosmetics, a one-time supporter pack, optional rewarded ads, realm/hero expansions (also earnable).
 
 ## Core loop
-- Portrait 3D, camera behind the warband. One-finger drag to steer left/right; units auto-attack.
+- Portrait 3D, camera behind the warband and its keep. One-finger drag shifts the army left/right; units auto-attack.
+- **Defense layout (decided 2026-12-13 after the first self-playtest, D11):** the army never advances; it holds a line in front of its keep. The road has three lanes: gates slide toward the army down the left and right lanes, horde waves march down the middle and swing out to hit the army wherever it stands. Fights can't be dodged; the gates you caught decide what army meets the wave. Loss = army reaches 0.
 - Gates: `+12 Militia`, `x2 Archers`, `-8` (cursed), promotion (`Militia -> Knights`), rune (`+Fire to arrows`).
 - Formation: melee front (blocks/absorbs), ranged mid (single target, anti-air), magic back (AoE, support).
 - Hero leads the warband with 1–2 cooldown abilities (e.g. Battlemage: Meteor, Time Slow; Paladin: Shield Wall, Holy Nova).

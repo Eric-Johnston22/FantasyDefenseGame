@@ -8,7 +8,8 @@ enum Formation { BLOB, LINE, COLUMN }
 @export_range(0.0, 2000.0, 1.0, "suffix:m") var at_m: float = 0.0
 @export var groups: Array[SpawnGroupDef] = []
 @export var formation: Formation = Formation.BLOB
-## Centre across the lane, -1 = left edge, 0 = middle, 1 = right edge.
+## Centre across the lane, -1 = left edge, 0 = middle, 1 = right edge. Unused in the defense
+## layout (D11): waves always come down the middle lane.
 @export_range(-1.0, 1.0, 0.05) var lane_x: float = 0.0
 
 

@@ -21,12 +21,12 @@ func before_each() -> void:
 func _frame(depth: float, anchor := Vector3(0, 0, -100)) -> void:
 	var cfg := RunConfig.new()
 	cam.reset_view()
-	cam.follow(anchor, depth, cfg.run_speed, cfg.lane_half_width, 0.0)
+	cam.follow(anchor, depth, cfg.view_ahead_m, cfg.lane_half_width, 0.0)
 
 
 func _assert_framed(depth: float, anchor := Vector3(0, 0, -100), size := Vector2(720, 1280)) -> void:
 	var cfg := RunConfig.new()
-	var ahead := anchor + Vector3(0, 0, -cfg.run_speed * cam.look_ahead_s)
+	var ahead := anchor + Vector3(0, 0, -cfg.view_ahead_m)
 	var rear := anchor + Vector3(0, 0, depth + 1.0)
 	var top_px: float = size.y * cam.hud_top_frac
 	var bottom_px: float = size.y * (1.0 - cam.thumb_bottom_frac)
@@ -81,7 +81,7 @@ func test_zoom_is_smoothed() -> void:
 	_frame(2.0)
 	var d0: float = cam.position.distance_to(Vector3(0, 0, -100))
 	var cfg := RunConfig.new()
-	cam.follow(Vector3(0, 0, -100), 40.0, cfg.run_speed, cfg.lane_half_width, 1.0 / 60.0)
+	cam.follow(Vector3(0, 0, -100), 40.0, cfg.view_ahead_m, cfg.lane_half_width, 1.0 / 60.0)
 	var d1: float = cam.position.distance_to(Vector3(0, 0, -100))
 	_frame(40.0)
 	var d_target: float = cam.position.distance_to(Vector3(0, 0, -100))

@@ -27,11 +27,12 @@ Living docs. Short on purpose. Process source: `.claude/skills/game-production/`
 | D3 | Mid-range Android test phone: own one? model? buy/borrow? | 2027-01-25 | Device spike deferred to M3 (R1 stays red) |
 | D4 | Boon after seg 2 (design rec.) or after seg 3 before boss (brief/skill wording) | G18 start | After seg 2 |
 | D5 | Troll Chieftain: greybox-only, or a realm-1 mini-boss later | M2 review | Greybox-only |
-| D6 | Lanes: 2-wide gate pairs (plan) or 3 | G10 start | 2 |
-| D7 | Loss condition: army reaches 0 (hero death alone is not a loss) | G23 start | Army = 0 |
+| D6 | Lanes: 2-wide gate pairs (plan) or 3 | G10 start | **Decided 2026-12-13: 3 lanes** (left gates, horde middle, right gates) |
+| D7 | Loss condition: army reaches 0 (hero death alone is not a loss) | G23 start | **Decided 2026-12-13: army = 0** (the keep has no HP) |
 | D8 | Playtester thank-you budget | 2027-02 | Thanks + credit only |
 | D9 | Remote git host for backups (GitHub private, etc.) | G01 | Local repo only |
 | D10 | "Commercially OK" definition; launch scope (Tier 1 vs lean) | M3 | — |
+| D11 | Runner or defense? | — | **Decided 2026-12-13 (first self-playtest): defense.** The army holds a line in front of its keep and only shifts sideways; gates slide in down the side lanes, waves march down the middle and swing out to the army. No clash brake, nothing to outrun |
 
 ## Docs
 

@@ -8,12 +8,19 @@ extends Node3D
 ## . single tick, [ ] halve/double sim speed. Army keys: 1 +10 Militia, 2 +5 Archers, 3 x2 all,
 ## 4 -8, 5 promote Militia -> Knights. Debug changes are NOT in the replay log (sim.debug_used).
 
-const MARKER_SPACING: float = 10.0
-const MARKER_COUNT: int = 12
+const ROAD_LENGTH: float = 160.0
+## The road starts this far behind the army's line (z = 0) and runs ahead toward -Z.
+const ROAD_BEHIND: float = 26.0
+## The keep's wall, behind the army.
+## The keep's wall stands just behind the army's back rank (never closer than KEEP_MIN_Z), so the
+## army is always seen backed up against it; it steps back as the army grows deeper.
+const KEEP_MIN_Z: float = 4.0
+const KEEP_GAP: float = 1.6
 const RUN_PATH := "res://data/runs/greybox_run.tres"
 
 var _driver: SimDriver
 var _run_def: RunDef
+var _keep: Node3D
 var _crowd: CrowdPresenter
 var _horde_view: CrowdPresenter
 var _arrows: ProjectilePresenter
@@ -22,7 +29,6 @@ var _popup: Label
 var _popup_tween: Tween
 var _camera: RunCamera
 var _steer: SteerInput
-var _markers: Array[MeshInstance3D] = []
 var _label: Label
 var _console: DebugConsole
 var _overlay: DebugOverlay
@@ -52,24 +58,33 @@ func _build_view() -> void:
 	sun.rotation_degrees = Vector3(-55, 30, 0)
 	add_child(sun)
 
+	# Defense layout (D11): a static road of three lanes (left gates | horde | right gates) running
+	# from the keep behind the army out to where the waves come from.
 	var lane_half: float = RunConfig.new().lane_half_width
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(lane_half * 2.0, 400.0)
+	plane.size = Vector2(lane_half * 2.0, ROAD_LENGTH)
 	ground.mesh = plane
 	ground.material_override = _flat(Color(0.32, 0.38, 0.3))
+	ground.position.z = ROAD_BEHIND - ROAD_LENGTH * 0.5
 	ground.name = "Ground"
 	add_child(ground)
-
-	# Cross-lane stripes make forward motion visible; recycled as the run advances.
-	var stripe := BoxMesh.new()
-	stripe.size = Vector3(lane_half * 2.0, 0.02, 0.4)
-	for i in MARKER_COUNT:
-		var m := MeshInstance3D.new()
-		m.mesh = stripe
-		m.material_override = _flat(Color(0.42, 0.48, 0.38))
-		add_child(m)
-		_markers.append(m)
+	var middle := MeshInstance3D.new() # the horde's lane, a shade darker (trampled)
+	var middle_plane := PlaneMesh.new()
+	middle_plane.size = Vector2(lane_half * 2.0 / 3.0, ROAD_LENGTH)
+	middle.mesh = middle_plane
+	middle.material_override = _flat(Color(0.29, 0.33, 0.27))
+	middle.position = Vector3(0.0, 0.005, ground.position.z)
+	add_child(middle)
+	for x: float in [-lane_half / 3.0, lane_half / 3.0]: # lane lines
+		var line := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.18, 0.02, ROAD_LENGTH)
+		line.mesh = box
+		line.material_override = _flat(Color(0.5, 0.55, 0.45))
+		line.position = Vector3(x, 0.01, ground.position.z)
+		add_child(line)
+	_build_keep(lane_half)
 
 	_crowd = CrowdPresenter.new()
 	_crowd.name = "Crowd"
@@ -131,6 +146,28 @@ func _build_view() -> void:
 			return "seed %d" % _seed)
 
 
+## Greybox keep: a wall across the road behind the army with a tower at each end and a gatehouse.
+func _build_keep(lane_half: float) -> void:
+	var stone := _flat(Color(0.55, 0.53, 0.5))
+	_keep = Node3D.new()
+	_keep.name = "Keep"
+	add_child(_keep)
+	var parts: Array = [
+		[Vector3(lane_half * 2.0 + 2.0, 1.4, 1.2), Vector3(0.0, 0.7, 0.6)],
+		[Vector3(2.2, 2.6, 2.2), Vector3(-lane_half - 0.6, 1.3, 1.1)],
+		[Vector3(2.2, 2.6, 2.2), Vector3(lane_half + 0.6, 1.3, 1.1)],
+		[Vector3(3.6, 2.0, 1.8), Vector3(0.0, 1.0, 0.9)],
+	]
+	for p in parts:
+		var mi := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = p[0]
+		mi.mesh = box
+		mi.material_override = stone
+		mi.position = p[1]
+		_keep.add_child(mi)
+
+
 func _flat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
@@ -151,15 +188,14 @@ func _on_frame_advanced(_steps: int) -> void:
 	_crowd.update_view(_driver.alpha, now)
 	_horde_view.update_view(_driver.alpha, now)
 	_arrows.update_view(_driver.alpha)
-	_camera.follow(p, sim.warband.formation_depth, sim.config.run_speed, sim.config.lane_half_width, get_process_delta_time())
-	_gates.update_view(p.z, get_process_delta_time())
+	var keep_z: float = maxf(KEEP_MIN_Z, sim.warband.formation_depth + KEEP_GAP)
+	_keep.position.z = sim.anchor_z + keep_z
+	# Frame the army and the keep's wall behind it (the wall's front face; its depth may crop).
+	_camera.follow(p, keep_z, sim.config.view_ahead_m, sim.config.lane_half_width, get_process_delta_time())
+	_gates.update_view(sim.distance_at(_driver.alpha), get_process_delta_time())
 	_show_events(sim.events.drain())
 	var fire: RuneDef = sim.runes_by_role[UnitDef.Role.RANGED]
 	_crowd.set_role_glow(UnitDef.Role.RANGED, Color(1.0, 0.45, 0.1, 0.8) if fire != null else Color(0, 0, 0, 0))
-	get_node("Ground").position.z = p.z - 150.0
-	var base: float = floorf(p.z / MARKER_SPACING) * MARKER_SPACING
-	for i in _markers.size():
-		_markers[i].position = Vector3(0, 0.01, base + MARKER_SPACING * 2.0 - MARKER_SPACING * i)
 	var wb := sim.warband
 	var cb := sim.combat
 	_label.text = "ARMY %d   seg %d/%d%s%s\nMilitia %d  Archers %d  Knights %d   enemies %d" % [

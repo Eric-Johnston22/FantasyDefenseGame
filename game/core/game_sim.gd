@@ -5,12 +5,15 @@ extends RefCounted
 ## headless tests, replays and faster-than-real-time balance sims.
 ##
 ## Tick order (game-programming SKILL.md, "Canonical tick order"):
-##   1 apply InputCommand        2 anchor move (clash brake), gate crossings, encounter spawns
+##   1 apply InputCommand        2 sideways anchor move, timeline, gates reaching the army, waves
 ##   3 warband + horde movement (each compacts its dead rows here, before any index is shared)
 ##   4-9 CombatSystem: grids, contacts, targeting, swings, (statuses: G14), resolve damage
 ##   10 boss / abilities (later)  12 events appended during the tick; tick += 1
 ##
-## Coordinates: metres; the warband runs toward -Z (Godot's forward); X is across the lane.
+## Defense layout (D11): the army holds a line at z = 0 in front of its keep and only moves across
+## the road (X). `distance` is the run timeline in metres: gate rows reach the army when it passes
+## their `row_dist`, waves appear when it passes their encounter's distance and march in down the
+## middle lane (toward +Z). Coordinates: metres; ahead of the army is -Z (Godot's forward).
 
 const TICK_RATE: int = 30
 const DT: float = 1.0 / TICK_RATE
@@ -34,8 +37,6 @@ var gates: GateTrack
 var horde: Horde
 var encounters: EncounterTrack
 var combat: CombatSystem
-## 0 = full run speed, 1 = fully braked for a clash (smoothed).
-var clash_brake: float = 0.0
 ## Active rune per UnitDef.Role (null = none), set by rune gates; CombatSystem applies it to hits.
 var runes_by_role: Array[RuneDef] = [null, null, null]
 
@@ -52,8 +53,9 @@ var prev_anchor_x: float = 0.0
 var prev_anchor_z: float = 0.0
 ## Current steer target in metres, from the last InputCommand.
 var steer_target_x: float = 0.0
-## Metres run since the start.
+## Run timeline, metres (advances at config.run_speed). Gates are drawn at row_dist - distance ahead.
 var distance: float = 0.0
+var prev_distance: float = 0.0
 ## Ability requested on the last tick (InputCommand.NO_ABILITY if none). Consumed by the
 ## ability system once it exists (G16).
 var ability_request: int = InputCommand.NO_ABILITY
@@ -93,31 +95,27 @@ func step(cmd: InputCommand) -> void:
 	steer_target_x = cmd.steer_normalized() * config.steer_limit
 	ability_request = cmd.ability_id
 
-	# 2. Anchor: spring toward the steer target with a capped sideways speed. The run brakes while
-	#    enemies are on the army (decided last tick) so the clash stays on screen.
+	# 2. Anchor: the army holds its line; steering springs it across the road with a capped speed.
+	#    The timeline always advances: gates slide in, waves are released (fights don't pause it).
 	prev_anchor_x = anchor_x
 	prev_anchor_z = anchor_z
 	var max_dx: float = config.steer_max_speed * DT
 	anchor_x += clampf((steer_target_x - anchor_x) * _steer_k, -max_dx, max_dx)
 	anchor_x = clampf(anchor_x, -config.steer_limit, config.steer_limit)
-	var brake_goal: float = 1.0 if combat.enemies_on_army > 0 else 0.0
-	clash_brake = lerpf(clash_brake, brake_goal, 1.0 - exp(-config.clash_brake_sharpness * DT))
-	var speed: float = run_speed_now()
-	anchor_z -= speed * DT
-	var prev_distance: float = distance
-	distance += speed * DT
+	prev_distance = distance
+	distance += run_speed_now() * DT
 
-	# 2b. Gates: archers shoot the cursed gate in the hero's lane (interim, G12 replaces), then
-	#     every row passed this tick applies the gate on the hero's side to the whole army.
+	# 2b. Gates: archers shoot the cursed gate in the hero's lane (interim, G24 replaces), then
+	#     every row that reached the army applies the gate in the hero's lane (none from the middle).
 	_shoot_cursed_gates()
-	for row in gates.cross(prev_distance, distance, anchor_x):
+	for row in gates.cross(prev_distance, distance, anchor_x, config.lane_half_width):
 		_pass_gate(row)
 
 	_spawn_encounters()
 
 	# 3. Movement: units follow their formation slots; awake enemies charge their targets.
 	var anchor := Vector2(anchor_x, anchor_z)
-	warband.step(DT, anchor, speed)
+	warband.step(DT, anchor, 0.0) # holding the line: no forward march
 	horde.step(DT, warband, anchor)
 
 	# 4-9. Combat.
@@ -133,13 +131,18 @@ func step(cmd: InputCommand) -> void:
 	tick += 1
 
 
-## Current forward speed, m/s (run speed reduced by the clash brake).
+## Timeline speed, m/s: how fast gates slide toward the army.
 func run_speed_now() -> float:
-	return config.run_speed * lerpf(1.0, config.clash_speed_mult, clash_brake)
+	return config.run_speed
+
+
+## Timeline position between the previous and current tick (gate positions on screen).
+func distance_at(alpha: float) -> float:
+	return lerpf(prev_distance, distance, alpha)
 
 
 func _spawn_encounters() -> void:
-	for e in encounters.spawn_due(distance, horde, spawn_rng, config.lane_half_width):
+	for e in encounters.spawn_due(distance, horde, spawn_rng, config.lane_half_width, anchor_z):
 		events.push(&"encounter_spawned", tick, {"encounter": e, "at_m": encounters.enc_dist[e]})
 
 
@@ -159,7 +162,7 @@ func state_hash() -> String:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(PackedInt64Array([run_seed, tick, combat_rng.state, boon_rng.state, spawn_rng.state, ability_request]).to_byte_array())
-	ctx.update(PackedFloat64Array([anchor_x, anchor_z, prev_anchor_x, prev_anchor_z, steer_target_x, distance, clash_brake]).to_byte_array())
+	ctx.update(PackedFloat64Array([anchor_x, anchor_z, prev_anchor_x, prev_anchor_z, steer_target_x, distance]).to_byte_array())
 	ctx.update(warband.hash_bytes())
 	ctx.update(gates.hash_bytes())
 	ctx.update(horde.hash_bytes())
@@ -211,13 +214,16 @@ func ranged_dps() -> Vector2:
 
 func _shoot_cursed_gates() -> void:
 	var r := ranged_dps()
-	var flipped_row: int = gates.shoot_cursed(distance, anchor_x, r.x * DT, r.y)
+	var flipped_row: int = gates.shoot_cursed(distance, anchor_x, config.lane_half_width, r.x * DT, r.y)
 	if flipped_row >= 0:
-		events.push(&"gate_flipped", tick, {"row": flipped_row, "side": GateTrack.side_of(anchor_x)})
+		events.push(&"gate_flipped", tick, {"row": flipped_row, "side": GateTrack.lane_of(anchor_x, config.lane_half_width)})
 
 
 func _pass_gate(row: int) -> void:
 	var side: int = gates.chosen[row]
+	if side == GateTrack.MISSED:
+		events.push(&"gate_missed", tick, {"row": row})
+		return
 	var g: GateDef = gates.gate(row, side)
 	var before: int = warband.army_count()
 	apply_gate(g)
@@ -269,7 +275,7 @@ func debug_clear_enemies() -> int:
 	return n
 
 
-## Teleports the army to the start of segment `seg` (0-based). Forward only: gates and encounters
+## Moves the timeline to the start of segment `seg` (0-based). Forward only: gates and encounters
 ## in between are skipped (not applied), enemies and arrows on the road are removed.
 func debug_jump_to_segment(seg: int) -> bool:
 	if seg < 0 or seg >= gates.segment_start.size() - 1:
@@ -282,14 +288,11 @@ func debug_jump_to(dist: float) -> bool:
 	if delta <= 0.0:
 		return false
 	distance = dist
-	anchor_z -= delta
-	prev_anchor_z -= delta
-	warband.debug_shift(Vector2(0.0, -delta))
+	prev_distance = dist
 	horde.clear()
 	combat.projectiles.clear()
 	combat.enemies_on_army = 0
-	clash_brake = 0.0
-	gates.cross(dist, dist, anchor_x) # marks the rows behind as missed
+	gates.cross(dist, dist, anchor_x, config.lane_half_width) # marks the rows behind as missed
 	encounters.skip_before(dist)
 	_spawn_encounters()
 	debug_used = true

@@ -2,6 +2,8 @@ class_name GatePresenter
 extends Node3D
 ## Draws every gate row of the run: a frame, the rune-portal membrane (shaders/rune_gate_portal)
 ## and a big two-line label: the number on top, the unit below ("+10" / "Militia").
+## Defense layout (D11): the two gates of a row sit in the left and right lanes (the middle lane is
+## the horde's) and the row slides toward the army as the run timeline advances.
 ## Readability (fantasy-theming-readability.md §3): number large and high-contrast; the gate's kind
 ## is told by colour AND shape (colour-blind safe): gain = blue + up chevron, loss = red + jagged
 ## membrane + down chevron, promotion = gold + up arrow, rune = element colour + diamond glyph.
@@ -60,7 +62,8 @@ func setup(sim: GameSim) -> void:
 	_material.set_shader_parameter("noise_tex", noise)
 	var gt := sim.gates
 	var half: float = sim.config.lane_half_width
-	var gate_w: float = half - 0.5
+	var lane_w: float = half * 2.0 / 3.0
+	var gate_w: float = lane_w - 0.6
 	_material.set_shader_parameter("quad_aspect", Vector2(1.0, GATE_HEIGHT / gate_w))
 	_shown_flipped.resize(gt.rows.size() * 2)
 	_shown_flipped.fill(0)
@@ -78,7 +81,7 @@ func setup(sim: GameSim) -> void:
 		_rows.append(row)
 		_add_frame(row, half, frame_mat)
 		for side in 2:
-			var cx: float = (-0.5 if side == GateTrack.LEFT else 0.5) * half
+			var cx: float = (-1.0 if side == GateTrack.LEFT else 1.0) * (half - lane_w * 0.5) # side-lane centre
 			var portal := MeshInstance3D.new()
 			var quad := QuadMesh.new()
 			quad.size = Vector2(gate_w, GATE_HEIGHT)
@@ -103,7 +106,8 @@ func setup(sim: GameSim) -> void:
 
 
 func _add_frame(row: Node3D, half: float, mat: StandardMaterial3D) -> void:
-	for x: float in [-half, 0.0, half]:
+	var inner: float = half / 3.0 # edges of the middle (horde) lane
+	for x: float in [-half, -inner, inner, half]:
 		var post := MeshInstance3D.new()
 		var box := BoxMesh.new()
 		box.size = Vector3(0.5, GATE_HEIGHT + 0.3, 0.5)
@@ -234,18 +238,18 @@ func _refresh_gate(r: int, side: int) -> void:
 	_shown_flipped[gi] = _sim.gates.flipped[gi]
 
 
-## Call once per rendered frame.
-func update_view(anchor_z: float, delta: float) -> void:
+## Call once per rendered frame with the interpolated run timeline (GameSim.distance_at(alpha)).
+func update_view(dist: float, delta: float) -> void:
 	if _sim == null:
 		return
 	var gt := _sim.gates
-	var dist: float = -anchor_z
 	for r in gt.rows.size():
 		var ahead: float = gt.row_dist[r] - dist
 		var vis: bool = ahead < SHOW_AHEAD_M and ahead > -SHOW_BEHIND_M
 		_rows[r].visible = vis
 		if not vis:
 			continue
+		_rows[r].position.z = _sim.anchor_z - ahead # sliding toward the army's line
 		for side in 2:
 			var gi: int = r * 2 + side
 			if gt.flipped[gi] != _shown_flipped[gi]:

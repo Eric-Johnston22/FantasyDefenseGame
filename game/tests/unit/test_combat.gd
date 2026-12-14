@@ -102,43 +102,68 @@ func test_enemies_spread_out_instead_of_stacking() -> void:
 			assert_gt(h.pos[i].distance_to(h.pos[j]), 0.4, "goblins %d and %d overlap" % [i, j])
 
 
-func test_encounters_spawn_ahead_as_idle_blobs() -> void:
+func test_waves_appear_in_the_middle_lane_and_march_in() -> void:
 	var sim := GameSim.new(1, load(RUN_PATH) as RunDef)
 	assert_eq(sim.horde.count, 0)
-	while sim.distance < 31.0: # first encounter is at 120 m, placed 90 m ahead
+	while sim.distance < 119.0: # first encounter is at 120 m on the run timeline
+		sim.step(InputCommand.make(sim.tick, 0))
+	assert_eq(sim.horde.count, 0, "not released yet")
+	while sim.distance < 120.0:
 		sim.step(InputCommand.make(sim.tick, 0))
 	var h := sim.horde
 	assert_eq(h.count, 20)
-	assert_eq(h.group_awake[0], 0, "still idle far ahead")
+	assert_eq(h.group_awake[0], 0, "still marching, not yet swinging out")
+	var ahead: float = sim.config.encounter_spawn_ahead
+	var mean_x: float = 0.0
 	for i in h.count:
-		assert_between(h.pos[i].y, -128.0, -112.0)
+		assert_between(h.pos[i].y, -ahead - 8.0, -ahead + 8.0)
 		assert_true(absf(h.pos[i].x) <= sim.config.lane_half_width)
+		mean_x += h.pos[i].x / h.count
 		for j in range(i + 1, h.count):
 			assert_gt(h.pos[i].distance_to(h.pos[j]), h.radius[i] + h.radius[j] - 0.01, "blob overlaps")
+	assert_almost_eq(mean_x, 0.0, 1.0, "the wave comes down the middle lane")
+	var y0: float = h.pos[0].y
+	for k in GameSim.TICK_RATE:
+		sim.step(InputCommand.make(sim.tick, 0))
+	assert_gt(h.pos[0].y, y0 + 1.0, "the wave marches toward the army")
+	assert_almost_eq(absf(h.pos[0].x - h.prev[0].x), 0.0, 0.01, "straight down its lane")
+
+
+func test_a_wave_swings_out_to_an_army_in_a_gate_lane() -> void:
+	var sim := GameSim.new(1, load(RUN_PATH) as RunDef)
+	var steer: int = InputCommand.STEER_MAX # hold the right gate lane the whole time
+	while sim.distance < 121.0:
+		sim.step(InputCommand.make(sim.tick, steer))
+	var reached: bool = false
+	for k in GameSim.TICK_RATE * 15:
+		sim.step(InputCommand.make(sim.tick, steer))
+		if sim.combat.enemies_on_army > 0:
+			reached = true
+			break
+	assert_true(reached, "the horde should leave the middle lane and hit the army")
+	assert_gt(sim.anchor_x, sim.config.lane_half_width / 3.0, "the army stayed in the right lane")
 
 
 func test_first_clash_goblins_vs_starting_army() -> void:
 	var sim := GameSim.new(1, load(RUN_PATH) as RunDef)
-	var min_speed: float = INF
 	var cleared: bool = false
-	var woke_at: float = -1.0
-	while sim.distance < 200.0 and sim.tick < 3000:
+	var woke: bool = false
+	var max_z: float = 0.0
+	while sim.distance < 260.0 and sim.tick < 3000:
 		sim.step(InputCommand.make(sim.tick, 0))
-		if woke_at < 0.0 and sim.horde.group_awake.size() > 0 and sim.horde.group_awake[0] == 1:
-			woke_at = sim.distance
-		min_speed = minf(min_speed, sim.run_speed_now())
+		woke = woke or (sim.horde.group_awake.size() > 0 and sim.horde.group_awake[0] == 1)
+		max_z = maxf(max_z, absf(sim.anchor_z))
 		for e in sim.events.drain():
 			if e["kind"] == &"encounter_cleared" and e["encounter"] == 0:
 				cleared = true
+	assert_true(woke, "the wave should reach the army and attack")
 	assert_true(cleared, "the first goblin pack should be wiped out")
 	assert_gt(sim.combat.enemies_killed, 19)
-	# The blob's nearest goblin is ~2 m in front of the encounter point.
-	assert_between(woke_at, 120.0 - sim.config.enemy_aggro_range - 3.0, 120.0 - sim.config.enemy_aggro_range + 0.5)
-	assert_lt(min_speed, sim.config.run_speed * 0.6, "the run brakes during the clash")
-	assert_gt(sim.run_speed_now(), sim.config.run_speed * 0.95, "and recovers afterwards")
+	assert_eq(max_z, 0.0, "the army holds its line the whole fight")
+	assert_eq(sim.horde.escaped, 0, "no goblin slips past the army")
 	assert_lt(sim.combat.units_lost, 10, "the first pack is a warm-up, not a wipe")
-	gut.p("first clash: killed %d, lost %d, min speed %.1f m/s, distance %.0f m at tick %d" % [
-		sim.combat.enemies_killed, sim.combat.units_lost, min_speed, sim.distance, sim.tick])
+	gut.p("first clash: killed %d, lost %d, distance %.0f m at tick %d" % [
+		sim.combat.enemies_killed, sim.combat.units_lost, sim.distance, sim.tick])
 
 
 func test_melee_soldiers_charge_nearby_enemies_on_a_leash() -> void:
@@ -148,14 +173,14 @@ func test_melee_soldiers_charge_nearby_enemies_on_a_leash() -> void:
 	var c: CombatSystem = a[2]
 	w.spawn(0, Vector2.ZERO)
 	w.snap_to_formation(Vector2.ZERO)
-	h.spawn(0, w.pos[0] + Vector2(0.0, -4.0), 0) # 4 m in front of the soldier
+	h.spawn(0, w.pos[0] + Vector2(0.0, -3.0), 0) # 3 m in front of the soldier (leash 2.5 m)
 	for t in 4: # targeting is time-sliced over 4 ticks
 		c.step(t, t * DT, w, h, Vector2.ZERO)
 	assert_eq(w.engage[0], 1, "the soldier should go for the goblin in front of it")
 	var start: Vector2 = w.pos[0]
 	for k in 10:
 		w.step(DT, Vector2.ZERO, 0.0)
-	assert_lt(w.pos[0].y, start.y - 1.0, "and close on it")
+	assert_lt(w.pos[0].y, start.y - 0.8, "and close on it")
 	# The army moves on 12 m: the fight is now too far from the soldier's slot, so it lets go.
 	c.step(4, 4 * DT, w, h, Vector2(0.0, -12.0))
 	assert_eq(w.engage[0], 0, "leash: back to the formation")

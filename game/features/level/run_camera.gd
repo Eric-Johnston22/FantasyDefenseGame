@@ -1,15 +1,14 @@
 class_name RunCamera
 extends Camera3D
 ## Portrait run camera (godot-engine 3d-rendering-mobile.md §2, game-design game-feel.md §3).
-## KEEP_WIDTH so the lane width is fixed on every phone. Each frame it solves for the distance and
-## look point that fit both the whole army and `look_ahead_s` of lane ahead inside the screen band
-## between the HUD (top) and the thumb zone (bottom), and the full lane width at the army.
-## Zoom changes are smoothed; forward motion is followed exactly (a lagging camera feels slow).
+## KEEP_WIDTH so the road width is fixed on every phone. Each frame it solves for the distance and
+## look point that fit both the whole army and `front_m` of road ahead (where gates and waves come
+## from) inside the screen band between the HUD (top) and the thumb zone (bottom), and the full road
+## width at the army. Zoom changes are smoothed. In the defense layout (D11) the army holds its line,
+## so the camera only re-frames as the army grows deeper.
 
 @export_range(20.0, 80.0, 1.0, "suffix:°") var pitch_deg: float = 50.0
 @export_range(30.0, 90.0, 1.0, "suffix:°") var h_fov: float = 55.0
-## Seconds of lane ahead of the hero that must be on screen (gates readable ~2.5 s ahead).
-@export var look_ahead_s: float = 3.0
 ## Screen share reserved at the top for the HUD, and at the bottom for the steering thumb.
 @export_range(0.0, 0.4, 0.01) var hud_top_frac: float = 0.12
 @export_range(0.0, 0.4, 0.01) var thumb_bottom_frac: float = 0.18
@@ -19,8 +18,9 @@ extends Camera3D
 @export var max_distance: float = 45.0
 @export var zoom_sharpness: float = 2.5
 @export var x_sharpness: float = 6.0
-## How much of the hero's sideways movement the camera follows (0 = fixed on lane centre).
-@export_range(0.0, 1.0, 0.05) var x_follow: float = 0.4
+## How much of the hero's sideways movement the camera follows (0 = fixed on the road centre, so
+## both gate lanes stay in view).
+@export_range(0.0, 1.0, 0.05) var x_follow: float = 0.0
 
 var _dist: float = -1.0
 var _look_offset: float = 0.0
@@ -65,10 +65,11 @@ static func solve(front: float, back: float, aspect_w_over_h: float, pitch: floa
 	return Vector2(d, -(front - f))
 
 
-func follow(anchor: Vector3, army_depth: float, run_speed: float, lane_half: float, delta: float) -> void:
+## `front_m`: metres of road ahead of the anchor to keep on screen (RunConfig.view_ahead_m).
+func follow(anchor: Vector3, army_depth: float, front_m: float, lane_half: float, delta: float) -> void:
 	var vp_size: Vector2 = get_viewport().get_visible_rect().size
 	var aspect: float = vp_size.x / maxf(1.0, vp_size.y)
-	var sol := RunCamera.solve(run_speed * look_ahead_s, army_depth + 1.0, aspect, deg_to_rad(pitch_deg),
+	var sol := RunCamera.solve(front_m, army_depth + 1.0, aspect, deg_to_rad(pitch_deg),
 			h_fov, hud_top_frac, thumb_bottom_frac, lane_half + side_margin)
 	var want_d: float = clampf(sol.x, min_distance, max_distance)
 	if _dist < 0.0 or delta <= 0.0: # first frame: snap

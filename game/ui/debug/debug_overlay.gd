@@ -100,8 +100,8 @@ func build_text(timing: Vector3, frame_ms: float, worst_frame_ms: float) -> Stri
 	lines.append("enemies %d/%d (%d down)  arrows %d/%d  dq overflow %d  arrows dropped %d" % [
 		h.count, Horde.CAPACITY, down, c.projectiles.count, Projectiles.CAPACITY,
 		c.horde_dq.overflow + c.unit_dq.overflow, c.projectiles.dropped])
-	lines.append("killed %d  lost %d  collapses %d  regen %.0f  escaped %d  brake %.2f  late %.1f s" % [
-		c.enemies_killed, c.units_lost, c.collapses, c.hp_regenerated, h.escaped, sim.clash_brake, driver.dropped_time])
+	lines.append("killed %d  lost %d  collapses %d  regen %.0f  escaped %d  on army %d  late %.1f s" % [
+		c.enemies_killed, c.units_lost, c.collapses, c.hp_regenerated, h.escaped, c.enemies_on_army, driver.dropped_time])
 	if sim.debug_used:
 		lines.append("DEBUG USED: this run won't match its replay")
 	lines.append(KEYS_HINT)

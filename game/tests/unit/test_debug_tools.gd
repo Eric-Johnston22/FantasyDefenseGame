@@ -57,8 +57,8 @@ func test_jump_to_segment_skips_gates_and_encounters() -> void:
 	var hero_offset: float = sim.warband.pos[0].y - sim.anchor_z
 	assert_true(sim.debug_jump_to_segment(1))
 	assert_eq(sim.distance, float(sim.gates.segment_start[1]))
-	assert_almost_eq(sim.anchor_z, -sim.distance, 0.01)
-	assert_almost_eq(sim.warband.pos[0].y - sim.anchor_z, hero_offset, 0.01, "the formation came along")
+	assert_almost_eq(sim.anchor_z, 0.0, 0.0001, "the army stays at its keep")
+	assert_almost_eq(sim.warband.pos[0].y - sim.anchor_z, hero_offset, 0.01, "the formation is untouched")
 	assert_eq(sim.warband.army_count(), army, "skipped gates are not applied")
 	assert_gt(sim.gates.row_dist[sim.gates.next_row], sim.distance, "next gate row is ahead")
 	assert_eq(sim.horde.count, 0, "segment 1 enemies are gone; segment 2's first encounter is still beyond spawn range")

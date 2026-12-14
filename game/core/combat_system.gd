@@ -16,7 +16,11 @@ const RETARGET_EVERY: int = 4     # each unit / enemy looks for a new target on 
 const UNIT_ACQUIRE_EXTRA: float = 5.0 # melee units pick targets up to reach + this
 const ENEMY_ACQUIRE: float = 14.0
 ## A soldier fights at most this far from its formation slot, then lets go and falls back in.
-const ENGAGE_LEASH: float = 6.0
+## Short: the army braces and holds its line in front of the keep (D11); the front rank steps out
+## only far enough to strike.
+const ENGAGE_LEASH: float = 2.5
+## Enemies closer than this ahead of the hero (or inside the formation) count as "on the army".
+const ON_ARMY_AHEAD: float = 6.0
 ## Targets this much past reach are dropped for the nearest one (whoever is blocking the way).
 const KEEP_SLACK: float = 0.5
 
@@ -291,7 +295,7 @@ func _resolve_units(now: float, w: Warband) -> void:
 
 
 func _count_enemies_on_army(w: Warband, h: Horde, anchor: Vector2) -> void:
-	var front: float = anchor.y - config.clash_brake_ahead
+	var front: float = anchor.y - ON_ARMY_AHEAD
 	var back: float = anchor.y + w.formation_depth + 2.0
 	enemies_on_army = 0
 	for e in h.count:

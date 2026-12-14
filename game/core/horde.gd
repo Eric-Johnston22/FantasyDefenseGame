@@ -1,8 +1,10 @@
 class_name Horde
 extends RefCounted
 ## Enemies on the road as struct-of-arrays, the same shape as Warband (data-oriented-crowds.md §5).
-## Encounters spawn idle; a group wakes when the hero comes within `enemy_aggro_range` and then
-## each enemy charges its target unit. Positions are Vector2(x, z); the run goes toward -Z.
+## Waves (D11) march straight down the middle lane toward the army's line; a group wakes when it is
+## within `enemy_aggro_range` of the army, then swings out to wherever the army stands: each enemy
+## charges its target unit, or the hero if it has none. Positions are Vector2(x, z); waves come from
+## -Z toward the army at z = 0.
 
 ## DOWN: a collapsed skeleton (bone pile). It is not a target, doesn't move, and still counts as
 ## alive for its encounter group; after the type's reassemble delay it rises at full HP.
@@ -182,9 +184,10 @@ func step(dt: float, w: Warband, anchor: Vector2) -> void:
 				revives[i] += 1
 				hit_t[i] = -1.0
 			continue
-		var desired := Vector2.ZERO
+		var def: EnemyDef = types[type_idx[i]]
+		var desired := Vector2(0.0, def.speed) # marching down its lane toward the army's line
 		if group_awake[group[i]] != 0:
-			var def: EnemyDef = types[type_idx[i]]
+			desired = Vector2.ZERO
 			var goal: Vector2 = anchor
 			var stop_at: float = 0.0
 			var t: int = target_idx[i]

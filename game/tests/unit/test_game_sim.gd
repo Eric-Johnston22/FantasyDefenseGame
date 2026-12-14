@@ -14,11 +14,11 @@ func test_tick_and_elapsed_advance() -> void:
 	assert_almost_eq(sim.elapsed(), 1.5, 0.000001)
 
 
-func test_runs_forward_at_run_speed() -> void:
+func test_timeline_advances_while_the_army_holds_its_line() -> void:
 	var sim := GameSim.new(1)
 	_run(sim, GameSim.TICK_RATE, 0) # one second
 	assert_almost_eq(sim.distance, sim.config.run_speed, 0.0001)
-	assert_almost_eq(sim.anchor_z, -sim.config.run_speed, 0.0001, "the run goes toward -Z")
+	assert_almost_eq(sim.anchor_z, 0.0, 0.000001, "the army defends its keep: it never moves forward")
 	assert_almost_eq(sim.anchor_x, 0.0, 0.000001, "no steer, no drift")
 
 

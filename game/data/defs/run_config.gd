@@ -3,12 +3,18 @@ extends Resource
 ## Run-wide tuning (greybox values from docs/production/greybox-plan.md, "Pacing").
 ## A Resource so it can live as a .tres for designers; treat it as read-only during a run.
 
-## Forward speed of the warband, metres per second (greybox: 8 m/s, gates readable 2.5 s ahead).
+## Defense layout (decision D11, 2026-12-13): the army holds a line in front of its keep and only
+## shifts sideways. The run is a timeline: gates slide toward the army down the two side lanes at
+## `run_speed`, horde waves march down the middle lane at their own speed and swing out to the army.
+
+## Speed of the run timeline, metres per second: how fast gates slide toward the army (8 m/s,
+## gates readable ~3 s ahead).
 @export var run_speed: float = 8.0
-## Half of the playable lane width in metres (12 m lane, two gate lanes of 6 m).
-@export var lane_half_width: float = 6.0
-## How far the anchor (hero / formation centre) may move from the lane centre, metres.
-@export var steer_limit: float = 4.5
+## Half of the road width in metres: three lanes (left gates | horde | right gates) of 6 m.
+@export var lane_half_width: float = 9.0
+## How far the anchor (hero / formation centre) may move from the road centre, metres
+## (to the middle of a side lane).
+@export var steer_limit: float = 6.0
 ## Spring sharpness toward the steer target (higher = snappier). Frame-rate independent.
 @export var steer_sharpness: float = 10.0
 ## Cap on sideways speed, metres per second.
@@ -28,14 +34,10 @@ extends Resource
 @export_range(1.0, 60.0, 0.5, "suffix:m/s") var unit_max_speed: float = 18.0
 @export_range(1.0, 400.0, 1.0, "suffix:m/s²") var unit_max_accel: float = 80.0
 
-@export_group("Clash")
-## Run speed multiplier while enemies are on top of the army, so the fight stays on screen.
-@export_range(0.0, 1.0, 0.05) var clash_speed_mult: float = 0.35
-## How fast the run brakes and recovers (1/s).
-@export_range(0.5, 30.0, 0.5) var clash_brake_sharpness: float = 6.0
-## Enemies closer than this ahead of the hero (or inside the formation) count as "on the army".
-@export_range(0.0, 30.0, 0.5, "suffix:m") var clash_brake_ahead: float = 6.0
-## Idle enemies wake up and charge when the hero comes this close.
+@export_group("Waves")
+## A marching wave leaves the middle lane and swings toward the army when it is this close.
 @export_range(1.0, 60.0, 0.5, "suffix:m") var enemy_aggro_range: float = 18.0
-## Encounters are placed on the road this far ahead of the hero (beyond what the camera shows).
-@export_range(20.0, 200.0, 1.0, "suffix:m") var encounter_spawn_ahead: float = 90.0
+## Waves appear this far ahead of the army (just past the top of the screen) and march in.
+@export_range(10.0, 200.0, 1.0, "suffix:m") var encounter_spawn_ahead: float = 42.0
+## Metres of road ahead of the army the camera keeps on screen.
+@export_range(10.0, 80.0, 1.0, "suffix:m") var view_ahead_m: float = 34.0

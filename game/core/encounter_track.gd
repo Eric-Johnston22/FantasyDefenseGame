@@ -1,7 +1,9 @@
 class_name EncounterTrack
 extends RefCounted
-## Places each segment's encounters on the road `encounter_spawn_ahead` metres before the hero
-## reaches them, as a relaxed blob (sunflower layout + push-apart) so nobody overlaps.
+## Releases each segment's encounters as waves (D11): when the run timeline reaches an encounter's
+## distance, its enemies appear `encounter_spawn_ahead` metres ahead of the army in the middle lane,
+## as a relaxed blob (sunflower layout + push-apart) so nobody overlaps. Horde.step marches them in.
+## (EncounterDef.lane_x is ignored in the defense layout: waves always come down the middle.)
 
 const SPACING_PAD: float = 1.15
 
@@ -35,10 +37,11 @@ static func collect_enemy_types(run_def: RunDef) -> Array[EnemyDef]:
 
 
 ## Spawns every encounter now within reach. Returns the indices spawned.
-func spawn_due(dist: float, h: Horde, rng: SeededRng, lane_half: float) -> PackedInt32Array:
+## `army_z` is the army's line (GameSim.anchor_z).
+func spawn_due(dist: float, h: Horde, rng: SeededRng, lane_half: float, army_z: float = 0.0) -> PackedInt32Array:
 	var out := PackedInt32Array()
-	while next < encounters.size() and enc_dist[next] - dist <= h.config.encounter_spawn_ahead:
-		_spawn_blob(next, h, rng, lane_half)
+	while next < encounters.size() and enc_dist[next] <= dist:
+		_spawn_blob(next, h, rng, lane_half, army_z - h.config.encounter_spawn_ahead)
 		out.append(next)
 		next += 1
 	return out
@@ -50,14 +53,14 @@ func skip_before(dist: float) -> void:
 		next += 1
 
 
-func _spawn_blob(e: int, h: Horde, rng: SeededRng, lane_half: float) -> void:
+func _spawn_blob(e: int, h: Horde, rng: SeededRng, lane_half: float, at_z: float) -> void:
 	var enc: EncounterDef = encounters[e]
 	var types := PackedInt32Array()
 	for g in enc.groups:
 		var t: int = h.type_index(g.enemy)
 		for k in g.count:
 			types.append(t)
-	spawn_blob(types, Vector2(enc.lane_x * (lane_half - 2.0), -enc_dist[e]), e, h, rng, lane_half)
+	spawn_blob(types, Vector2(0.0, at_z), e, h, rng, lane_half)
 
 
 ## Places enemies of `types` (Horde type indices) as a relaxed sunflower blob around `centre`,

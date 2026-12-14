@@ -6,12 +6,14 @@ extends RefCounted
 
 const LEFT: int = 0
 const RIGHT: int = 1
+## `chosen` value for a row the army let slide past from the middle lane (no gate taken).
+const MISSED: int = 2
 
 var rows: Array[GateRowDef] = []
 ## Distance from the run start to each row, metres (ascending).
 var row_dist := PackedFloat32Array()
 var row_segment := PackedInt32Array()
-## -1 = not reached yet, else LEFT / RIGHT.
+## -1 = not reached yet, else LEFT / RIGHT / MISSED.
 var chosen := PackedInt32Array()
 ## Per gate (row * 2 + side): damage taken, and whether a cursed gate has flipped.
 var damage := PackedFloat32Array()
@@ -42,8 +44,15 @@ func _init(run_def: RunDef) -> void:
 	flipped.fill(0)
 
 
-static func side_of(x: float) -> int:
-	return LEFT if x < 0.0 else RIGHT
+## The gate lane the hero is in: LEFT, RIGHT, or MISSED in the middle (horde) lane. The road is
+## three equal lanes; `lane_half` is half the road width.
+static func lane_of(x: float, lane_half: float) -> int:
+	var third: float = lane_half / 3.0 # half the width of the middle lane
+	if x < -third:
+		return LEFT
+	if x > third:
+		return RIGHT
+	return MISSED
 
 
 func base_gate(row: int, side: int) -> GateDef:
@@ -66,14 +75,14 @@ func is_cursed_active(row: int, side: int) -> bool:
 ## Interim shooting rule until real projectiles (G12): ranged units in range deal `amount` to the
 ## cursed gate in the hero's lane. Steering toward a cursed gate is how you shoot it.
 ## Returns the row whose gate flipped this call, or -1.
-func shoot_cursed(dist: float, x: float, amount: float, shoot_range: float) -> int:
+func shoot_cursed(dist: float, x: float, lane_half: float, amount: float, shoot_range: float) -> int:
 	if amount <= 0.0 or next_row >= rows.size():
 		return -1
 	var ahead: float = row_dist[next_row] - dist
 	if ahead <= 0.0 or ahead > shoot_range:
 		return -1
-	var side := side_of(x)
-	if not is_cursed_active(next_row, side):
+	var side := lane_of(x, lane_half)
+	if side == MISSED or not is_cursed_active(next_row, side):
 		return -1
 	var gi: int = next_row * 2 + side
 	damage[gi] += amount
@@ -83,12 +92,12 @@ func shoot_cursed(dist: float, x: float, amount: float, shoot_range: float) -> i
 	return -1
 
 
-## Marks every row passed between `from_dist` (exclusive) and `to_dist` (inclusive) as crossed on the
-## side of `x`. Returns the crossed row indices in order.
-func cross(from_dist: float, to_dist: float, x: float) -> PackedInt32Array:
+## Marks every row that reached the army between `from_dist` (exclusive) and `to_dist` (inclusive)
+## with the lane of `x` (MISSED from the middle lane). Returns the row indices in order.
+func cross(from_dist: float, to_dist: float, x: float, lane_half: float) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	while next_row < rows.size() and row_dist[next_row] > from_dist and row_dist[next_row] <= to_dist:
-		chosen[next_row] = side_of(x)
+		chosen[next_row] = lane_of(x, lane_half)
 		out.append(next_row)
 		next_row += 1
 	# Rows behind the start (or skipped by a teleport) count as missed, not crossed.
