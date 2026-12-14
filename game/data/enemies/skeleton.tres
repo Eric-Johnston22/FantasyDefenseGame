@@ -14,3 +14,5 @@ countered_by = Array[int]([1])
 reassemble_delay_s = 2.0
 reassemble_chance = 0.75
 reassemble_max = 2
+tint = Color(0.74, 0.84, 0.95, 1)
+body = 2

@@ -4,7 +4,9 @@ extends RefCounted
 ## Encounters spawn idle; a group wakes when the hero comes within `enemy_aggro_range` and then
 ## each enemy charges its target unit. Positions are Vector2(x, z); the run goes toward -Z.
 
-enum UState { ALIVE, DYING } # same values as Warband.UState (presenters rely on ALIVE == 0)
+## DOWN: a collapsed skeleton (bone pile). It is not a target, doesn't move, and still counts as
+## alive for its encounter group; after the type's reassemble delay it rises at full HP.
+enum UState { ALIVE, DYING, DOWN } # ALIVE, DYING match Warband.UState (presenters rely on ALIVE == 0)
 
 const CAPACITY: int = 400
 const DIE_TIME: float = 0.35
@@ -38,6 +40,10 @@ var burn_dps := PackedFloat32Array()
 ## Damage already on its way (arrows in flight), recomputed every tick: archers skip enemies that
 ## are as good as dead, so a volley sweeps the horde instead of overkilling the nearest goblin.
 var incoming := PackedFloat32Array()
+## Times this enemy has reassembled (skeletons, capped by EnemyDef.reassemble_max).
+var revives := PackedByteArray()
+## Regen is off while this is > 0 (seconds left since the last hit by a countering element).
+var regen_block_t := PackedFloat32Array()
 
 ## Per encounter group: 1 once it has noticed the army.
 var group_awake := PackedByteArray()
@@ -75,6 +81,8 @@ func _init(p_types: Array[EnemyDef], cfg: RunConfig) -> void:
 	burn_t.resize(CAPACITY)
 	burn_dps.resize(CAPACITY)
 	incoming.resize(CAPACITY)
+	revives.resize(CAPACITY)
+	regen_block_t.resize(CAPACITY)
 	for e in types:
 		max_radius = maxf(max_radius, e.radius)
 
@@ -117,6 +125,8 @@ func spawn(t: int, at: Vector2, grp: int) -> int:
 	burn_t[i] = 0.0
 	burn_dps[i] = 0.0
 	incoming[i] = 0.0
+	revives[i] = 0
+	regen_block_t[i] = 0.0
 	while group_awake.size() <= grp:
 		group_awake.append(0)
 		group_alive.append(0)
@@ -135,8 +145,20 @@ func kill(i: int) -> void:
 		just_cleared.append(group[i])
 
 
-## Wakes groups the hero has reached, moves awake enemies toward their targets, removes the dead
-## and the outrun. `w` is read for target positions.
+## Dropped to 0 HP but will reassemble (the combat resolver rolled for it): a bone pile that rises
+## after the type's delay. The group is not cleared while piles remain.
+func collapse(i: int) -> void:
+	ustate[i] = UState.DOWN
+	state_t[i] = 0.0
+	vel[i] = Vector2.ZERO
+	target_idx[i] = -1
+	target_id[i] = 0
+	burn_t[i] = 0.0
+	burn_dps[i] = 0.0
+
+
+## Wakes groups the hero has reached, raises bone piles whose time is up, moves awake enemies
+## toward their targets, removes the dead and the outrun. `w` is read for target positions.
 func step(dt: float, w: Warband, anchor: Vector2) -> void:
 	for i in count:
 		if ustate[i] == UState.ALIVE and group_awake[group[i]] == 0 and anchor.y - pos[i].y < config.enemy_aggro_range:
@@ -144,13 +166,21 @@ func step(dt: float, w: Warband, anchor: Vector2) -> void:
 	for i in count:
 		prev[i] = pos[i]
 		state_t[i] += dt
-		if ustate[i] != UState.ALIVE:
+		if ustate[i] == UState.DYING:
 			continue
 		if pos[i].y > anchor.y + DESPAWN_BEHIND:
 			ustate[i] = UState.DYING
 			state_t[i] = DIE_TIME # gone this tick, no death effect
 			escaped += 1
 			group_alive[group[i]] -= 1
+			continue
+		if ustate[i] == UState.DOWN:
+			if state_t[i] >= types[type_idx[i]].reassemble_delay_s:
+				ustate[i] = UState.ALIVE # rises where it fell, whole again
+				state_t[i] = 0.0
+				hp[i] = types[type_idx[i]].max_hp
+				revives[i] += 1
+				hit_t[i] = -1.0
 			continue
 		var desired := Vector2.ZERO
 		if group_awake[group[i]] != 0:
@@ -200,6 +230,8 @@ func _swap_remove(i: int) -> void:
 		burn_t[i] = burn_t[last]
 		burn_dps[i] = burn_dps[last]
 		incoming[i] = incoming[last]
+		revives[i] = revives[last]
+		regen_block_t[i] = regen_block_t[last]
 	count -= 1
 
 
@@ -214,6 +246,8 @@ func hash_bytes() -> PackedByteArray:
 	b.append_array(vel.slice(0, count).to_byte_array())
 	b.append_array(hp.slice(0, count).to_byte_array())
 	b.append_array(burn_t.slice(0, count).to_byte_array())
+	b.append_array(revives.slice(0, count))
+	b.append_array(regen_block_t.slice(0, count).to_byte_array())
 	b.append_array(target_id.slice(0, count).to_byte_array())
 	b.append_array(next_attack_tick.slice(0, count).to_byte_array())
 	return b

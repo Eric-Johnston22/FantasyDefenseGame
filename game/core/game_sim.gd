@@ -81,7 +81,7 @@ func _init(seed_value: int, run_def: RunDef = null) -> void:
 	gates = GateTrack.new(run)
 	horde = Horde.new(EncounterTrack.collect_enemy_types(run), config)
 	encounters = EncounterTrack.new(run)
-	combat = CombatSystem.new(config)
+	combat = CombatSystem.new(config, combat_rng)
 	_spawn_encounters()
 
 

@@ -17,3 +17,5 @@ regen_per_sec = 20.0
 regen_suppress_s = 4.0
 cleave_targets = 3
 cleave_arc_m = 2.0
+tint = Color(0.52, 0.38, 0.66, 1)
+body = 3

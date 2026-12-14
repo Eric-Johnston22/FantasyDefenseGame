@@ -4,6 +4,8 @@ extends Resource
 ## and validator can guarantee each threat has an answer on the road.
 
 enum Trait { NONE = 0, FLYING = 1, REGEN = 2, REASSEMBLE = 4, SHIELD_FRONT = 8, CONVERTS = 16 }
+## SQUAT short and round (goblin), SPINDLY thin and tall (skeleton), HULK wide shoulders (troll).
+enum Body { CAPSULE, SQUAT, SPINDLY, HULK }
 
 @export var id: StringName = &""
 @export var display_name: String = ""
@@ -35,6 +37,8 @@ enum Trait { NONE = 0, FLYING = 1, REGEN = 2, REASSEMBLE = 4, SHIELD_FRONT = 8, 
 
 @export_group("Visuals")
 @export var tint: Color = Color(1.0, 0.3, 0.25)
+## Greybox body shape (CrowdPresenter): each enemy reads by silhouette, not only color.
+@export var body: Body = Body.CAPSULE
 
 
 func has_trait(t: Trait) -> bool:
