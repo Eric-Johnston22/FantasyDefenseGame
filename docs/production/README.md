@@ -32,6 +32,7 @@ Living docs. Short on purpose. Process source: `.claude/skills/game-production/`
 | D8 | Playtester thank-you budget | 2027-02 | Thanks + credit only |
 | D9 | Remote git host for backups (GitHub private, etc.) | G01 | Local repo only |
 | D10 | "Commercially OK" definition; launch scope (Tier 1 vs lean) | M3 | — |
+| D12 | What does the player do besides steering? | — | **Decided 2026-12-14: the hero is the gun** (auto-fire down its lane, aim = lane), **gates grow when the hero shoots them** (hero only), **melee Brace (hold) / Charge (tap)** buttons |
 | D11 | Runner or defense? | — | **Decided 2026-12-13 (first self-playtest): defense.** The army holds a line in front of its keep and only shifts sideways; gates slide in down the side lanes, waves march down the middle and swing out to the army. No clash brake, nothing to outrun |
 
 ## Docs

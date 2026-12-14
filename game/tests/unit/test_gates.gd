@@ -1,5 +1,6 @@
 extends GutTest
-## Gates (G10): layout, crossing by the hero's lane, every gate kind, cursed gates, events, replay.
+## Gates (G10): layout, crossing by the hero's lane, every gate kind, events, replay; growth by
+## the hero's bolts and cursed gates shot clean.
 
 const RUN_PATH := "res://data/runs/greybox_run.tres"
 const LEFT := InputCommand.STEER_MAX * -1
@@ -14,6 +15,14 @@ func before_each() -> void:
 	run_def = (load(RUN_PATH) as RunDef).duplicate_deep(Resource.DEEP_DUPLICATE_ALL) as RunDef
 	for s in run_def.segments:
 		s.encounters.clear()
+	# Gate maths only: the hero's gun is off unless a test turns it on (_with_gun).
+	run_def.hero = run_def.hero.duplicate() as UnitDef
+	run_def.hero.gun_shots_per_sec = 0.0
+	sim = GameSim.new(1, run_def)
+
+
+func _with_gun() -> void:
+	run_def.hero.gun_shots_per_sec = 5.0
 	sim = GameSim.new(1, run_def)
 
 
@@ -103,39 +112,64 @@ func test_every_gate_kind() -> void:
 	assert_null(sim.runes_by_role[UnitDef.Role.MELEE])
 
 
-func test_cursed_gate_without_enough_archers_takes_units() -> void:
-	# 4 archers = 24 dps; in range for 1.5 s = 36 damage < 80, so the -8 stays.
-	_run_to(61.0, RIGHT)  # +5 archers -> 9 archers... take the militia instead to stay weak:
-	sim = GameSim.new(1, run_def)
-	_run_to(61.0, LEFT)   # +10 militia (archers stay 4)
+func test_cursed_gate_nobody_shoots_takes_units() -> void:
+	_run_to(61.0, LEFT)   # +10 militia
 	_run_to(191.0, RIGHT) # +20 militia
 	var before: int = sim.warband.army_count()
-	_run_to(321.0, LEFT)  # into the cursed -8
+	_run_to(321.0, LEFT)  # into the cursed -8, gun off
 	assert_eq(sim.gates.flipped[2 * 2 + GateTrack.LEFT], 0)
 	assert_eq(sim.warband.army_count(), before - 8)
 
 
-func test_enough_archers_flip_a_cursed_gate() -> void:
-	sim.warband.add_units(_t(&"archer"), 10, Vector2.ZERO) # 14 archers = 84 dps
+func test_hero_bolts_grow_a_gate_up_to_its_cap() -> void:
+	_with_gun()
+	_run_to(61.0, LEFT) # +10 Militia, shot the whole way in
+	var grew := _passed(&"gate_grew")
+	assert_eq(sim.gates.points[0 * 2 + GateTrack.LEFT], 10, "+10 grows by at most max(5, 10 x 1.0)")
+	assert_eq(sim.warband.count_of(_t(&"militia")), 10 + 20, "+20 Militia applied")
+	assert_eq(grew.size(), 10)
+	assert_eq(sim.gates.points[0 * 2 + GateTrack.RIGHT], 0, "the other lane wasn't shot")
+
+
+func test_growth_needs_hits_per_point_bolts() -> void:
+	_with_gun()
+	_run_to(40.0, LEFT)
+	var gi: int = 0 * 2 + GateTrack.LEFT
+	assert_gt(sim.gates.hits[gi], 0)
+	assert_eq(sim.gates.points[gi], sim.gates.hits[gi] / sim.config.gate_hits_per_point)
+	assert_eq(sim.gates.gate(0, GateTrack.LEFT).display_text(), "+%d Militia" % (10 + sim.gates.points[gi]))
+	assert_eq(run_def.segments[0].gate_rows[0].left.display_text(), "+10 Militia", "the data is never changed")
+
+
+func test_middle_lane_grows_nothing() -> void:
+	_with_gun()
+	_run_to(61.0, 0)
+	assert_eq(sim.gates.chosen[0], GateTrack.MISSED)
+	assert_eq(sim.gates.hits[0] + sim.gates.hits[1], 0)
+
+
+func test_multiply_gates_dont_grow() -> void:
+	_with_gun()
+	_run_to(191.0, LEFT) # row 2 left is x2
+	assert_eq(sim.gates.gate(1, GateTrack.LEFT).op, GateDef.Op.MULTIPLY)
+	assert_eq(sim.gates.points[1 * 2 + GateTrack.LEFT], 0)
+
+
+func test_shooting_a_cursed_gate_cleanses_it() -> void:
+	_with_gun()
 	_run_to(321.0, LEFT)
 	var flips := _passed(&"gate_flipped")
-	assert_eq(sim.gates.flipped[2 * 2 + GateTrack.LEFT], 1)
-	var e := sim.gates.gate(2, GateTrack.LEFT)
-	assert_eq(e.display_text(), "+8 Militia")
 	assert_eq(flips.size(), 1)
+	assert_eq(sim.gates.flipped[2 * 2 + GateTrack.LEFT], 1)
+	var g := sim.gates.gate(2, GateTrack.LEFT)
+	assert_eq(g.op, GateDef.Op.ADD, "-8 climbed to 0 and became the +8 Militia reward")
+	assert_gte(g.amount, 8.0, "and kept growing after the flip")
 
 
 func test_only_the_gate_in_the_heros_lane_is_shot() -> void:
-	sim.warband.add_units(_t(&"archer"), 10, Vector2.ZERO)
+	_with_gun()
 	_run_to(321.0, RIGHT) # never in the cursed lane
-	assert_eq(sim.gates.damage[2 * 2 + GateTrack.LEFT], 0.0)
-
-
-func test_melee_only_army_cannot_flip() -> void:
-	sim.warband.remove_units(4, _t(&"archer"))
-	sim.warband.add_units(_t(&"militia"), 80, Vector2.ZERO)
-	_run_to(321.0, LEFT)
-	assert_eq(sim.gates.damage[2 * 2 + GateTrack.LEFT], 0.0)
+	assert_eq(sim.gates.hits[2 * 2 + GateTrack.LEFT], 0)
 	assert_eq(sim.gates.flipped[2 * 2 + GateTrack.LEFT], 0)
 
 

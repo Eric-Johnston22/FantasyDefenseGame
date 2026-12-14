@@ -68,10 +68,9 @@ func _gate(op: GateDef.Op, unit: UnitDef = null, amount: float = 1.0, rune: Rune
 	return g
 
 
-func _cursed(amount: int, flip_damage: int, flip_to: GateDef) -> GateDef:
+func _cursed(amount: int, flip_to: GateDef) -> GateDef:
 	var g := _gate(GateDef.Op.SUBTRACT, null, amount)
 	g.cursed = true
-	g.flip_damage = flip_damage
 	g.flip_to = flip_to
 	return g
 
@@ -205,7 +204,7 @@ func _build() -> void:
 	var s1: SegmentDef = _save(_segment("seg1", "Goblins ahead", [
 		_row(60, _gate(A.ADD, militia, 10), _gate(A.ADD, archer, 5)),
 		_row(190, _gate(A.MULTIPLY, null, 2), _gate(A.ADD, militia, 20), true),
-		_row(320, _cursed(8, 80, _gate(A.ADD, militia, 8)), _gate(A.ADD, archer, 6)),
+		_row(320, _cursed(8, _gate(A.ADD, militia, 8)), _gate(A.ADD, archer, 6)),
 	] as Array[GateRowDef], [
 		_enc(120, [[goblin, 20]]),
 		_enc(250, [[goblin, 25]]),
@@ -213,7 +212,7 @@ func _build() -> void:
 	var s2: SegmentDef = _save(_segment("seg2", "Skeletons and a troll ahead", [
 		_row(60, _gate(A.RUNE, null, 1, fire), _gate(A.ADD, militia, 20), true),
 		_row(190, _gate(A.PROMOTE, militia), _gate(A.MULTIPLY, archer, 2)),
-		_row(320, _cursed(12, 150, _gate(A.ADD, militia, 12)), _gate(A.ADD, militia, 12)),
+		_row(320, _cursed(12, _gate(A.ADD, militia, 12)), _gate(A.ADD, militia, 12)),
 	] as Array[GateRowDef], [
 		_enc(120, [[skeleton, 12], [goblin, 15]]),
 		_enc(250, [[skeleton, 8], [troll, 1]]),

@@ -35,6 +35,8 @@ var _accum: float = 0.0
 var _cmd := InputCommand.new()
 var _steer_x: int = 0
 var _pending_ability: int = InputCommand.NO_ABILITY
+## Brace button state, held until changed (like steering).
+var _brace: int = 0
 
 
 ## Starts a new live run. Records commands unless `record` is false.
@@ -60,6 +62,11 @@ func set_steer(normalized: float) -> void:
 
 func get_steer() -> float:
 	return float(_steer_x) / InputCommand.STEER_MAX
+
+
+## Live Brace state (true while the button or key is held).
+func set_brace(held: bool) -> void:
+	_brace = 1 if held else 0
 
 
 ## Queues a one-shot ability request for the next tick.
@@ -135,6 +142,7 @@ func _next_command() -> bool:
 	_cmd.tick = sim.tick
 	_cmd.steer_x = _steer_x
 	_cmd.ability_id = _pending_ability
+	_cmd.brace = _brace
 	_pending_ability = InputCommand.NO_ABILITY # one-shot
 	return true
 

@@ -41,3 +41,25 @@ extends Resource
 @export_range(10.0, 200.0, 1.0, "suffix:m") var encounter_spawn_ahead: float = 42.0
 ## Metres of road ahead of the army the camera keeps on screen.
 @export_range(10.0, 80.0, 1.0, "suffix:m") var view_ahead_m: float = 34.0
+
+@export_group("Gates")
+## Hero bolts that hit a +N / -N gate grow it by 1 every this many hits. A cursed -N gate climbs
+## toward 0 and flips into its reward when it gets there. Multiply / promote / rune gates don't grow.
+@export_range(1, 20) var gate_hits_per_point: int = 2
+## An add gate grows by at most max(gate_growth_min, amount * gate_growth_mult).
+@export_range(0.0, 5.0, 0.1) var gate_growth_mult: float = 1.0
+@export_range(0, 50) var gate_growth_min: int = 5
+
+@export_group("Brace and Charge")
+## Holding Brace: melee soldiers lock shields in their slots and take / deal this share of damage.
+@export_range(0.0, 1.0, 0.05) var brace_damage_taken: float = 0.5
+@export_range(0.0, 1.0, 0.05) var brace_damage_dealt: float = 0.5
+## Tapping Charge: every melee soldier strikes the nearest enemy within `charge_reach` for
+## `charge_damage_mult` x its damage and knocks everything it reaches back. Then a cooldown.
+@export_range(0.5, 10.0, 0.1, "suffix:m") var charge_reach: float = 3.0
+@export_range(1.0, 10.0, 0.5) var charge_damage_mult: float = 3.0
+@export_range(0.0, 30.0, 0.5, "suffix:m/s") var charge_knockback: float = 9.0
+@export_range(0.5, 30.0, 0.5, "suffix:s") var charge_cooldown_s: float = 6.0
+## How far and how long the line lunges forward (looks; the hit lands on the tap).
+@export_range(0.0, 5.0, 0.1, "suffix:m") var charge_lunge_m: float = 1.5
+@export_range(0.05, 2.0, 0.05, "suffix:s") var charge_lunge_s: float = 0.4

@@ -102,6 +102,6 @@ func _validate_gate(where: StringName, g: GateDef) -> PackedStringArray:
 		GateDef.Op.RUNE:
 			if g.rune == null:
 				e.append("%s: RUNE gate needs a rune" % where)
-	if g.cursed and (g.flip_damage <= 0 or g.flip_to == null or g.flip_to.cursed):
-		e.append("%s: cursed gate needs flip_damage > 0 and a non-cursed flip_to" % where)
+	if g.cursed and (g.op != GateDef.Op.SUBTRACT or g.amount < 1.0 or g.flip_to == null or g.flip_to.cursed):
+		e.append("%s: cursed gate needs to be a -N gate with a non-cursed flip_to" % where)
 	return e

@@ -39,6 +39,9 @@ var _big: Array[Label3D] = []
 var _small: Array[Label3D] = []
 var _icons: Array[Node3D] = []
 var _shown_flipped := PackedByteArray()
+var _shown_points := PackedInt32Array()
+var _pop_t := PackedFloat32Array()
+const POP_TIME: float = 0.15
 var _flash_t := PackedFloat32Array()
 var _pass_flashed := PackedByteArray() # per row
 
@@ -67,6 +70,10 @@ func setup(sim: GameSim) -> void:
 	_material.set_shader_parameter("quad_aspect", Vector2(1.0, GATE_HEIGHT / gate_w))
 	_shown_flipped.resize(gt.rows.size() * 2)
 	_shown_flipped.fill(0)
+	_shown_points.resize(gt.rows.size() * 2)
+	_shown_points.fill(0)
+	_pop_t.resize(gt.rows.size() * 2)
+	_pop_t.fill(0.0)
 	_flash_t.resize(gt.rows.size() * 2)
 	_flash_t.fill(0.0)
 	_pass_flashed.resize(gt.rows.size())
@@ -203,6 +210,10 @@ static func icon_bars(kind: Kind) -> Array[Vector3]:
 
 
 func _build_icon(icon: Node3D, kind: Kind, tint: Color) -> void:
+	if icon.get_meta(&"kind", -1) == kind and icon.get_meta(&"tint", Color.BLACK) == tint:
+		return # same icon (the number grew, the gate kind didn't change)
+	icon.set_meta(&"kind", kind)
+	icon.set_meta(&"tint", tint)
 	for c in icon.get_children():
 		c.queue_free()
 	var mat := StandardMaterial3D.new()
@@ -236,6 +247,7 @@ func _refresh_gate(r: int, side: int) -> void:
 	_big[gi].modulate = Color(1.0, 0.55, 0.5) if bad else Color.WHITE
 	_build_icon(_icons[gi], kind, tint)
 	_shown_flipped[gi] = _sim.gates.flipped[gi]
+	_shown_points[gi] = _sim.gates.points[gi]
 
 
 ## Call once per rendered frame with the interpolated run timeline (GameSim.distance_at(alpha)).
@@ -255,9 +267,14 @@ func update_view(dist: float, delta: float) -> void:
 			if gt.flipped[gi] != _shown_flipped[gi]:
 				_refresh_gate(r, side)
 				_flash_t[gi] = FLASH_TIME
+			if gt.points[gi] != _shown_points[gi]:
+				_refresh_gate(r, side)
+				_pop_t[gi] = POP_TIME
 			if gt.is_cursed_active(r, side):
-				var bg: GateDef = gt.base_gate(r, side)
-				_small[gi].text = "SHOOT IT  %d / %d" % [int(gt.damage[gi]), bg.flip_damage]
+				_small[gi].text = "SHOOT IT"
+			if _pop_t[gi] > 0.0: # the number punches up as bolts grow it
+				_pop_t[gi] = maxf(0.0, _pop_t[gi] - delta)
+				_big[gi].scale = Vector3.ONE * (1.0 + 0.35 * _pop_t[gi] / POP_TIME)
 			if gt.chosen[r] == side and _pass_flashed[r] == 0:
 				_pass_flashed[r] = 1
 				_flash_t[gi] = FLASH_TIME

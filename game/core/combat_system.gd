@@ -8,6 +8,9 @@ extends RefCounted
 ## a hit from an element in EnemyDef.countered_by blocks regen for regen_suppress_s (Burning DoT
 ## ticks count, so regen stays off while burning and for that long after), and a reassembling
 ## enemy killed while burning or by a countering element stays dead.
+## Player inputs: the hero's gun auto-fires bolts straight ahead (phase 7); Brace (held) keeps the
+## melee line in its slots at reduced damage taken and dealt; Charge (tapped, cooldown) makes every
+## melee soldier strike and knock back what it can reach, then lunge.
 
 const CELL: float = 2.0
 const WINDOW_AHEAD: float = 46.0  # grid covers this far ahead of the hero...
@@ -48,6 +51,18 @@ var hp_regenerated: float = 0.0
 ## Debug: the warband still flashes when hit but loses no HP.
 var god_mode: bool = false
 
+## Brace held this tick (set by GameSim from the InputCommand).
+var brace: bool = false
+## Charge: set by GameSim on the tap, resolved inside step after the grids are rebuilt.
+var charge_requested: bool = false
+var charge_cooldown: float = 0.0 # seconds until Charge is ready
+var charge_lunge: float = 0.0    # seconds of lunge left
+var charges: int = 0
+## Enemies struck by the last Charge (0 = it hit nothing: too early).
+var last_charge_hits: int = 0
+var _next_gun_tick: int = 0
+var _knocked := PackedByteArray()
+
 
 ## `rng` is the COMBAT stream (reassembly rolls); tests may leave it out.
 func _init(cfg: RunConfig, rng: SeededRng = null) -> void:
@@ -59,6 +74,7 @@ func _init(cfg: RunConfig, rng: SeededRng = null) -> void:
 	unit_grid = SpatialGrid.new(cols, rows, CELL, Warband.CAPACITY)
 	_scratch.resize(96)
 	_scratch_wide.resize(Horde.CAPACITY)
+	_knocked.resize(Horde.CAPACITY)
 
 
 ## `runes` is GameSim.runes_by_role (index = UnitDef.Role; null = no rune).
@@ -76,7 +92,14 @@ func step(tick: int, now: float, w: Warband, h: Horde, anchor: Vector2, runes: A
 	_recount_incoming(h)
 	_target_units(tick, w, h)
 	_target_enemies(tick, w, h)
-	# 7. Attacks: arrows in flight land, then swings and new volleys.
+	# 7. Attacks: the Charge lands, the hero fires, shots in flight land, then swings and volleys.
+	charge_cooldown = maxf(0.0, charge_cooldown - GameSim.DT)
+	charge_lunge = maxf(0.0, charge_lunge - GameSim.DT)
+	if charge_requested:
+		charge_requested = false
+		if charge_cooldown <= 0.0:
+			_charge(w, h)
+	_hero_gun(tick, w)
 	projectiles.step(GameSim.DT, h, horde_grid, _scratch, horde_dq)
 	_unit_swings(tick, w, h)
 	_unit_volleys(tick, w, h)
@@ -199,11 +222,12 @@ func _unit_swings(tick: int, w: Warband, h: Horde) -> void:
 		var reach: float = u.attack_range + u.radius + h.radius[t]
 		if (h.pos[t] - w.pos[i]).length_squared() > reach * reach:
 			continue
+		var dmg: float = u.damage * (config.brace_damage_dealt if _braced(u) else 1.0)
 		var rune: RuneDef = _runes[u.role]
 		if rune != null:
-			horde_dq.push(t, h.ids[t], u.damage, rune.element, DamageQueue.SRC_MELEE, rune.status_dps, rune.status_duration_s)
+			horde_dq.push(t, h.ids[t], dmg, rune.element, DamageQueue.SRC_MELEE, rune.status_dps, rune.status_duration_s)
 		else:
-			horde_dq.push(t, h.ids[t], u.damage)
+			horde_dq.push(t, h.ids[t], dmg)
 		w.next_attack_tick[i] = tick + _period(u.attacks_per_sec)
 
 
@@ -283,7 +307,8 @@ func _resolve_units(now: float, w: Warband) -> void:
 		if god_mode:
 			w.hit_t[i] = now
 			continue
-		w.hp[i] -= dq.amount[k]
+		var u: UnitDef = w.types[w.type_idx[i]]
+		w.hp[i] -= dq.amount[k] * (config.brace_damage_taken if _braced(u) else 1.0)
 		w.hit_t[i] = now
 		if w.hp[i] <= 0.0:
 			w.kill(i)
@@ -303,8 +328,74 @@ func _count_enemies_on_army(w: Warband, h: Horde, anchor: Vector2) -> void:
 			enemies_on_army += 1
 
 
+## True if this unit fights behind locked shields this tick.
+func _braced(u: UnitDef) -> bool:
+	return brace and u.role == UnitDef.Role.MELEE and not u.is_hero
+
+
+## The hero's gun: a bolt straight ahead every 1 / gun_shots_per_sec seconds while the hero lives.
+func _hero_gun(tick: int, w: Warband) -> void:
+	if tick < _next_gun_tick:
+		return
+	for i in w.count:
+		var u: UnitDef = w.types[w.type_idx[i]]
+		if not u.is_hero:
+			continue
+		if w.ustate[i] != Warband.UState.ALIVE or u.gun_shots_per_sec <= 0.0:
+			return
+		projectiles.fire_bolt(w.pos[i] + Vector2(0.0, -(u.radius + 0.1)), Vector2(0.0, -1.0), u.gun_range,
+			u.gun_speed, float(u.gun_damage))
+		_next_gun_tick = tick + maxi(1, roundi(GameSim.TICK_RATE / u.gun_shots_per_sec))
+		return
+
+
+## Charge: every melee soldier strikes the nearest enemy within charge_reach for charge_damage_mult
+## x its damage; every enemy within reach of any soldier is knocked back away from it.
+func _charge(w: Warband, h: Horde) -> void:
+	charges += 1
+	charge_cooldown = config.charge_cooldown_s
+	charge_lunge = config.charge_lunge_s
+	last_charge_hits = 0
+	for e in h.count:
+		_knocked[e] = 0
+	for i in w.count:
+		var u: UnitDef = w.types[w.type_idx[i]]
+		if w.ustate[i] != Warband.UState.ALIVE or u.role != UnitDef.Role.MELEE or u.is_hero:
+			continue
+		var reach: float = config.charge_reach
+		var n: int = horde_grid.query_radius(w.pos[i], reach + h.max_radius, _scratch)
+		var best: int = -1
+		var best_d: float = INF
+		for k in n:
+			var e: int = _scratch[k]
+			if h.ustate[e] != Horde.UState.ALIVE or (h.flags[e] & Horde.FLAG_FLYING) != 0:
+				continue
+			var to: Vector2 = h.pos[e] - w.pos[i]
+			var d: float = to.length() - h.radius[e]
+			if d > reach:
+				continue
+			if d < best_d:
+				best_d = d
+				best = e
+			if _knocked[e] == 0:
+				_knocked[e] = 1
+				last_charge_hits += 1
+				var dir: Vector2 = to / maxf(to.length(), 0.001) if to.length() > 0.001 else Vector2(0.0, -1.0)
+				var heft: float = maxf(1.0, h.radius[e] / 0.3) # big enemies barely budge
+				h.vel[e] += dir * config.charge_knockback / (heft * heft)
+		if best >= 0:
+			var rune: RuneDef = _runes[u.role]
+			var dmg: float = u.damage * config.charge_damage_mult
+			if rune != null:
+				horde_dq.push(best, h.ids[best], dmg, rune.element, DamageQueue.SRC_ABILITY, rune.status_dps, rune.status_duration_s)
+			else:
+				horde_dq.push(best, h.ids[best], dmg, RuneDef.Element.NONE, DamageQueue.SRC_ABILITY)
+
+
 func hash_bytes() -> PackedByteArray:
-	var b := PackedInt32Array([enemies_killed, units_lost, 1 if hero_dead else 0, enemies_on_army, collapses]).to_byte_array()
+	var b := PackedInt32Array([enemies_killed, units_lost, 1 if hero_dead else 0, enemies_on_army, collapses,
+		charges, last_charge_hits, _next_gun_tick, 1 if brace else 0]).to_byte_array()
+	b.append_array(PackedFloat32Array([charge_cooldown, charge_lunge]).to_byte_array())
 	b.append_array(projectiles.hash_bytes())
 	return b
 
@@ -313,8 +404,15 @@ func hash_bytes() -> PackedByteArray:
 ## for a stand-off point just inside reach. The hero holds the anchor (the camera and steering
 ## follow it). Written at the end of tick N, read by Warband.step in tick N+1.
 func _set_engagement(w: Warband, h: Horde, anchor: Vector2) -> void:
+	var lunging: bool = charge_lunge > 0.0
 	for i in w.count:
 		w.engage[i] = 0
+		if lunging or brace:
+			var lu: UnitDef = w.types[w.type_idx[i]]
+			if lunging and w.ustate[i] == Warband.UState.ALIVE and lu.role == UnitDef.Role.MELEE and not lu.is_hero:
+				w.engage[i] = 1 # the line surges forward together, then falls back into its slots
+				w.engage_pos[i] = anchor + w.slot[i] + Vector2(0.0, -config.charge_lunge_m)
+			continue # braced: shields locked, nobody steps out
 		var t: int = w.target_idx[i]
 		if t < 0 or w.ustate[i] != Warband.UState.ALIVE or t >= h.count or h.ids[t] != w.target_id[i] \
 				or h.ustate[t] != Horde.UState.ALIVE:

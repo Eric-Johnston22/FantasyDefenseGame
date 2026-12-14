@@ -2,8 +2,10 @@ extends Node3D
 ## Greybox run scene: drives GameSim through SimDriver and draws the warband and the horde
 ## (CrowdPresenter x2), gates (GatePresenter), camera (RunCamera) and steering (SteerInput).
 ##
-## Controls: drag (mouse or touch, relative) or A/D / arrows to steer (SteerInput). R restarts.
-## Gates and encounters come from the run data; pass a gate by being in its lane.
+## Controls: drag (mouse or touch, relative) or A/D / Left/Right to steer (SteerInput). R restarts.
+## The hero auto-fires down its lane: shoot a +N / -N gate to grow it. BRACE (hold; Shift / S /
+## Down) and CHARGE (tap; Space / W / Up) are the melee line's buttons (StanceButtons).
+## Gates and encounters come from the run data; take a gate by being in its lane when it arrives.
 ## Debug (debug builds only, G09): F3 stats overlay, ` console (help lists commands), P pause,
 ## . single tick, [ ] halve/double sim speed. Army keys: 1 +10 Militia, 2 +5 Archers, 3 x2 all,
 ## 4 -8, 5 promote Militia -> Knights. Debug changes are NOT in the replay log (sim.debug_used).
@@ -30,6 +32,7 @@ var _popup_tween: Tween
 var _camera: RunCamera
 var _steer: SteerInput
 var _label: Label
+var _stance: StanceButtons
 var _console: DebugConsole
 var _overlay: DebugOverlay
 var _seed: int = 1
@@ -119,6 +122,10 @@ func _build_view() -> void:
 	_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_label.add_theme_constant_override("outline_size", 6)
 	layer.add_child(_label)
+	_stance = StanceButtons.new()
+	_stance.name = "StanceButtons"
+	_stance.driver = _driver
+	layer.add_child(_stance)
 	_popup = Label.new()
 	_popup.position = Vector2(0, 330)
 	_popup.size = Vector2(720, 120)
@@ -227,6 +234,7 @@ func _on_key(key: Key) -> void:
 	var at := Vector2(_driver.sim.anchor_x, _driver.sim.anchor_z)
 	match key:
 		KEY_R: _restart()
+		KEY_SPACE, KEY_W, KEY_UP: _stance.request_charge()
 		KEY_1: wb.add_units(_type(&"militia"), 10, at)
 		KEY_2: wb.add_units(_type(&"archer"), 5, at)
 		KEY_3: wb.multiply(-1, 2.0, at)
@@ -260,6 +268,13 @@ func _show_events(events: Array[Dictionary]) -> void:
 			&"encounter_cleared":
 				_popup.text = "Horde broken!"
 				_popup.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
+				_flash_popup()
+			&"gate_grew":
+				pass # the gate's number pops (GatePresenter)
+			&"charge":
+				var hits: int = e["hits"]
+				_popup.text = "CHARGE!  %d hit" % hits if hits > 0 else "Charged at nothing"
+				_popup.add_theme_color_override("font_color", Color(1.0, 0.75, 0.35) if hits > 0 else Color(0.8, 0.8, 0.8))
 				_flash_popup()
 			&"hero_died":
 				_popup.text = "The hero has fallen"

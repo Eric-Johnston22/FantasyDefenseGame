@@ -11,6 +11,7 @@ A high-fantasy "math-gate" defense for mobile: your warband holds the road in fr
 
 ## Core loop
 - Portrait 3D, camera behind the warband and its keep. One-finger drag shifts the army left/right; units auto-attack.
+- **The hero is the player's gun (decided 2026-12-14, D12):** it auto-fires straight down its lane, so where you stand is what you shoot. Shooting a +N gate grows it, and a cursed -N gate climbs to 0 and flips into a reward (hero bolts only; archers shoot the horde). The melee line has two buttons: **Brace** (hold: shields locked, half damage taken and dealt) and **Charge** (tap when the wave is in reach: strike + knockback, then a cooldown). This is where we differ from other math-gate shooters: the army has a real melee line with its own skill moment.
 - **Defense layout (decided 2026-12-13 after the first self-playtest, D11):** the army never advances; it holds a line in front of its keep. The road has three lanes: gates slide toward the army down the left and right lanes, horde waves march down the middle and swing out to hit the army wherever it stands. Fights can't be dodged; the gates you caught decide what army meets the wave. Loss = army reaches 0.
 - Gates: `+12 Militia`, `x2 Archers`, `-8` (cursed), promotion (`Militia -> Knights`), rune (`+Fire to arrows`).
 - Formation: melee front (blocks/absorbs), ranged mid (single target, anti-air), magic back (AoE, support).

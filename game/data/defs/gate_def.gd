@@ -11,9 +11,9 @@ enum Op { ADD, SUBTRACT, MULTIPLY, PROMOTE, RUNE }
 @export var amount: float = 1.0
 @export var rune: RuneDef
 @export_group("Cursed")
-## Cursed gates can be shot: after `flip_damage` damage they turn into `flip_to`.
+## A cursed gate is a -N gate the hero can shoot: each point of growth takes 1 off, and at 0 it
+## turns into `flip_to` (RunConfig gate_hits_per_point bolts per point).
 @export var cursed: bool = false
-@export_range(0, 99999) var flip_damage: int = 0
 @export var flip_to: GateDef
 
 

@@ -104,9 +104,9 @@ func test_gate_rows_read_like_the_table() -> void:
 func test_cursed_gates_flip_to_a_reward() -> void:
 	var g: GateDef = run.segments[0].gate_rows[2].left
 	assert_true(g.cursed)
-	assert_eq(g.flip_damage, 80)
+	assert_eq(g.display_text(), "-8")
 	assert_eq(g.flip_to.display_text(), "+8 Militia")
-	assert_eq(run.segments[1].gate_rows[2].left.flip_damage, 150)
+	assert_eq(run.segments[1].gate_rows[2].left.display_text(), "-12")
 
 
 func test_shared_defs_are_one_object() -> void:

@@ -85,7 +85,6 @@ script = ExtResource("8_tphx0")
 op = 1
 amount = 12.0
 cursed = true
-flip_damage = 150
 flip_to = SubResource("Resource_rr5q1")
 
 [sub_resource type="Resource" id="Resource_ro1nl"]

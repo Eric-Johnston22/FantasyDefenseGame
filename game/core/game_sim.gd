@@ -94,6 +94,9 @@ func step(cmd: InputCommand) -> void:
 	# 1. Input.
 	steer_target_x = cmd.steer_normalized() * config.steer_limit
 	ability_request = cmd.ability_id
+	combat.brace = cmd.brace != 0
+	if ability_request == InputCommand.ABILITY_CHARGE and combat.charge_cooldown <= 0.0:
+		combat.charge_requested = true
 
 	# 2. Anchor: the army holds its line; steering springs it across the road with a capped speed.
 	#    The timeline always advances: gates slide in, waves are released (fights don't pause it).
@@ -105,9 +108,8 @@ func step(cmd: InputCommand) -> void:
 	prev_distance = distance
 	distance += run_speed_now() * DT
 
-	# 2b. Gates: archers shoot the cursed gate in the hero's lane (interim, G24 replaces), then
-	#     every row that reached the army applies the gate in the hero's lane (none from the middle).
-	_shoot_cursed_gates()
+	# 2b. Gates: every row that reached the army applies the gate in the hero's lane (none from
+	#     the middle lane).
 	for row in gates.cross(prev_distance, distance, anchor_x, config.lane_half_width):
 		_pass_gate(row)
 
@@ -118,8 +120,13 @@ func step(cmd: InputCommand) -> void:
 	warband.step(DT, anchor, 0.0) # holding the line: no forward march
 	horde.step(DT, warband, anchor)
 
-	# 4-9. Combat.
+	# 4-9. Combat. The hero's bolts can hit the growable gates still ahead of the army.
+	_set_gate_planes()
+	var charges_before: int = combat.charges
 	combat.step(tick, elapsed(), warband, horde, anchor, runes_by_role)
+	if combat.charges != charges_before:
+		events.push(&"charge", tick, {"hits": combat.last_charge_hits})
+	_grow_gates()
 	for g in horde.just_cleared:
 		events.push(&"encounter_cleared", tick, {"encounter": g})
 	horde.just_cleared.clear()
@@ -198,25 +205,27 @@ func apply_gate(g: GateDef) -> void:
 				runes_by_role[g.rune.applies_to_role] = g.rune
 
 
-## Damage per second of every living ranged unit, and their longest reach.
-func ranged_dps() -> Vector2:
-	var dps: float = 0.0
-	var reach: float = 0.0
-	for i in warband.count:
-		if warband.ustate[i] != Warband.UState.ALIVE:
-			continue
-		var u: UnitDef = warband.types[warband.type_idx[i]]
-		if u.role == UnitDef.Role.RANGED:
-			dps += u.damage * u.attacks_per_sec
-			reach = maxf(reach, u.attack_range)
-	return Vector2(dps, reach)
+## Lists every gate ahead of the army that a bolt could still grow as a plane for Projectiles.
+func _set_gate_planes() -> void:
+	var p := combat.projectiles
+	p.clear_gate_planes()
+	for row in range(gates.next_row, gates.rows.size()):
+		var ahead: float = gates.row_dist[row] - distance
+		if ahead > config.view_ahead_m + 10.0:
+			break
+		for side in [GateTrack.LEFT, GateTrack.RIGHT]:
+			if gates.growable(row, side):
+				p.add_gate_plane(gates.row_z(row, distance, anchor_z), gates.row_z(row, prev_distance, anchor_z),
+					GateTrack.lane_range(side, config.lane_half_width), row * 2 + side)
 
 
-func _shoot_cursed_gates() -> void:
-	var r := ranged_dps()
-	var flipped_row: int = gates.shoot_cursed(distance, anchor_x, config.lane_half_width, r.x * DT, r.y)
-	if flipped_row >= 0:
-		events.push(&"gate_flipped", tick, {"row": flipped_row, "side": GateTrack.lane_of(anchor_x, config.lane_half_width)})
+func _grow_gates() -> void:
+	for gi in combat.projectiles.gate_hits:
+		var r: int = gates.add_hit(gi, config.gate_hits_per_point, config.gate_growth_mult, config.gate_growth_min)
+		if r == GateTrack.HIT_GREW:
+			events.push(&"gate_grew", tick, {"row": gi >> 1, "side": gi & 1})
+		elif r == GateTrack.HIT_FLIPPED:
+			events.push(&"gate_flipped", tick, {"row": gi >> 1, "side": gi & 1})
 
 
 func _pass_gate(row: int) -> void:

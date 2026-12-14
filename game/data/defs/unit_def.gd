@@ -21,6 +21,13 @@ enum Row { FRONT, MID, BACK }
 @export_range(5.0, 120.0, 1.0, "suffix:m/s") var projectile_speed: float = 24.0
 ## The hero is a unit too, but only ever one, outside the counted army.
 @export var is_hero: bool = false
+@export_group("Hero gun")
+## The hero is the player's gun: it auto-fires bolts straight ahead down its lane. Bolts hit the
+## first enemy in the way, or a gate, which they grow (RunConfig "Gates"). 0 = no gun.
+@export_range(0.0, 20.0, 0.25, "suffix:/s") var gun_shots_per_sec: float = 0.0
+@export_range(0, 9999) var gun_damage: int = 0
+@export_range(5.0, 120.0, 1.0, "suffix:m/s") var gun_speed: float = 40.0
+@export_range(1.0, 120.0, 1.0, "suffix:m") var gun_range: float = 36.0
 @export_group("Promotion")
 ## Promotion gates convert `promote_ratio` of this unit into one `promotes_to`.
 @export var promotes_to: UnitDef

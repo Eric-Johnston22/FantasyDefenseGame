@@ -4,11 +4,16 @@ extends RefCounted
 ## straight line on the ground plane, hit-tested as a swept segment against enemy circles so fast
 ## arrows can't tunnel through a goblin. Height is visual only (the presenter adds an arc).
 ## LOBBED shots (fireballs, boulders) arrive with the hero's Meteor and the boss.
+## Two kinds: archers' ARROWs (aimed at an enemy) and the hero gun's BOLTs (straight down the
+## hero's lane). Only bolts can hit a gate: GameSim lists the growable gates as planes each tick
+## and reads `gate_hits` back after the step.
 
 const CAPACITY: int = 1024
 const RADIUS: float = 0.05
 ## Arrows fly this far past their aim point before giving up.
 const OVERSHOOT: float = 3.0
+const KIND_ARROW: int = 0
+const KIND_BOLT: int = 1
 
 var count: int = 0
 var pos := PackedVector2Array()
@@ -22,6 +27,15 @@ var burn_dps := PackedFloat32Array()
 var burn_s := PackedFloat32Array()
 var target_idx := PackedInt32Array()  # the enemy it was aimed at (overkill bookkeeping only)
 var target_id := PackedInt32Array()
+var kind := PackedByteArray()
+## Gate planes bolts can hit this tick: z now and at the start of the tick (gates slide toward the
+## army, so the test is swept on both sides), x range, gate index (GateTrack row * 2 + side).
+var gate_z := PackedFloat32Array()
+var gate_z_prev := PackedFloat32Array()
+var gate_x := PackedVector2Array()
+var gate_gi := PackedInt32Array()
+## Gate indices struck by bolts during the last step (one entry per bolt).
+var gate_hits := PackedInt32Array()
 ## Shots dropped because the store was full (cosmetic loss; raise CAPACITY if ever non-zero).
 var dropped: int = 0
 var fired: int = 0
@@ -40,6 +54,7 @@ func _init() -> void:
 	burn_s.resize(CAPACITY)
 	target_idx.resize(CAPACITY)
 	target_id.resize(CAPACITY)
+	kind.resize(CAPACITY)
 
 
 func fire(from: Vector2, aim: Vector2, speed: float, dmg: float, d_type: int, b_dps: float, b_s: float,
@@ -63,13 +78,37 @@ func fire(from: Vector2, aim: Vector2, speed: float, dmg: float, d_type: int, b_
 	burn_s[i] = b_s
 	target_idx[i] = t_idx
 	target_id[i] = t_id
+	kind[i] = KIND_ARROW
 	fired += 1
 	return i
 
 
-## Moves every arrow one tick and pushes a packet for each first enemy struck; spent arrows are
-## swap-removed (iterating backwards keeps that safe).
+## A hero bolt: straight along `dir` for `reach` metres; hits the first enemy or gate plane.
+func fire_bolt(from: Vector2, dir: Vector2, reach: float, speed: float, dmg: float) -> int:
+	var i: int = fire(from, from + dir * (reach - OVERSHOOT), speed, dmg, RuneDef.Element.NONE, 0.0, 0.0, -1, -1)
+	if i >= 0:
+		kind[i] = KIND_BOLT
+	return i
+
+
+func clear_gate_planes() -> void:
+	gate_z.clear()
+	gate_z_prev.clear()
+	gate_x.clear()
+	gate_gi.clear()
+
+
+func add_gate_plane(z: float, z_prev: float, x_range: Vector2, gi: int) -> void:
+	gate_z.append(z)
+	gate_z_prev.append(z_prev)
+	gate_x.append(x_range)
+	gate_gi.append(gi)
+
+
+## Moves every shot one tick and pushes a packet for each first enemy struck (bolts may strike a
+## gate plane first); spent shots are swap-removed (iterating backwards keeps that safe).
 func step(dt: float, h: Horde, grid: SpatialGrid, scratch: PackedInt32Array, dq: DamageQueue) -> void:
+	gate_hits.clear()
 	var i: int = count - 1
 	while i >= 0:
 		prev[i] = pos[i]
@@ -89,7 +128,24 @@ func step(dt: float, h: Horde, grid: SpatialGrid, scratch: PackedInt32Array, dq:
 			if ht >= 0.0 and ht < best_t:
 				best_t = ht
 				best_e = e
-		if best_e >= 0:
+		var best_gate: int = -1
+		if kind[i] == KIND_BOLT:
+			for k in gate_z.size():
+				# Bolt position relative to the plane at the start and end of the tick.
+				var ra: float = a.y - gate_z_prev[k]
+				var rb: float = b.y - gate_z[k]
+				if ra < 0.0 or rb > 0.0 or ra - rb <= 0.0:
+					continue
+				var gt: float = ra / (ra - rb)
+				var gx: float = lerpf(a.x, b.x, gt)
+				if gt < best_t and gx >= gate_x[k].x and gx <= gate_x[k].y:
+					best_t = gt
+					best_gate = k
+		if best_gate >= 0:
+			gate_hits.append(gate_gi[best_gate])
+			pos[i] = a.lerp(b, best_t)
+			alive = false
+		elif best_e >= 0:
 			dq.push(best_e, h.ids[best_e], damage[i], dtype[i], DamageQueue.SRC_PROJECTILE, burn_dps[i], burn_s[i])
 			pos[i] = a.lerp(b, best_t)
 			alive = false # no pierce yet (Piercing Volley boon, G20)
@@ -135,6 +191,7 @@ func _swap_remove(i: int) -> void:
 		burn_s[i] = burn_s[last]
 		target_idx[i] = target_idx[last]
 		target_id[i] = target_id[last]
+		kind[i] = kind[last]
 	count -= 1
 
 
@@ -145,4 +202,5 @@ func hash_bytes() -> PackedByteArray:
 	b.append_array(vel.slice(0, count).to_byte_array())
 	b.append_array(ttl.slice(0, count).to_byte_array())
 	b.append_array(target_id.slice(0, count).to_byte_array())
+	b.append_array(kind.slice(0, count))
 	return b
