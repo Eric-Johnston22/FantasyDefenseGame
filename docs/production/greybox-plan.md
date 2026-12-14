@@ -49,7 +49,7 @@ Status: `todo / doing / done / cut`. Record **Actual h** — it calibrates every
 | G05 | `GameSim` + `SimDriver` (30 Hz, interpolation), `SeededRng`, `InputCommand`, determinism test | gameplay-programmer | 6 | G02 | done | ~0.5 (agent-built; 42 tests; run scene `features/level/run.tscn`) |
 | G06 | Data defs (`UnitDef`, `EnemyDef`, `GateDef`, `BoonDef`, `AbilityDef`, `SegmentDef`) + greybox `.tres` from tuning tables | gameplay-programmer (game-designer reviews) | 5 | G05 | done | ~0.3 (21 .tres in `game/data/`, `RunDef.validate()`, 17 tests; designer review of placeholder distances in G18) |
 | G07 | `Warband` SoA + formation rows (front/mid) + steering spring; `CrowdPresenter` MultiMesh capsules per type | gameplay-programmer | 7 | G06 | done | ~0.4 (`core/warband.gd`, `features/warband/crowd_presenter.gd`, debug army keys 1-5 in run scene; 16 tests) |
-| G08 | Portrait camera framing + mouse-drag steer via `InputCommand` (touch-ready) | godot-engineer | 4 | G07 | todo | |
+| G08 | Portrait camera framing + mouse-drag steer via `InputCommand` (touch-ready) | godot-engineer | 4 | G07 | done | ~0.3 (`features/level/run_camera.gd` solves framing; `steer_input.gd` relative drag + A/D; 15 tests. Note: render cap 150/type hides rear rows above that) |
 | G09 | Debug overlay + console: FPS, unit counts, time scale, spawn N, jump to segment, god mode | godot-engineer | 5 | G07 | todo | |
 | G10 | Gate ops (add, multiply, cursed, promote 3:1, Fire rune flag) + crossing; gate view with large labels/icons | gameplay-programmer | 7 | G07 | todo | |
 | G11 | Readability materials: gate color code (gain / cursed / transform / rune), team tint + hit flash via `INSTANCE_CUSTOM` per crowd data contract | shader-artist | 4 | G07 | todo | |

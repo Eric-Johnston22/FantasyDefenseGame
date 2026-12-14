@@ -3,12 +3,10 @@ extends Node3D
 ## running down the lane. Gates and enemies plug in here in later tasks; G08 refines the camera
 ## and steering feel.
 ##
-## Controls: drag (mouse or touch) or Left/Right arrows to steer. R restarts.
+## Controls: drag (mouse or touch, relative) or A/D / arrows to steer (SteerInput). R restarts.
 ## Debug army keys (until gates exist, G10): 1 +10 Militia, 2 +5 Archers, 3 x2 all, 4 -8,
 ## 5 promote Militia -> Knights. They change the sim directly, so they are NOT in the replay log.
 
-const DRAG_SCREEN_FRACTION: float = 0.6 # dragging this share of the screen width crosses the whole lane
-const KEY_STEER_SPEED: float = 1.6      # normalized steer units per second
 const MARKER_SPACING: float = 10.0
 const MARKER_COUNT: int = 12
 const RUN_PATH := "res://data/runs/greybox_run.tres"
@@ -16,7 +14,8 @@ const RUN_PATH := "res://data/runs/greybox_run.tres"
 var _driver: SimDriver
 var _run_def: RunDef
 var _crowd: CrowdPresenter
-var _camera: Camera3D
+var _camera: RunCamera
+var _steer: SteerInput
 var _markers: Array[MeshInstance3D] = []
 var _label: Label
 
@@ -67,10 +66,14 @@ func _build_view() -> void:
 	_crowd.name = "Crowd"
 	add_child(_crowd)
 
-	_camera = Camera3D.new()
-	_camera.keep_aspect = Camera3D.KEEP_WIDTH
-	_camera.fov = 60.0
+	_camera = RunCamera.new()
+	_camera.name = "RunCamera"
 	add_child(_camera)
+
+	_steer = SteerInput.new()
+	_steer.name = "SteerInput"
+	_steer.target = _driver
+	add_child(_steer)
 
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -89,26 +92,15 @@ func _flat(c: Color) -> StandardMaterial3D:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventScreenDrag:
-		var drag := event as InputEventScreenDrag
-		var width: float = get_viewport().get_visible_rect().size.x
-		_driver.set_steer(_driver.get_steer() + drag.relative.x * 2.0 / (width * DRAG_SCREEN_FRACTION))
-	elif event is InputEventKey and event.pressed and not event.is_echo():
+	if event is InputEventKey and event.pressed and not event.is_echo():
 		_on_key((event as InputEventKey).keycode)
-
-
-func _process(delta: float) -> void:
-	var keys: float = Input.get_axis("ui_left", "ui_right")
-	if keys != 0.0:
-		_driver.set_steer(_driver.get_steer() + keys * KEY_STEER_SPEED * delta)
 
 
 func _on_frame_advanced(_steps: int) -> void:
 	var sim := _driver.sim
 	var p: Vector3 = sim.anchor_at(_driver.alpha)
 	_crowd.update_view(_driver.alpha, sim.elapsed() + _driver.alpha * GameSim.DT)
-	_camera.position = Vector3(p.x * 0.5, 15.0, p.z + 16.0)
-	_camera.look_at(Vector3(p.x * 0.5, 0.0, p.z - 8.0))
+	_camera.follow(p, sim.warband.formation_depth, sim.config.run_speed, sim.config.lane_half_width, get_process_delta_time())
 	get_node("Ground").position.z = p.z - 150.0
 	var base: float = floorf(p.z / MARKER_SPACING) * MARKER_SPACING
 	for i in _markers.size():
@@ -122,6 +114,7 @@ func _on_frame_advanced(_steps: int) -> void:
 func _restart() -> void:
 	_driver.start(1, _run_def)
 	_crowd.setup(_driver.sim.warband)
+	_camera.reset_view()
 
 
 func _type(id: StringName) -> int:

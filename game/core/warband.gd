@@ -32,6 +32,8 @@ var _rng: SeededRng
 var _formation_dirty: bool = true
 var _band_cols := PackedInt32Array([0, 0, 0])
 var _band_of_type := PackedInt32Array()   # -1 = hero (sits on the anchor)
+## How far the formation reaches behind the anchor (rear slot), metres. Updated on re-layout.
+var formation_depth: float = 0.0
 
 
 func _init(p_types: Array[UnitDef], cfg: RunConfig, rng: SeededRng) -> void:
@@ -279,6 +281,7 @@ func _rebuild_formation() -> void:
 		var stagger: float = 0.25 * spacing * float(row % 2 * 2 - 1) if in_row == cols else 0.0
 		slot[i] = Vector2((float(col) - float(in_row - 1) * 0.5) * spacing + stagger,
 				band_z0[b] + float(row) * spacing)
+	formation_depth = maxf(0.0, z - config.band_gap) if z > config.hero_gap else 0.0
 
 
 ## Bytes of everything that defines the warband state, for GameSim.state_hash().
