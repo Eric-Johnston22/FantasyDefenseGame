@@ -105,6 +105,16 @@ static func _body_mesh(body: int, r: float) -> PrimitiveMesh:
 
 
 ## Call once per rendered frame after the sim advanced. `alpha` interpolates prev -> current tick.
+## Raises every unit of type `t` by `y` metres (the hero standing on the keep's wall).
+func set_lift(t: int, y: float) -> void:
+	if _lift.size() <= t:
+		_lift.resize(t + 1)
+	_lift[t] = y
+
+
+var _lift := PackedFloat32Array()
+
+
 func update_view(alpha: float, sim_time: float) -> void:
 	if _store == null:
 		return
@@ -129,7 +139,7 @@ func update_view(alpha: float, sim_time: float) -> void:
 	for t in _mm.size():
 		var buf: PackedFloat32Array = _buffers[t] # shares storage with _buffers[t]: no copy
 		var tint: Color = types[t].tint
-		var half_h: float = _half_heights[t]
+		var half_h: float = _half_heights[t] + (_lift[t] if t < _lift.size() else 0.0)
 		var k: int = 0
 		for i in count:
 			if k >= RENDER_CAP:
@@ -151,7 +161,7 @@ func update_view(alpha: float, sim_time: float) -> void:
 			var o: int = k * STRIDE
 			# transform: axis scale, origin at the unit's feet + half height
 			buf[o] = sc.x; buf[o + 1] = 0.0; buf[o + 2] = 0.0; buf[o + 3] = p.x
-			buf[o + 4] = 0.0; buf[o + 5] = sc.y; buf[o + 6] = 0.0; buf[o + 7] = half_h * sc.y
+			buf[o + 4] = 0.0; buf[o + 5] = sc.y; buf[o + 6] = 0.0; buf[o + 7] = half_h - _half_heights[t] * (1.0 - sc.y)
 			buf[o + 8] = 0.0; buf[o + 9] = 0.0; buf[o + 10] = sc.z; buf[o + 11] = p.y
 			var c: Color = tint * dim
 			var burn: float = clampf(burn_t[i] / BURN_FADE, 0.0, 1.0) if _has_burn else 0.0

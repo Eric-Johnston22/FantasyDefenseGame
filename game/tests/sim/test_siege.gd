@@ -161,14 +161,14 @@ func test_muster_and_barracks_add_soldiers() -> void:
 	var before: int = sim.warband.count_of(militia)
 	_force_offer(sim, &"militia_muster")
 	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
-	assert_eq(sim.warband.count_of(militia), before + 12)
+	assert_eq(sim.warband.count_of(militia), before + (load("res://data/cards/militia_muster.tres") as CardDef).amount)
 	# Barracks pays out at the start of every wave, not when taken.
 	sim = GameSim.new(5, run)
 	_force_offer(sim, &"barracks")
 	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
 	assert_eq(sim.warband.count_of(militia), before)
 	_run_until(sim, func() -> bool: return sim.director.phase == WaveDirector.Phase.FIGHT, 5.0)
-	assert_eq(sim.warband.count_of(militia), before + 4)
+	assert_eq(sim.warband.count_of(militia), before + (load("res://data/cards/barracks.tres") as CardDef).amount)
 
 
 func test_fire_arrows_sets_the_ranged_rune() -> void:
@@ -176,6 +176,52 @@ func test_fire_arrows_sets_the_ranged_rune() -> void:
 	_force_offer(sim, &"fire_arrows")
 	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
 	assert_not_null(sim.runes_by_role[UnitDef.Role.RANGED])
+
+
+# --- The hero on the keep ------------------------------------------------------------------------
+
+func _hero(sim: GameSim) -> int:
+	for i in sim.warband.count:
+		if sim.warband.types[sim.warband.type_idx[i]].is_hero:
+			return i
+	return -1
+
+
+func test_the_hero_stands_on_the_keep_in_the_armys_lane_and_stays_after_a_fall_back() -> void:
+	var sim := GameSim.new(5, run)
+	var h: int = _hero(sim)
+	assert_almost_eq(sim.warband.pos[h].y, sim.fortress.hero_post_z(), 0.01, "starts on the keep")
+	assert_gt(sim.fortress.hero_post_z() - sim.anchor_z, 2.0 * cfg.ring_gap, "far behind the army")
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
+	for i in int(3.0 / DT):
+		sim.step(_cmd(sim, InputCommand.STEER_MAX))
+	h = _hero(sim)
+	assert_almost_eq(sim.warband.pos[h].x, sim.anchor_x, 0.3, "follows the army's lane")
+	assert_almost_eq(sim.warband.pos[h].y, sim.fortress.hero_post_z(), 0.3)
+	sim.fortress.damage(sim.fortress.hp[0])
+	for i in int(3.0 / DT):
+		sim.step(_cmd(sim))
+	h = _hero(sim)
+	assert_almost_eq(sim.warband.pos[h].y, sim.fortress.hero_post_z(), 0.3, "still on the keep")
+
+
+func test_the_hero_shoots_from_the_keep_far_enough_to_reach_the_field() -> void:
+	var sim := GameSim.new(5, run)
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
+	var reach: float = sim.fortress.hero_post_z() - (sim.fortress.ring_z[0] - cfg.wave_spawn_ahead * 0.5)
+	assert_gt(cfg.siege_hero_gun_range, reach, "the gun covers the near half of the field")
+	assert_eq(sim.combat.hero_gun_range, cfg.siege_hero_gun_range)
+
+
+func test_waves_spawn_ahead_of_the_standing_wall() -> void:
+	var sim := GameSim.new(5, run)
+	sim.fortress.damage(sim.fortress.hp[0]) # the outer wall is already down
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
+	_run_until(sim, func() -> bool: return sim.horde.alive_count() > 0, 6.0)
+	var zmin: float = INF
+	for i in sim.horde.count:
+		zmin = minf(zmin, sim.horde.pos[i].y)
+	assert_almost_eq(zmin, sim.fortress.standing_z() - cfg.wave_spawn_ahead, 4.0)
 
 
 # --- Walls under attack --------------------------------------------------------------------------

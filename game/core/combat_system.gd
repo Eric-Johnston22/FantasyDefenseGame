@@ -54,6 +54,8 @@ var god_mode: bool = false
 ## How far enemies look for a soldier to fight. Siege: only one that blocks them (they want the wall).
 var enemy_acquire: float = ENEMY_ACQUIRE
 ## Siege: damage enemies landed on the standing ring this tick, and whether it fell.
+## Overrides the hero's UnitDef gun range when > 0 (siege: the hero shoots from the keep).
+var hero_gun_range: float = -1.0
 var wall_hits_this_tick: float = 0.0
 var ring_fell: bool = false
 
@@ -423,7 +425,8 @@ func _hero_gun(tick: int, w: Warband) -> void:
 			continue
 		if w.ustate[i] != Warband.UState.ALIVE or u.gun_shots_per_sec <= 0.0:
 			return
-		projectiles.fire_bolt(w.pos[i] + Vector2(0.0, -(u.radius + 0.1)), Vector2(0.0, -1.0), u.gun_range,
+		projectiles.fire_bolt(w.pos[i] + Vector2(0.0, -(u.radius + 0.1)), Vector2(0.0, -1.0),
+			hero_gun_range if hero_gun_range > 0.0 else u.gun_range,
 			u.gun_speed, float(u.gun_damage))
 		_next_gun_tick = tick + maxi(1, roundi(GameSim.TICK_RATE / u.gun_shots_per_sec))
 		return

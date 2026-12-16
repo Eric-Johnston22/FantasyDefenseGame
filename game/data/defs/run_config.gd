@@ -52,13 +52,20 @@ extends Resource
 
 @export_group("Siege")
 ## Ring HP: outer wall, inner wall, keep (docs/siege-design.md).
-@export var ring_hp: PackedInt32Array = PackedInt32Array([400, 500, 600])
-## Distance between rings, metres (each ring is further behind the outer wall at z = 0).
-@export_range(4.0, 40.0, 0.5, "suffix:m") var ring_gap: float = 14.0
+@export var ring_hp: PackedInt32Array = PackedInt32Array([800, 1000, 1200])
+## Distance between rings, metres (each ring is further behind the outer wall at z = 0). Kept
+## short so the camera shows the keep (and the hero on it) and the spawn line at once.
+@export_range(4.0, 40.0, 0.5, "suffix:m") var ring_gap: float = 9.0
 ## Gap between the army's back rank and the standing ring, metres.
 @export_range(0.0, 10.0, 0.1, "suffix:m") var army_wall_gap: float = 1.5
-## Waves appear this far in front of the outer wall.
-@export_range(10.0, 200.0, 1.0, "suffix:m") var wave_spawn_ahead: float = 50.0
+## Waves appear this far in front of the standing wall (just past the top of the screen).
+@export_range(10.0, 200.0, 1.0, "suffix:m") var wave_spawn_ahead: float = 30.0
+## Enemies march this much faster in a siege than their EnemyDef speed (they have no army to
+## catch up with, only a wall to reach).
+@export_range(0.5, 3.0, 0.05) var march_speed_mult: float = 1.35
+## The hero stands on the keep (the last ring) and shoots down the army's lane from there; its
+## gun reaches this far in a siege (it would not reach the outer wall's field otherwise).
+@export_range(10.0, 120.0, 1.0, "suffix:m") var siege_hero_gun_range: float = 56.0
 ## Enemies only fight a soldier that is this close (blocking them); otherwise they go for the wall.
 @export_range(0.5, 20.0, 0.5, "suffix:m") var enemy_block_range: float = 4.0
 ## Build spots: this far outside the road edge, at these distances in front of the outer wall.

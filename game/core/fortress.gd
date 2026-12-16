@@ -46,7 +46,12 @@ func standing_z() -> float:
 	return ring_z[mini(ring, ring_z.size() - 1)]
 
 
-## Where the hero stands so the army's back rank is just in front of the standing ring.
+## Where the hero stands: on the keep's wall (the last ring), the last line of defence.
+func hero_post_z() -> float:
+	return ring_z[ring_z.size() - 1] + 0.7
+
+
+## Where the anchor stands so the army's back rank is just in front of the standing ring.
 func army_line_z(formation_depth: float) -> float:
 	return standing_z() - config.army_wall_gap - formation_depth
 

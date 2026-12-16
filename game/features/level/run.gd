@@ -228,13 +228,16 @@ func _on_frame_advanced(_steps: int) -> void:
 	_keep.position.z = sim.anchor_z + keep_z
 	_keep.visible = sim.fortress == null
 	var frame_half: float = sim.config.lane_half_width
-	if sim.fortress != null: # frame the standing wall behind the army and the build spots
-		keep_z = sim.fortress.standing_z() + 1.5 - p.z
+	var front_m: float = sim.config.view_ahead_m
+	if sim.fortress != null:
+		# Siege: frame from the hero on the keep (bottom) to where the waves appear (top edge).
+		keep_z = sim.fortress.hero_post_z() + 1.0 - p.z
+		front_m = p.z - (sim.fortress.standing_z() - sim.config.wave_spawn_ahead) - 3.0
 		frame_half += sim.config.spot_outside_road + 1.5
 		_fortress.update_view(get_process_delta_time())
 		_update_draft(sim)
 	# Frame the army and the wall behind it (the wall's front face; its depth may crop).
-	_camera.follow(p, keep_z, sim.config.view_ahead_m, frame_half, get_process_delta_time())
+	_camera.follow(p, keep_z, front_m, frame_half, get_process_delta_time())
 	_gates.update_view(sim.distance_at(_driver.alpha), get_process_delta_time())
 	_show_events(sim.events.drain())
 	var fire: RuneDef = sim.runes_by_role[UnitDef.Role.RANGED]
@@ -261,6 +264,10 @@ func _on_frame_advanced(_steps: int) -> void:
 func _restart() -> void:
 	_driver.start(_seed, _run_def)
 	_crowd.setup(_driver.sim.warband, Warband.DIE_TIME)
+	if _driver.sim.fortress != null: # the hero stands on the keep's wall walk
+		for t in _driver.sim.warband.types.size():
+			if _driver.sim.warband.types[t].is_hero:
+				_crowd.set_lift(t, FortressPresenter.keep_wall_height())
 	_horde_view.setup(_driver.sim.horde, Horde.DIE_TIME)
 	_arrows.setup(_driver.sim.combat.projectiles)
 	_camera.reset_view()

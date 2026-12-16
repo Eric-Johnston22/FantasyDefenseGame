@@ -45,11 +45,13 @@ func setup(sim: GameSim) -> void:
 		var mat := _flat(STONE)
 		var h: float = WALL_H[mini(k, WALL_H.size() - 1)]
 		_box(ring, Vector3(half * 2.0, h, 1.4), Vector3(0.0, h * 0.5, 0.7), mat)
-		for x: float in [-half, half]: # corner towers
-			_box(ring, Vector3(2.4, h + 1.4, 2.4), Vector3(x, (h + 1.4) * 0.5, 0.9), mat)
-		_box(ring, Vector3(4.0, h + 0.8, 2.0), Vector3(0.0, (h + 0.8) * 0.5, 1.0), mat) # gatehouse
-		if k == f.ring_z.size() - 1: # the keep itself, behind its wall
-			_box(ring, Vector3(6.0, 6.0, 5.0), Vector3(0.0, 3.0, 4.5), mat)
+		var keep: bool = k == f.ring_z.size() - 1
+		# Corner towers; the keep's are tall (the camera looks over its low wall walk at the hero).
+		var th: float = h + (3.5 if keep else 1.4)
+		for x: float in [-half, half]:
+			_box(ring, Vector3(3.0 if keep else 2.4, th, 3.0 if keep else 2.4), Vector3(x, th * 0.5, 0.9), mat)
+		if not keep:
+			_box(ring, Vector3(4.0, h + 0.8, 2.0), Vector3(0.0, (h + 0.8) * 0.5, 1.0), mat) # gatehouse
 		_rings.append(ring)
 		_ring_mats.append(mat)
 	for s in f.spot_pos.size():
@@ -78,6 +80,11 @@ func setup(sim: GameSim) -> void:
 		_spot_mats.append(mat)
 		_spot_labels.append(label)
 		_towers.append(null)
+
+
+## Height of the keep's wall walk (the hero stands on it).
+static func keep_wall_height() -> float:
+	return WALL_H[WALL_H.size() - 1]
 
 
 func update_view(delta: float) -> void:

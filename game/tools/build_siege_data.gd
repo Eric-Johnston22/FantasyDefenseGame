@@ -84,8 +84,8 @@ func _build() -> void:
 	var skeleton := load(OUT + "enemies/skeleton.tres") as EnemyDef
 	var troll := load(OUT + "enemies/troll.tres") as EnemyDef
 
-	var archer_tower := _tower("archer_tower", "Archer Tower", 20.0, 3.0, 8, 32.0, Color(0.55, 0.62, 0.75), 4.5)
-	var ballista := _tower("ballista", "Ballista", 28.0, 0.6, 60, 45.0, Color(0.6, 0.48, 0.32), 3.0)
+	var archer_tower := _tower("archer_tower", "Archer Tower", 20.0, 4.0, 10, 32.0, Color(0.55, 0.62, 0.75), 4.5)
+	var ballista := _tower("ballista", "Ballista", 30.0, 0.8, 80, 45.0, Color(0.6, 0.48, 0.32), 3.0)
 
 	var cards: Array[CardDef] = []
 	var c := _card("archer_tower", "Archer Tower", "Build a tower: 20 m range, fast arrows.", CardDef.Effect.TOWER, 14)
@@ -94,13 +94,13 @@ func _build() -> void:
 	c = _card("ballista", "Ballista", "Build a ballista: long range, heavy bolts. Kills trolls.", CardDef.Effect.TOWER)
 	c.tower = ballista
 	cards.append(_save(c, "cards/ballista.tres") as CardDef)
-	c = _card("militia_muster", "Militia Muster", "+12 Militia now.", CardDef.Effect.ADD_UNITS, 12)
+	c = _card("militia_muster", "Militia Muster", "+24 Militia now.", CardDef.Effect.ADD_UNITS, 12)
 	c.unit = militia
-	c.amount = 12
+	c.amount = 24
 	cards.append(_save(c, "cards/militia_muster.tres") as CardDef)
-	c = _card("archer_company", "Archer Company", "+6 Archers now.", CardDef.Effect.ADD_UNITS)
+	c = _card("archer_company", "Archer Company", "+12 Archers now.", CardDef.Effect.ADD_UNITS)
 	c.unit = archer
-	c.amount = 6
+	c.amount = 12
 	cards.append(_save(c, "cards/archer_company.tres") as CardDef)
 	c = _card("knights_hall", "Knights' Hall", "Every 3 Militia become 1 Knight.", CardDef.Effect.PROMOTE, 8)
 	c.unit = militia
@@ -111,18 +111,19 @@ func _build() -> void:
 	c = _card("masons", "Masons", "Walls +25% max HP; repair the current wall.", CardDef.Effect.MASONS, 8)
 	c.amount = 25
 	cards.append(_save(c, "cards/masons.tres") as CardDef)
-	c = _card("barracks", "Barracks", "+4 Militia at the start of every wave.", CardDef.Effect.BARRACKS, 8)
+	c = _card("barracks", "Barracks", "+8 Militia at the start of every wave.", CardDef.Effect.BARRACKS, 8)
 	c.unit = militia
-	c.amount = 4
+	c.amount = 8
 	cards.append(_save(c, "cards/barracks.tres") as CardDef)
 
+	# Big hordes: a siege is a crowd game too (playtest 2026-12-16: "hordes should be bigger").
 	var waves: Array[WaveDef] = [
-		_wave([_part(0, 0, [[goblin, 30]])] as Array[EncounterDef]),
-		_wave([_part(-1, 0, [[goblin, 22]]), _part(1, 4, [[goblin, 22]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[skeleton, 18]]), _part(-1, 6, [[goblin, 18]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[troll, 1]]), _part(1, 3, [[goblin, 30]])] as Array[EncounterDef]),
-		_wave([_part(-1, 0, [[skeleton, 16]]), _part(1, 4, [[skeleton, 16]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[troll, 2]]), _part(-1, 4, [[goblin, 30]]), _part(1, 8, [[goblin, 30]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[goblin, 45]])] as Array[EncounterDef]),
+		_wave([_part(-1, 0, [[goblin, 33]]), _part(1, 4, [[goblin, 33]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[skeleton, 27]]), _part(-1, 6, [[goblin, 27]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[troll, 2]]), _part(1, 3, [[goblin, 45]])] as Array[EncounterDef]),
+		_wave([_part(-1, 0, [[skeleton, 24]]), _part(1, 4, [[skeleton, 24]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[troll, 3]]), _part(-1, 4, [[goblin, 45]]), _part(1, 8, [[goblin, 45]])] as Array[EncounterDef]),
 	]
 
 	var run := RunDef.new()
@@ -130,7 +131,8 @@ func _build() -> void:
 	run.config = base.config
 	run.hero = base.hero
 	run.hero_ability = base.hero_ability
-	run.starting_units = base.starting_units.duplicate()
+	var army: Dictionary[UnitDef, int] = {militia: 24, archer: 8}
+	run.starting_units = army
 	run.boss = base.boss
 	run.boon_pool = base.boon_pool.duplicate()
 	run.boon_choices = base.boon_choices

@@ -196,6 +196,10 @@ func promote(from_t: int, to_t: int, ratio: int) -> int:
 
 
 # ------------------------------------------------------------------ per tick
+## Where the hero stands relative to the anchor (siege: on the keep, far behind the army).
+var hero_offset := Vector2.ZERO
+
+
 func step(dt: float, anchor: Vector2, forward_speed: float) -> void:
 	_refill_from_reserve(anchor)
 	if _formation_dirty:
@@ -213,6 +217,8 @@ func step(dt: float, anchor: Vector2, forward_speed: float) -> void:
 		var r: float = types[type_idx[i]].radius
 		var fighting: bool = engage[i] != 0
 		var target: Vector2 = engage_pos[i] if fighting else anchor + slot[i]
+		if not fighting and _band_of_type[type_idx[i]] == -1:
+			target += hero_offset
 		target.x = clampf(target.x, -wall + r, wall - r) # squeeze against the lane edge
 		var march: Vector2 = Vector2.ZERO if fighting else forward
 		var desired: Vector2 = (march + (target - pos[i]) * config.catchup_gain).limit_length(config.unit_max_speed)
@@ -226,7 +232,7 @@ func snap_to_formation(anchor: Vector2) -> void:
 	_rebuild_formation()
 	_formation_dirty = false
 	for i in count:
-		pos[i] = anchor + slot[i]
+		pos[i] = anchor + slot[i] + (hero_offset if _band_of_type[type_idx[i]] == -1 else Vector2.ZERO)
 		prev[i] = pos[i]
 		vel[i] = Vector2.ZERO
 

@@ -103,8 +103,11 @@ func _start_siege(seed_value: int) -> void:
 	director = WaveDirector.new(run)
 	card_rng = SeededRng.new(SeededRng.derive(seed_value, STREAM_CARDS))
 	combat.enemy_acquire = config.enemy_block_range
+	combat.hero_gun_range = config.siege_hero_gun_range
 	horde.wall_z = fortress.standing_z()
+	horde.speed_mult = config.march_speed_mult
 	anchor_z = fortress.army_line_z(warband.formation_depth)
+	warband.hero_offset = Vector2(0.0, fortress.hero_post_z() - anchor_z)
 	prev_anchor_z = anchor_z
 	warband.snap_to_formation(Vector2(anchor_x, anchor_z))
 	director.deal(card_rng, fortress.free_spots())
@@ -184,6 +187,7 @@ func _siege_step(cmd: InputCommand) -> void:
 	anchor_x += clampf((steer_target_x - anchor_x) * _steer_k, -max_dx, max_dx)
 	anchor_x = clampf(anchor_x, -config.steer_limit, config.steer_limit)
 	anchor_z = move_toward(anchor_z, f.army_line_z(warband.formation_depth), config.fall_back_speed * DT)
+	warband.hero_offset = Vector2(0.0, f.hero_post_z() - anchor_z) # the hero stays on the keep
 
 	# 2b. Draft and waves.
 	match d.phase:
@@ -276,7 +280,7 @@ func _spawn_part(k: int) -> void:
 		for n in g.count:
 			types.append(t)
 	var lane_w: float = config.lane_half_width * 2.0 / 3.0
-	var centre := Vector2(roundf(part.lane_x) * lane_w, fortress.ring_z[0] - config.wave_spawn_ahead)
+	var centre := Vector2(roundf(part.lane_x) * lane_w, fortress.standing_z() - config.wave_spawn_ahead)
 	var grp: int = director.alloc_group()
 	director.part_group[k] = grp
 	EncounterTrack.spawn_blob(types, centre, grp, horde, spawn_rng, config.lane_half_width)

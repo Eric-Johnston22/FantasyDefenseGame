@@ -7,8 +7,8 @@
 script = ExtResource("1_qm01n")
 id = &"barracks"
 title = "Barracks"
-description = "+4 Militia at the start of every wave."
+description = "+8 Militia at the start of every wave."
 effect = 5
 unit = ExtResource("2_2s0dp")
-amount = 4
+amount = 8
 weight = 8

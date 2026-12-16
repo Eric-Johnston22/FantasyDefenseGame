@@ -13,15 +13,20 @@ so there is no persistent base to sell timers against.
 ## Layout (portrait, top = where waves come from)
 
 ```
-   spawn  ~50 m ahead of the outer wall, in the lane each wave names
+   spawn  30 m ahead of the standing wall (just past the top edge), in each wave's lane
    | L |  M  | R |        road: 18 m, three 6 m lanes
  [p]           [p]       build spots ("pads") just off the road, 3 per side
  [p]   army    [p]       army line: right in front of the standing wall
  [p]           [p]
- ===== OUTER WALL =====  ring 0   400 HP
- ===== INNER WALL =====  ring 1   500 HP  (14 m behind)
- ======== KEEP ========  ring 2   600 HP  (14 m behind)
+ ===== OUTER WALL =====  ring 0   800 HP
+ ===== INNER WALL =====  ring 1  1000 HP  (9 m behind)
+ ====== KEEP [H] ======  ring 2  1200 HP  (9 m behind; the hero stands on its wall)
 ```
+
+- **The hero stands on the keep** (playtest 1, 2026-12-16): the last tier, a turret on the wall
+  walk. It follows the army's lane (the one drag aims both) and shoots straight up it with a
+  56 m siege range. Enemies only reach it once the keep is the standing ring: then it fights.
+  The camera frames the keep at the bottom and the spawn line at the top.
 
 - The army holds the line in front of the **standing ring** and only shifts sideways (as before).
   When a ring falls, the army falls back to the next one. **Lose = the keep falls.** Army 0 is
@@ -29,7 +34,8 @@ so there is no persistent base to sell timers against.
 - **Win = survive every wave.**
 
 ## Enemies want the wall, not you
-- Every wave marches straight down its lane to the wall and hits it (damage = its attack).
+- Every wave marches straight down its lane to the wall and hits it (damage = its attack), at
+  1.35x its EnemyDef speed (`march_speed_mult`): wave 1 is about 8 s from card to cleared.
 - An enemy only fights your soldiers when one is **blocking** it (within 4 m). The army is a
   blocker, as in lane-blocker tower defense: steering the line into a wave's lane is the
   decision, and flankers in the other lanes are what towers are for.
@@ -42,30 +48,33 @@ so there is no persistent base to sell timers against.
 ## Cards v1 (the pool; 3 different ones offered, seeded)
 | Card | Kind | Effect |
 |---|---|---|
-| Archer Tower | build | Tower on a spot: 20 m range, 3 shots/s, 8 dmg |
-| Ballista | build | Tower on a spot: 28 m range, 0.6 shots/s, 60 dmg (anti-troll, anti-siege later) |
-| Militia Muster | now | +12 Militia |
-| Archer Company | now | +6 Archers |
+| Archer Tower | build | Tower on a spot: 20 m range, 4 shots/s, 10 dmg |
+| Ballista | build | Tower on a spot: 30 m range, 0.8 shots/s, 80 dmg (anti-troll, anti-siege later) |
+| Militia Muster | now | +24 Militia |
+| Archer Company | now | +12 Archers |
 | Knights' Hall | now | Promote Militia 3 -> 1 Knight |
 | Fire Arrows | now | Fire rune on archers and towers (Burning; counters trolls / skeletons) |
 | Masons | now | Every standing ring +25% max HP, current ring fully repaired |
-| Barracks | lasting | +4 Militia at the start of every later wave |
+| Barracks | lasting | +8 Militia at the start of every later wave |
+
+Starting army: 24 Militia + 8 Archers (the hero is on the keep).
 
 Build cards are placed by tapping a glowing spot; if the tap misses, the nearest free spot is used.
 
 ## Waves v1 (greybox, tune in play)
+Playtest 1 (2026-12-16): "hordes should be bigger; they move a little slow or spawn too far back".
+v2 hordes are 1.5x v1 (2x lost every bot run), walls doubled, cards and towers scaled up.
 Bot check (6 seeds, no steering, a fixed draft rule): soldiers first wins 6/6, towers first 5/6,
-the first card offered 6/6 (a wall falls twice), Masons first 2/6. Smaller waves barely
-scratched the walls; 1.5x on waves 5-6 beat every rule. Retune after the playtest.
+Masons first 2/6, the first card offered 2/6. Retune after the next playtest.
 
 | # | Parts (lane, delay) |
 |---|---|
-| 1 | 30 goblins (M) |
-| 2 | 22 goblins (L), 22 goblins (R, +4 s) |
-| 3 | 18 skeletons (M), 18 goblins (L, +6 s) |
-| 4 | 1 troll (M), 30 goblins (R, +3 s) |
-| 5 | 16 skeletons (L), 16 skeletons (R, +4 s) |
-| 6 | 2 trolls (M), 30 goblins (L, +4 s), 30 goblins (R, +8 s) |
+| 1 | 45 goblins (M) |
+| 2 | 33 goblins (L), 33 goblins (R, +4 s) |
+| 3 | 27 skeletons (M), 27 goblins (L, +6 s) |
+| 4 | 2 trolls (M), 45 goblins (R, +3 s) |
+| 5 | 24 skeletons (L), 24 skeletons (R, +4 s) |
+| 6 | 3 trolls (M), 45 goblins (L, +4 s), 45 goblins (R, +8 s) |
 
 ## Next (not in v1)
 - **Siege engines (D):** rams (huge wall damage, knights / Charge stop them), ladders (skip the

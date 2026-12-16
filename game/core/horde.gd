@@ -18,6 +18,8 @@ const DESPAWN_BEHIND: float = 30.0
 ## Siege: Z of the wall enemies march on when nobody blocks them (INF = runner: go for the army).
 ## Enemies never despawn behind the army in a siege: there is a wall to reach.
 var wall_z: float = INF
+## March speed multiplier (siege: RunConfig.march_speed_mult).
+var speed_mult: float = 1.0
 const FLAG_FLYING: int = 1
 
 var types: Array[EnemyDef] = []
@@ -188,7 +190,7 @@ func step(dt: float, w: Warband, anchor: Vector2) -> void:
 				hit_t[i] = -1.0
 			continue
 		var def: EnemyDef = types[type_idx[i]]
-		var desired := Vector2(0.0, def.speed) # marching down its lane toward the army's line
+		var desired := Vector2(0.0, def.speed * speed_mult) # marching down its lane toward the army's line
 		if group_awake[group[i]] != 0:
 			desired = Vector2.ZERO
 			var goal: Vector2 = anchor
@@ -203,7 +205,7 @@ func step(dt: float, w: Warband, anchor: Vector2) -> void:
 			var to_goal: Vector2 = goal - pos[i]
 			var d: float = to_goal.length()
 			if d > stop_at and d > 0.001:
-				desired = to_goal / d * def.speed
+				desired = to_goal / d * def.speed * speed_mult
 		vel[i] = vel[i].move_toward(desired, ACCEL * dt)
 		pos[i] += vel[i] * dt
 	_compact_dead()
