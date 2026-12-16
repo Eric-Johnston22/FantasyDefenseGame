@@ -1,24 +1,28 @@
 extends Node3D
 ## Greybox run scene: drives GameSim through SimDriver and draws the warband and the horde
-## (CrowdPresenter x2), gates (GatePresenter), camera (RunCamera) and steering (SteerInput).
+## (CrowdPresenter x2), camera (RunCamera) and steering (SteerInput). It boots the siege run
+## (docs/siege-design.md): FortressPresenter draws walls, build spots and towers, DraftPanel shows
+## the cards between waves. The runner run (greybox_run.tres, gates) still works: set RUN_PATH.
 ##
-## Controls: drag (mouse or touch, relative) or A/D / Left/Right to steer (SteerInput). R restarts.
-## The hero auto-fires down its lane: shoot a +N / -N gate to grow it. BRACE (hold; Shift / S /
-## Down) and CHARGE (tap; Space / W / Up) are the melee line's buttons (StanceButtons).
-## Gates and encounters come from the run data; take a gate by being in its lane when it arrives.
+## Controls: drag (mouse or touch, relative) or A/D / Left/Right to move the line (SteerInput).
+## Between waves tap a card; for a build card then tap a glowing build spot. The hero auto-fires
+## down its lane. BRACE (hold; Shift / S / Down) and CHARGE (tap; Space / W / Up) are the melee
+## line's buttons (StanceButtons). R restarts.
 ## Debug (debug builds only, G09): F3 stats overlay, ` console (help lists commands), P pause,
 ## . single tick, [ ] halve/double sim speed. Army keys: 1 +10 Militia, 2 +5 Archers, 3 x2 all,
 ## 4 -8, 5 promote Militia -> Knights. Debug changes are NOT in the replay log (sim.debug_used).
 
 const ROAD_LENGTH: float = 160.0
 ## The road starts this far behind the army's line (z = 0) and runs ahead toward -Z.
-const ROAD_BEHIND: float = 26.0
+const ROAD_BEHIND: float = 40.0
 ## The keep's wall, behind the army.
 ## The keep's wall stands just behind the army's back rank (never closer than KEEP_MIN_Z), so the
 ## army is always seen backed up against it; it steps back as the army grows deeper.
 const KEEP_MIN_Z: float = 4.0
 const KEEP_GAP: float = 1.6
-const RUN_PATH := "res://data/runs/greybox_run.tres"
+const RUN_PATH := "res://data/runs/siege_run.tres"
+## Grass beyond the road edge (build spots stand on it), metres each side.
+const VERGE: float = 7.0
 
 var _driver: SimDriver
 var _run_def: RunDef
@@ -27,6 +31,11 @@ var _crowd: CrowdPresenter
 var _horde_view: CrowdPresenter
 var _arrows: ProjectilePresenter
 var _gates: GatePresenter
+var _fortress: FortressPresenter
+var _draft: DraftPanel
+## Offer slot of a build card waiting for its spot (-1 = none).
+var _placing_slot: int = -1
+var _draft_id: int = 0
 var _popup: Label
 var _popup_tween: Tween
 var _camera: RunCamera
@@ -64,11 +73,18 @@ func _build_view() -> void:
 	# Defense layout (D11): a static road of three lanes (left gates | horde | right gates) running
 	# from the keep behind the army out to where the waves come from.
 	var lane_half: float = RunConfig.new().lane_half_width
+	var grass := MeshInstance3D.new() # the field the build spots stand on
+	var grass_plane := PlaneMesh.new()
+	grass_plane.size = Vector2((lane_half + VERGE) * 2.0, ROAD_LENGTH)
+	grass.mesh = grass_plane
+	grass.material_override = _flat(Color(0.36, 0.48, 0.3))
+	grass.position = Vector3(0.0, -0.01, ROAD_BEHIND - ROAD_LENGTH * 0.5)
+	add_child(grass)
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(lane_half * 2.0, ROAD_LENGTH)
 	ground.mesh = plane
-	ground.material_override = _flat(Color(0.32, 0.38, 0.3))
+	ground.material_override = _flat(Color(0.45, 0.42, 0.34)) # packed earth road
 	ground.position.z = ROAD_BEHIND - ROAD_LENGTH * 0.5
 	ground.name = "Ground"
 	add_child(ground)
@@ -76,7 +92,7 @@ func _build_view() -> void:
 	var middle_plane := PlaneMesh.new()
 	middle_plane.size = Vector2(lane_half * 2.0 / 3.0, ROAD_LENGTH)
 	middle.mesh = middle_plane
-	middle.material_override = _flat(Color(0.29, 0.33, 0.27))
+	middle.material_override = _flat(Color(0.41, 0.38, 0.31))
 	middle.position = Vector3(0.0, 0.005, ground.position.z)
 	add_child(middle)
 	for x: float in [-lane_half / 3.0, lane_half / 3.0]: # lane lines
@@ -105,6 +121,10 @@ func _build_view() -> void:
 	_gates.name = "Gates"
 	add_child(_gates)
 
+	_fortress = FortressPresenter.new()
+	_fortress.name = "Fortress"
+	add_child(_fortress)
+
 	_camera = RunCamera.new()
 	_camera.name = "RunCamera"
 	add_child(_camera)
@@ -126,6 +146,10 @@ func _build_view() -> void:
 	_stance.name = "StanceButtons"
 	_stance.driver = _driver
 	layer.add_child(_stance)
+	_draft = DraftPanel.new()
+	_draft.name = "DraftPanel"
+	layer.add_child(_draft)
+	_draft.chosen.connect(_on_card_chosen)
 	_popup = Label.new()
 	_popup.position = Vector2(0, 330)
 	_popup.size = Vector2(720, 120)
@@ -182,6 +206,11 @@ func _flat(c: Color) -> StandardMaterial3D:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _placing_slot >= 0 and event is InputEventMouseButton and event.pressed \
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		_place_at((event as InputEventMouseButton).position)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.is_echo():
 		if _console != null and _console.is_open():
 			return # typing into the console
@@ -197,17 +226,34 @@ func _on_frame_advanced(_steps: int) -> void:
 	_arrows.update_view(_driver.alpha)
 	var keep_z: float = maxf(KEEP_MIN_Z, sim.warband.formation_depth + KEEP_GAP)
 	_keep.position.z = sim.anchor_z + keep_z
-	# Frame the army and the keep's wall behind it (the wall's front face; its depth may crop).
-	_camera.follow(p, keep_z, sim.config.view_ahead_m, sim.config.lane_half_width, get_process_delta_time())
+	_keep.visible = sim.fortress == null
+	var frame_half: float = sim.config.lane_half_width
+	if sim.fortress != null: # frame the standing wall behind the army and the build spots
+		keep_z = sim.fortress.standing_z() + 1.5 - p.z
+		frame_half += sim.config.spot_outside_road + 1.5
+		_fortress.update_view(get_process_delta_time())
+		_update_draft(sim)
+	# Frame the army and the wall behind it (the wall's front face; its depth may crop).
+	_camera.follow(p, keep_z, sim.config.view_ahead_m, frame_half, get_process_delta_time())
 	_gates.update_view(sim.distance_at(_driver.alpha), get_process_delta_time())
 	_show_events(sim.events.drain())
 	var fire: RuneDef = sim.runes_by_role[UnitDef.Role.RANGED]
 	_crowd.set_role_glow(UnitDef.Role.RANGED, Color(1.0, 0.45, 0.1, 0.8) if fire != null else Color(0, 0, 0, 0))
 	var wb := sim.warband
 	var cb := sim.combat
-	_label.text = "ARMY %d   seg %d/%d%s%s\nMilitia %d  Archers %d  Knights %d   enemies %d" % [
-		wb.army_count(), sim.gates.segment_at(sim.distance) + 1, sim.gates.segment_start.size() - 1,
-		"   FIRE ARROWS" if fire != null else "", "   HERO DOWN" if cb.hero_dead else "",
+	var head: String
+	if sim.director != null:
+		var f := sim.fortress
+		var walls := PackedStringArray()
+		for k in f.ring_z.size():
+			var wall_name: String = ["Outer", "Inner", "Keep"][mini(k, 2)]
+			walls.append("%s %d" % [wall_name, int(ceilf(f.hp[k]))] if k >= f.ring else "%s --" % wall_name)
+		head = "WAVE %d/%d  %s\n%s" % [mini(sim.director.wave + 1, sim.director.wave_count()), sim.director.wave_count(),
+			_phase_text(sim.director.phase), "   ".join(walls)]
+	else:
+		head = "seg %d/%d" % [sim.gates.segment_at(sim.distance) + 1, sim.gates.segment_start.size() - 1]
+	_label.text = "%s\nARMY %d%s%s   Militia %d  Archers %d  Knights %d   enemies %d" % [
+		head, wb.army_count(), "   FIRE ARROWS" if fire != null else "", "   HERO DOWN" if cb.hero_dead else "",
 		wb.count_of(_type(&"militia")), wb.count_of(_type(&"archer")), wb.count_of(_type(&"knight")),
 		sim.horde.alive_count()]
 
@@ -219,6 +265,11 @@ func _restart() -> void:
 	_arrows.setup(_driver.sim.combat.projectiles)
 	_camera.reset_view()
 	_gates.setup(_driver.sim)
+	_fortress.setup(_driver.sim)
+	_placing_slot = -1
+	_fortress.placing = false
+	_draft.hide_offer()
+	_draft_id += 1
 
 
 func _type(id: StringName) -> int:
@@ -269,6 +320,32 @@ func _show_events(events: Array[Dictionary]) -> void:
 				_popup.text = "Horde broken!"
 				_popup.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
 				_flash_popup()
+			&"card_offer":
+				_draft_id += 1
+			&"card_picked":
+				_popup.text = String(e["title"])
+				_popup.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
+				_flash_popup()
+			&"wave_started":
+				_popup.text = "WAVE %d" % (int(e["wave"]) + 1)
+				_popup.add_theme_color_override("font_color", Color(1.0, 0.6, 0.45))
+				_flash_popup()
+			&"wave_cleared":
+				_popup.text = "Wave held!"
+				_popup.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6))
+				_flash_popup()
+			&"ring_fell":
+				_popup.text = "The %s has fallen!\nFall back!" % ["outer wall", "inner wall", "keep"][mini(int(e["ring"]), 2)]
+				_popup.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
+				_flash_popup()
+			&"siege_won":
+				_popup.text = "VICTORY\nThe keep stands.  R: again"
+				_popup.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
+				_flash_popup(true)
+			&"siege_lost":
+				_popup.text = "THE KEEP HAS FALLEN\nR: retry"
+				_popup.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
+				_flash_popup(true)
 			&"gate_grew":
 				pass # the gate's number pops (GatePresenter)
 			&"charge":
@@ -282,7 +359,8 @@ func _show_events(events: Array[Dictionary]) -> void:
 				_flash_popup()
 
 
-func _flash_popup() -> void:
+## `stay`: the message stays up (end of the siege) instead of fading.
+func _flash_popup(stay: bool = false) -> void:
 	if _popup_tween != null:
 		_popup_tween.kill()
 	_popup.modulate.a = 1.0
@@ -290,5 +368,66 @@ func _flash_popup() -> void:
 	_popup.pivot_offset = _popup.size * 0.5
 	_popup_tween = create_tween()
 	_popup_tween.tween_property(_popup, "scale", Vector2.ONE, 0.2)
+	if stay:
+		return
 	_popup_tween.tween_interval(0.9)
 	_popup_tween.tween_property(_popup, "modulate:a", 0.0, 0.4)
+
+
+# --- Siege draft ---------------------------------------------------------------------------------
+
+func _phase_text(phase: WaveDirector.Phase) -> String:
+	match phase:
+		WaveDirector.Phase.BUILD: return "CHOOSE A CARD"
+		WaveDirector.Phase.PREP: return "GET READY"
+		WaveDirector.Phase.FIGHT: return "HOLD THE WALL"
+		WaveDirector.Phase.WON: return "VICTORY"
+	return "FALLEN"
+
+
+func _update_draft(sim: GameSim) -> void:
+	var d := sim.director
+	if d.phase != WaveDirector.Phase.BUILD:
+		_draft.hide_offer()
+		_placing_slot = -1
+		_fortress.placing = false
+		_steer.enabled = _console == null or not _console.is_open()
+		return
+	if _placing_slot >= 0:
+		_draft.hide_offer()
+		return
+	var cards: Array[CardDef] = []
+	for k in d.offer:
+		cards.append(sim.run.card_pool[k])
+	var heading: String = "Before wave 1: build your keep" if d.wave == 0 else "Wave %d held! Choose a card" % d.wave
+	_draft.show_offer(cards, heading, _draft_id)
+
+
+func _on_card_chosen(slot: int) -> void:
+	var c: CardDef = _driver.sim.director.offered(slot)
+	if c == null:
+		return
+	if c.needs_spot():
+		_placing_slot = slot
+		_fortress.placing = true
+		_steer.enabled = false
+		_draft.hide_offer()
+		_popup.text = "Tap a build spot"
+		_popup.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+		_flash_popup(true)
+	else:
+		_driver.request_build(InputCommand.build_value(slot))
+
+
+## Builds the waiting card on the free spot nearest the tapped ground point.
+func _place_at(screen: Vector2) -> void:
+	var from: Vector3 = _camera.project_ray_origin(screen)
+	var dir: Vector3 = _camera.project_ray_normal(screen)
+	if absf(dir.y) < 0.0001:
+		return
+	var hit: Vector3 = from + dir * (-from.y / dir.y)
+	var spot: int = _driver.sim.fortress.free_spot_near(Vector2(hit.x, hit.z))
+	_driver.request_build(InputCommand.build_value(_placing_slot, spot))
+	_placing_slot = -1
+	_fortress.placing = false
+	_popup.modulate.a = 0.0

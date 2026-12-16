@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/card_def.gd" id="1_tu54r"]
+[ext_resource type="Resource" path="res://data/towers/archer_tower.tres" id="2_mu6an"]
+
+[resource]
+script = ExtResource("1_tu54r")
+id = &"archer_tower"
+title = "Archer Tower"
+description = "Build a tower: 20 m range, fast arrows."
+tower = ExtResource("2_mu6an")
+weight = 14

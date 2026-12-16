@@ -51,6 +51,12 @@ var hp_regenerated: float = 0.0
 ## Debug: the warband still flashes when hit but loses no HP.
 var god_mode: bool = false
 
+## How far enemies look for a soldier to fight. Siege: only one that blocks them (they want the wall).
+var enemy_acquire: float = ENEMY_ACQUIRE
+## Siege: damage enemies landed on the standing ring this tick, and whether it fell.
+var wall_hits_this_tick: float = 0.0
+var ring_fell: bool = false
+
 ## Brace held this tick (set by GameSim from the InputCommand).
 var brace: bool = false
 ## Charge: set by GameSim on the tap, resolved inside step after the grids are rebuilt.
@@ -78,7 +84,9 @@ func _init(cfg: RunConfig, rng: SeededRng = null) -> void:
 
 
 ## `runes` is GameSim.runes_by_role (index = UnitDef.Role; null = no rune).
-func step(tick: int, now: float, w: Warband, h: Horde, anchor: Vector2, runes: Array[RuneDef] = []) -> void:
+## `fortress` (siege only): towers fire and unblocked enemies at the wall hit it.
+func step(tick: int, now: float, w: Warband, h: Horde, anchor: Vector2, runes: Array[RuneDef] = [],
+		fortress: Fortress = null) -> void:
 	for r in 3:
 		_runes[r] = runes[r] if r < runes.size() else null
 	# 4. Grids over a window that scrolls with the hero.
@@ -104,6 +112,11 @@ func step(tick: int, now: float, w: Warband, h: Horde, anchor: Vector2, runes: A
 	_unit_swings(tick, w, h)
 	_unit_volleys(tick, w, h)
 	_enemy_swings(tick, w, h)
+	ring_fell = false
+	wall_hits_this_tick = 0.0
+	if fortress != null:
+		_towers(tick, h, fortress)
+		_enemy_wall_hits(tick, w, h, fortress)
 	_set_engagement(w, h, anchor)
 	# 8. Statuses.
 	_tick_statuses(h)
@@ -200,7 +213,7 @@ func _target_enemies(tick: int, w: Warband, h: Horde) -> void:
 			var keep: float = def.attack_range + h.radius[e] + w.types[w.type_idx[t]].radius + KEEP_SLACK
 			if (w.pos[t] - h.pos[e]).length_squared() <= keep * keep:
 				continue
-		var u: int = unit_grid.nearest(h.pos[e], ENEMY_ACQUIRE)
+		var u: int = unit_grid.nearest(h.pos[e], enemy_acquire)
 		var new_id: int = w.ids[u] if u >= 0 else 0
 		if u >= 0 and new_id != h.target_id[e]:
 			h.next_attack_tick[e] = maxi(h.next_attack_tick[e], tick + h.ids[e] % _period(def.attacks_per_sec))
@@ -326,6 +339,73 @@ func _count_enemies_on_army(w: Warband, h: Horde, anchor: Vector2) -> void:
 	for e in h.count:
 		if h.ustate[e] == Horde.UState.ALIVE and h.group_awake[h.group[e]] != 0 and h.pos[e].y > front and h.pos[e].y < back:
 			enemies_on_army += 1
+
+
+## Siege towers: each shoots the nearest enemy in range (preferring ones not already doomed by
+## shots in flight), leading it like an archer. The archers' rune (Fire Arrows) applies.
+func _towers(tick: int, h: Horde, f: Fortress) -> void:
+	var rune: RuneDef = _runes[UnitDef.Role.RANGED]
+	for s in f.spot_pos.size():
+		var def: TowerDef = f.spot_tower[s]
+		if def == null or tick < f.spot_next_tick[s]:
+			continue
+		var p: Vector2 = f.spot_pos[s]
+		var reject: int = 0 if def.can_hit_air else Horde.FLAG_FLYING
+		var n: int = horde_grid.query_radius(p, def.attack_range + h.max_radius, _scratch_wide, reject)
+		var best: int = -1
+		var best_d2: float = INF
+		var any: int = -1
+		var any_d2: float = INF
+		for k in n:
+			var e: int = _scratch_wide[k]
+			if h.ustate[e] != Horde.UState.ALIVE:
+				continue
+			var d2: float = (h.pos[e] - p).length_squared()
+			var r: float = def.attack_range + h.radius[e]
+			if d2 > r * r:
+				continue
+			if d2 < any_d2:
+				any_d2 = d2
+				any = e
+			if d2 < best_d2 and h.incoming[e] < h.hp[e]:
+				best_d2 = d2
+				best = e
+		if best < 0:
+			best = any
+			best_d2 = any_d2
+		if best < 0:
+			f.spot_next_tick[s] = tick + RETARGET_EVERY
+			continue
+		var aim: Vector2 = h.pos[best] + h.vel[best] * (sqrt(best_d2) / def.projectile_speed)
+		if rune != null:
+			projectiles.fire(p, aim, def.projectile_speed, def.damage, rune.element, rune.status_dps, rune.status_duration_s, best, h.ids[best])
+		else:
+			projectiles.fire(p, aim, def.projectile_speed, def.damage, RuneDef.Element.NONE, 0.0, 0.0, best, h.ids[best])
+		h.incoming[best] += def.damage
+		f.tower_shots += 1
+		f.spot_next_tick[s] = tick + _period(def.shots_per_sec)
+
+
+## Siege: an enemy at the standing ring that no soldier is holding up hits the wall at its attack
+## rate. All of a tick's hits land together; the ring may fall.
+func _enemy_wall_hits(tick: int, w: Warband, h: Horde, f: Fortress) -> void:
+	if f.fallen():
+		return
+	var wz: float = f.standing_z()
+	var total: float = 0.0
+	for e in h.count:
+		if h.ustate[e] != Horde.UState.ALIVE or tick < h.next_attack_tick[e]:
+			continue
+		var t: int = h.target_idx[e]
+		if t >= 0 and t < w.count and w.ids[t] == h.target_id[e] and w.ustate[t] == Warband.UState.ALIVE:
+			continue # busy with a soldier
+		var def: EnemyDef = h.types[h.type_idx[e]]
+		if h.pos[e].y + h.radius[e] + def.attack_range < wz:
+			continue # not at the wall yet
+		total += def.damage
+		h.next_attack_tick[e] = tick + _period(def.attacks_per_sec)
+	wall_hits_this_tick = total
+	ring_fell = f.damage(total)
 
 
 ## True if this unit fights behind locked shields this tick.

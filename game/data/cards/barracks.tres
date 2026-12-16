@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/card_def.gd" id="1_qm01n"]
+[ext_resource type="Resource" path="res://data/units/militia.tres" id="2_2s0dp"]
+
+[resource]
+script = ExtResource("1_qm01n")
+id = &"barracks"
+title = "Barracks"
+description = "+4 Militia at the start of every wave."
+effect = 5
+unit = ExtResource("2_2s0dp")
+amount = 4
+weight = 8

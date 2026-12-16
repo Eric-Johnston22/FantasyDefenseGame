@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/card_def.gd" id="1_wlq86"]
+[ext_resource type="Resource" path="res://data/units/militia.tres" id="2_8osj6"]
+
+[resource]
+script = ExtResource("1_wlq86")
+id = &"militia_muster"
+title = "Militia Muster"
+description = "+12 Militia now."
+effect = 1
+unit = ExtResource("2_8osj6")
+amount = 12
+weight = 12

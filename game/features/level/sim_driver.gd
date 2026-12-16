@@ -37,6 +37,7 @@ var _steer_x: int = 0
 var _pending_ability: int = InputCommand.NO_ABILITY
 ## Brace button state, held until changed (like steering).
 var _brace: int = 0
+var _pending_build: int = InputCommand.NO_BUILD
 
 
 ## Starts a new live run. Records commands unless `record` is false.
@@ -67,6 +68,11 @@ func get_steer() -> float:
 ## Live Brace state (true while the button or key is held).
 func set_brace(held: bool) -> void:
 	_brace = 1 if held else 0
+
+
+## Queues a siege draft pick (InputCommand.build_value) for the next tick.
+func request_build(value: int) -> void:
+	_pending_build = value
 
 
 ## Queues a one-shot ability request for the next tick.
@@ -143,7 +149,9 @@ func _next_command() -> bool:
 	_cmd.steer_x = _steer_x
 	_cmd.ability_id = _pending_ability
 	_cmd.brace = _brace
+	_cmd.build = _pending_build
 	_pending_ability = InputCommand.NO_ABILITY # one-shot
+	_pending_build = InputCommand.NO_BUILD
 	return true
 
 
@@ -153,3 +161,4 @@ func _reset_clock() -> void:
 	dropped_time = 0.0
 	paused = false
 	_pending_ability = InputCommand.NO_ABILITY
+	_pending_build = InputCommand.NO_BUILD

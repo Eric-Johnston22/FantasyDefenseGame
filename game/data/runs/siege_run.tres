@@ -1,0 +1,193 @@
+[gd_resource type="Resource" script_class="RunDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/boon_def.gd" id="1_3dgtc"]
+[ext_resource type="Resource" path="res://data/boons/kindling.tres" id="2_80o5c"]
+[ext_resource type="Resource" path="res://data/boons/ember_blades.tres" id="3_4istb"]
+[ext_resource type="Resource" path="res://data/boons/piercing_volley.tres" id="4_si8ae"]
+[ext_resource type="Resource" path="res://data/boons/iron_line.tres" id="5_b5ly4"]
+[ext_resource type="Resource" path="res://data/boons/rally_horn.tres" id="6_pwvpl"]
+[ext_resource type="Resource" path="res://data/boons/wildfire.tres" id="7_efqw3"]
+[ext_resource type="Resource" path="res://data/enemies/troll_chieftain.tres" id="8_e71e1"]
+[ext_resource type="Script" path="res://data/defs/card_def.gd" id="9_bwqhv"]
+[ext_resource type="Resource" path="res://data/cards/archer_tower.tres" id="10_m2htu"]
+[ext_resource type="Resource" path="res://data/cards/ballista.tres" id="11_1hpyj"]
+[ext_resource type="Resource" path="res://data/cards/militia_muster.tres" id="12_s8vd3"]
+[ext_resource type="Resource" path="res://data/cards/archer_company.tres" id="13_ui75p"]
+[ext_resource type="Resource" path="res://data/cards/knights_hall.tres" id="14_sbbqa"]
+[ext_resource type="Resource" path="res://data/cards/fire_arrows.tres" id="15_0f155"]
+[ext_resource type="Resource" path="res://data/cards/masons.tres" id="16_ale3p"]
+[ext_resource type="Resource" path="res://data/cards/barracks.tres" id="17_2phwp"]
+[ext_resource type="Resource" path="res://data/runs/greybox_config.tres" id="18_85mcp"]
+[ext_resource type="Resource" path="res://data/units/hero.tres" id="19_4r4vq"]
+[ext_resource type="Resource" path="res://data/abilities/meteor.tres" id="20_ffhnj"]
+[ext_resource type="Script" path="res://data/defs/run_def.gd" id="21_21qib"]
+[ext_resource type="Script" path="res://data/defs/segment_def.gd" id="22_kj5jv"]
+[ext_resource type="Script" path="res://data/defs/unit_def.gd" id="23_kjmg3"]
+[ext_resource type="Resource" path="res://data/units/militia.tres" id="24_mowga"]
+[ext_resource type="Resource" path="res://data/units/archer.tres" id="25_pdqnb"]
+[ext_resource type="Script" path="res://data/defs/wave_def.gd" id="26_ln8ed"]
+[ext_resource type="Script" path="res://data/defs/encounter_def.gd" id="27_kydki"]
+[ext_resource type="Script" path="res://data/defs/spawn_group_def.gd" id="28_yipqy"]
+[ext_resource type="Resource" path="res://data/enemies/goblin.tres" id="29_w7231"]
+[ext_resource type="Resource" path="res://data/enemies/skeleton.tres" id="30_h5mk0"]
+[ext_resource type="Resource" path="res://data/enemies/troll.tres" id="31_qi855"]
+
+[sub_resource type="Resource" id="Resource_7amx4"]
+script = ExtResource("28_yipqy")
+enemy = ExtResource("29_w7231")
+count = 30
+
+[sub_resource type="Resource" id="Resource_5jv0h"]
+script = ExtResource("27_kydki")
+groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_7amx4")])
+
+[sub_resource type="Resource" id="Resource_l5eue"]
+script = ExtResource("26_ln8ed")
+parts = Array[ExtResource("27_kydki")]([SubResource("Resource_5jv0h")])
+
+[sub_resource type="Resource" id="Resource_05edl"]
+script = ExtResource("28_yipqy")
+enemy = ExtResource("29_w7231")
+count = 22
+
+[sub_resource type="Resource" id="Resource_aq1to"]
+script = ExtResource("27_kydki")
+groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_05edl")])
+lane_x = -1.0
+
+[sub_resource type="Resource" id="Resource_fu1eh"]
+script = ExtResource("28_yipqy")
+enemy = ExtResource("29_w7231")
+count = 22
+
+[sub_resource type="Resource" id="Resource_urarv"]
+script = ExtResource("27_kydki")
+groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_fu1eh")])
+lane_x = 1.0
+delay_s = 4.0
+
+[sub_resource type="Resource" id="Resource_ossly"]
+script = ExtResource("26_ln8ed")
+parts = Array[ExtResource("27_kydki")]([SubResource("Resource_aq1to"), SubResource("Resource_urarv")])
+
+[sub_resource type="Resource" id="Resource_uy528"]
+script = ExtResource("28_yipqy")
+enemy = ExtResource("30_h5mk0")
+count = 18
+
+[sub_resource type="Resource" id="Resource_1ipqp"]
+script = ExtResource("27_kydki")
+groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_uy528")])
+
+[sub_resource type="Resource" id="Resource_77iet"]
+script = ExtResource("28_yipqy")
+enemy = ExtResource("29_w7231")
+count = 18
+
+[sub_resource type="Resource" id="Resource_fwljs"]
+script = ExtResource("27_kydki")
+groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_77iet")])
+lane_x = -1.0
+delay_s = 6.0
+
+[sub_resource type="Resource" id="Resource_sdxa5"]
+script = ExtResource("26_ln8ed")
+parts = Array[ExtResource("27_kydki")]([SubResource("Resource_1ipqp"), SubResource("Resource_fwljs")])
+
+[sub_resource type="Resource" id="Resource_ahp5h"]
+script = ExtResource("28_yipqy")
+enemy = ExtResource("31_qi855")
+
+[sub_resource type="Resource" id="Resource_kccvw"]
+script = ExtResource("27_kydki")
+groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_ahp5h")])
+
+[sub_resource type="Resource" id="Resource_rpd51"]
+script = ExtResource("28_yipqy")
+enemy = ExtResource("29_w7231")
+count = 30
+
+[sub_resource type="Resource" id="Resource_5luqd"]
+script = ExtResource("27_kydki")
+groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_rpd51")])
+lane_x = 1.0
+delay_s = 3.0
+
+[sub_resource type="Resource" id="Resource_757k8"]
+script = ExtResource("26_ln8ed")
+parts = Array[ExtResource("27_kydki")]([SubResource("Resource_kccvw"), SubResource("Resource_5luqd")])
+
+[sub_resource type="Resource" id="Resource_p70ao"]
+script = ExtResource("28_yipqy")
+enemy = ExtResource("30_h5mk0")
+count = 16
+
+[sub_resource type="Resource" id="Resource_5eaaq"]
+script = ExtResource("27_kydki")
+groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_p70ao")])
+lane_x = -1.0
+
+[sub_resource type="Resource" id="Resource_0bk56"]
+script = ExtResource("28_yipqy")
+enemy = ExtResource("30_h5mk0")
+count = 16
+
+[sub_resource type="Resource" id="Resource_m6m2e"]
+script = ExtResource("27_kydki")
+groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_0bk56")])
+lane_x = 1.0
+delay_s = 4.0
+
+[sub_resource type="Resource" id="Resource_6pthu"]
+script = ExtResource("26_ln8ed")
+parts = Array[ExtResource("27_kydki")]([SubResource("Resource_5eaaq"), SubResource("Resource_m6m2e")])
+
+[sub_resource type="Resource" id="Resource_dx24e"]
+script = ExtResource("28_yipqy")
+enemy = ExtResource("31_qi855")
+count = 2
+
+[sub_resource type="Resource" id="Resource_8x4bf"]
+script = ExtResource("27_kydki")
+groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_dx24e")])
+
+[sub_resource type="Resource" id="Resource_mnj2v"]
+script = ExtResource("28_yipqy")
+enemy = ExtResource("29_w7231")
+count = 30
+
+[sub_resource type="Resource" id="Resource_it7jn"]
+script = ExtResource("27_kydki")
+groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_mnj2v")])
+lane_x = -1.0
+delay_s = 4.0
+
+[sub_resource type="Resource" id="Resource_i0ir6"]
+script = ExtResource("28_yipqy")
+enemy = ExtResource("29_w7231")
+count = 30
+
+[sub_resource type="Resource" id="Resource_1fy6l"]
+script = ExtResource("27_kydki")
+groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_i0ir6")])
+lane_x = 1.0
+delay_s = 8.0
+
+[sub_resource type="Resource" id="Resource_ql41l"]
+script = ExtResource("26_ln8ed")
+parts = Array[ExtResource("27_kydki")]([SubResource("Resource_8x4bf"), SubResource("Resource_it7jn"), SubResource("Resource_1fy6l")])
+
+[resource]
+script = ExtResource("21_21qib")
+id = &"siege_v1"
+config = ExtResource("18_85mcp")
+hero = ExtResource("19_4r4vq")
+hero_ability = ExtResource("20_ffhnj")
+starting_units = Dictionary[ExtResource("23_kjmg3"), int]({
+ExtResource("24_mowga"): 10,
+ExtResource("25_pdqnb"): 4
+})
+boss = ExtResource("8_e71e1")
+boon_pool = Array[ExtResource("1_3dgtc")]([ExtResource("2_80o5c"), ExtResource("3_4istb"), ExtResource("4_si8ae"), ExtResource("5_b5ly4"), ExtResource("6_pwvpl"), ExtResource("7_efqw3")])
+waves = Array[ExtResource("26_ln8ed")]([SubResource("Resource_l5eue"), SubResource("Resource_ossly"), SubResource("Resource_sdxa5"), SubResource("Resource_757k8"), SubResource("Resource_6pthu"), SubResource("Resource_ql41l")])
+card_pool = Array[ExtResource("9_bwqhv")]([ExtResource("10_m2htu"), ExtResource("11_1hpyj"), ExtResource("12_s8vd3"), ExtResource("13_ui75p"), ExtResource("14_sbbqa"), ExtResource("15_0f155"), ExtResource("16_ale3p"), ExtResource("17_2phwp")])

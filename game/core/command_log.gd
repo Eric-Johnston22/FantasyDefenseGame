@@ -3,14 +3,16 @@ extends RefCounted
 ## Records the InputCommand of every tick so a run can be replayed exactly (same build).
 ## Steering is dense (one int per tick, ~9,000 for a 5 min run); abilities are sparse.
 
-## 2 added the dense `brace` track; format 1 logs load with Brace never held.
-const FORMAT_VERSION: int = 2
+## 2 added the dense `brace` track, 3 the sparse draft picks; older logs load without them.
+const FORMAT_VERSION: int = 3
 
 var run_seed: int = 0
 var steer := PackedInt32Array()        # index = tick
 var brace := PackedByteArray()         # index = tick, 1 = Brace held
 var ability_ticks := PackedInt32Array() # sorted ascending
 var ability_ids := PackedInt32Array()
+var build_ticks := PackedInt32Array()  # sorted ascending
+var build_vals := PackedInt32Array()
 
 
 func _init(seed_value: int = 0) -> void:
@@ -25,6 +27,9 @@ func record(cmd: InputCommand) -> void:
 	if cmd.ability_id != InputCommand.NO_ABILITY:
 		ability_ticks.append(cmd.tick)
 		ability_ids.append(cmd.ability_id)
+	if cmd.build != InputCommand.NO_BUILD:
+		build_ticks.append(cmd.tick)
+		build_vals.append(cmd.build)
 
 
 func length() -> int:
@@ -41,6 +46,10 @@ func command_at(tick: int, into: InputCommand) -> InputCommand:
 	var i: int = ability_ticks.bsearch(tick)
 	if i < ability_ticks.size() and ability_ticks[i] == tick:
 		into.ability_id = ability_ids[i]
+	into.build = InputCommand.NO_BUILD
+	var j: int = build_ticks.bsearch(tick)
+	if j < build_ticks.size() and build_ticks[j] == tick:
+		into.build = build_vals[j]
 	return into
 
 
@@ -52,15 +61,19 @@ func to_dict() -> Dictionary:
 		"brace": Array(brace),
 		"ability_ticks": Array(ability_ticks),
 		"ability_ids": Array(ability_ids),
+		"build_ticks": Array(build_ticks),
+		"build_vals": Array(build_vals),
 	}
 
 
 static func from_dict(d: Dictionary) -> CommandLog:
 	var fmt: int = int(d.get("format", 0))
-	assert(fmt == 1 or fmt == FORMAT_VERSION, "CommandLog: unsupported format")
+	assert(fmt >= 1 and fmt <= FORMAT_VERSION, "CommandLog: unsupported format")
 	var log_ := CommandLog.new(int(d["seed"]))
 	log_.steer = PackedInt32Array(d["steer"])
 	log_.brace = PackedByteArray(d.get("brace", []))
 	log_.ability_ticks = PackedInt32Array(d["ability_ticks"])
 	log_.ability_ids = PackedInt32Array(d["ability_ids"])
+	log_.build_ticks = PackedInt32Array(d.get("build_ticks", []))
+	log_.build_vals = PackedInt32Array(d.get("build_vals", []))
 	return log_

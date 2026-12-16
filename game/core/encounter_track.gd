@@ -28,11 +28,15 @@ static func collect_enemy_types(run_def: RunDef) -> Array[EnemyDef]:
 	var out: Array[EnemyDef] = []
 	if run_def == null:
 		return out
+	var encs: Array[EncounterDef] = []
 	for seg in run_def.segments:
-		for enc in seg.encounters:
-			for g in enc.groups:
-				if g.enemy != null and not out.has(g.enemy):
-					out.append(g.enemy)
+		encs.append_array(seg.encounters)
+	for w in run_def.waves:
+		encs.append_array(w.parts)
+	for enc in encs:
+		for g in enc.groups:
+			if g.enemy != null and not out.has(g.enemy):
+				out.append(g.enemy)
 	return out
 
 

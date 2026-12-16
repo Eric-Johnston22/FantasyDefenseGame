@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/card_def.gd" id="1_4q81v"]
+[ext_resource type="Resource" path="res://data/towers/ballista.tres" id="2_q4mbw"]
+
+[resource]
+script = ExtResource("1_4q81v")
+id = &"ballista"
+title = "Ballista"
+description = "Build a ballista: long range, heavy bolts. Kills trolls."
+tower = ExtResource("2_q4mbw")

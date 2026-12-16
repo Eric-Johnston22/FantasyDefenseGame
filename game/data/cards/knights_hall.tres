@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/card_def.gd" id="1_sxxw8"]
+[ext_resource type="Resource" path="res://data/units/militia.tres" id="2_1fhny"]
+
+[resource]
+script = ExtResource("1_sxxw8")
+id = &"knights_hall"
+title = "Knights' Hall"
+description = "Every 3 Militia become 1 Knight."
+effect = 2
+unit = ExtResource("2_1fhny")
+weight = 8

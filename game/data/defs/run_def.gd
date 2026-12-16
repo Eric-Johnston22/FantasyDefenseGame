@@ -15,6 +15,15 @@ extends Resource
 @export var boon_pool: Array[BoonDef] = []
 @export_range(1, 6) var boon_choices: int = 3
 @export_range(0.0, 60.0, 0.5, "suffix:s") var boon_pause_s: float = 10.0
+@export_group("Siege")
+## A siege run (docs/siege-design.md) has waves instead of segments.
+@export var waves: Array[WaveDef] = []
+@export var card_pool: Array[CardDef] = []
+@export_range(1, 5) var card_choices: int = 3
+
+
+func is_siege() -> bool:
+	return not waves.is_empty()
 
 
 ## Returns human-readable problems; empty means the run data is usable.
@@ -33,9 +42,11 @@ func validate() -> PackedStringArray:
 			errors.append("run: starting count for %s must be > 0" % u.id)
 	if boss == null or not boss.is_boss:
 		errors.append("run: boss missing or not marked is_boss")
-	if segments.is_empty():
-		errors.append("run: no segments")
-	if boon_after_segment > segments.size():
+	if is_siege():
+		errors.append_array(_validate_siege())
+	elif segments.is_empty():
+		errors.append("run: no segments (and no siege waves)")
+	if not is_siege() and boon_after_segment > segments.size():
 		errors.append("run: boon_after_segment %d is past the last segment" % boon_after_segment)
 	if boon_pool.size() < boon_choices:
 		errors.append("run: boon pool (%d) smaller than choices offered (%d)" % [boon_pool.size(), boon_choices])
@@ -49,6 +60,46 @@ func validate() -> PackedStringArray:
 				errors.append("%s: two all-unit multiplier rows in a row (at %.0f m)" % [s.id, r.at_m])
 			prev_all_mult = all_mult
 	return errors
+
+
+func _validate_siege() -> PackedStringArray:
+	var e := PackedStringArray()
+	for wi in waves.size():
+		var w := waves[wi]
+		if w == null or w.parts.is_empty():
+			e.append("wave %d: no parts" % (wi + 1))
+			continue
+		for p in w.parts:
+			if p.groups.is_empty():
+				e.append("wave %d: a part has no enemies" % (wi + 1))
+			for grp in p.groups:
+				if grp.enemy == null:
+					e.append("wave %d: spawn group without enemy" % (wi + 1))
+	var offerable: int = 0
+	for c in card_pool:
+		if c == null:
+			e.append("card pool: empty entry")
+			continue
+		if c.weight > 0:
+			offerable += 1
+		match c.effect:
+			CardDef.Effect.TOWER:
+				if c.tower == null:
+					e.append("card %s: TOWER needs a tower" % c.id)
+			CardDef.Effect.ADD_UNITS, CardDef.Effect.BARRACKS:
+				if c.unit == null or c.amount <= 0:
+					e.append("card %s: needs a unit and an amount" % c.id)
+			CardDef.Effect.PROMOTE:
+				if c.unit == null or c.unit.promotes_to == null:
+					e.append("card %s: PROMOTE needs a unit that promotes" % c.id)
+			CardDef.Effect.RUNE:
+				if c.rune == null:
+					e.append("card %s: RUNE needs a rune" % c.id)
+	if offerable < card_choices:
+		e.append("card pool: %d offerable cards for %d choices" % [offerable, card_choices])
+	if config != null and config.ring_hp.size() < 1:
+		e.append("config: ring_hp needs at least one ring")
+	return e
 
 
 static func _is_all_mult(g: GateDef) -> bool:

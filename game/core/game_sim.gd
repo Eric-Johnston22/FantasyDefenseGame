@@ -14,6 +14,10 @@ extends RefCounted
 ## the road (X). `distance` is the run timeline in metres: gate rows reach the army when it passes
 ## their `row_dist`, waves appear when it passes their encounter's distance and march in down the
 ## middle lane (toward +Z). Coordinates: metres; ahead of the army is -Z (Godot's forward).
+##
+## Siege runs (RunDef.is_siege(), docs/siege-design.md, D13) take a different step: a WaveDirector
+## runs draft -> wave -> draft, waves spawn in their lanes and go for the Fortress's standing ring,
+## and the army holds its line in front of that ring (falling back when it breaks). No timeline.
 
 const TICK_RATE: int = 30
 const DT: float = 1.0 / TICK_RATE
@@ -25,6 +29,7 @@ const STREAM_GATES: int = 3
 const STREAM_BOONS: int = 4
 const STREAM_COMBAT: int = 5
 const STREAM_ARMY: int = 6
+const STREAM_CARDS: int = 7
 
 ## Content for this run (null in bare unit tests: default config, empty army).
 var run: RunDef
@@ -37,6 +42,10 @@ var gates: GateTrack
 var horde: Horde
 var encounters: EncounterTrack
 var combat: CombatSystem
+## Siege only (null in a runner run).
+var fortress: Fortress
+var director: WaveDirector
+var card_rng: SeededRng
 ## Active rune per UnitDef.Role (null = none), set by rune gates; CombatSystem applies it to hits.
 var runes_by_role: Array[RuneDef] = [null, null, null]
 
@@ -84,7 +93,22 @@ func _init(seed_value: int, run_def: RunDef = null) -> void:
 	horde = Horde.new(EncounterTrack.collect_enemy_types(run), config)
 	encounters = EncounterTrack.new(run)
 	combat = CombatSystem.new(config, combat_rng)
+	if run != null and run.is_siege():
+		_start_siege(seed_value)
 	_spawn_encounters()
+
+
+func _start_siege(seed_value: int) -> void:
+	fortress = Fortress.new(config)
+	director = WaveDirector.new(run)
+	card_rng = SeededRng.new(SeededRng.derive(seed_value, STREAM_CARDS))
+	combat.enemy_acquire = config.enemy_block_range
+	horde.wall_z = fortress.standing_z()
+	anchor_z = fortress.army_line_z(warband.formation_depth)
+	prev_anchor_z = anchor_z
+	warband.snap_to_formation(Vector2(anchor_x, anchor_z))
+	director.deal(card_rng, fortress.free_spots())
+	events.push(&"card_offer", tick, {"wave": director.wave})
 
 
 ## Advances the simulation by exactly one tick (DT seconds) using `cmd`.
@@ -97,6 +121,10 @@ func step(cmd: InputCommand) -> void:
 	combat.brace = cmd.brace != 0
 	if ability_request == InputCommand.ABILITY_CHARGE and combat.charge_cooldown <= 0.0:
 		combat.charge_requested = true
+	if director != null:
+		_siege_step(cmd)
+		tick += 1
+		return
 
 	# 2. Anchor: the army holds its line; steering springs it across the road with a capped speed.
 	#    The timeline always advances: gates slide in, waves are released (fights don't pause it).
@@ -138,9 +166,121 @@ func step(cmd: InputCommand) -> void:
 	tick += 1
 
 
-## Timeline speed, m/s: how fast gates slide toward the army.
+## Timeline speed, m/s: how fast gates slide toward the army (0 in a siege: there is no road to run).
 func run_speed_now() -> float:
-	return config.run_speed
+	return 0.0 if director != null else config.run_speed
+
+
+# --- Siege (D13) ---------------------------------------------------------------------------------
+
+func _siege_step(cmd: InputCommand) -> void:
+	var f := fortress
+	var d := director
+	# 2. Anchor: sideways as in the runner; along Z it holds the line in front of the standing ring
+	#    (walking back when a ring falls, or forward as the army grows deeper).
+	prev_anchor_x = anchor_x
+	prev_anchor_z = anchor_z
+	var max_dx: float = config.steer_max_speed * DT
+	anchor_x += clampf((steer_target_x - anchor_x) * _steer_k, -max_dx, max_dx)
+	anchor_x = clampf(anchor_x, -config.steer_limit, config.steer_limit)
+	anchor_z = move_toward(anchor_z, f.army_line_z(warband.formation_depth), config.fall_back_speed * DT)
+
+	# 2b. Draft and waves.
+	match d.phase:
+		WaveDirector.Phase.BUILD:
+			if cmd.build != InputCommand.NO_BUILD:
+				_pick_card(cmd.build_slot(), cmd.build_spot())
+		WaveDirector.Phase.PREP:
+			d.t += DT
+			if d.t >= config.build_prep_s:
+				_begin_wave()
+		WaveDirector.Phase.FIGHT:
+			d.t += DT
+			for k in d.due_parts():
+				_spawn_part(k)
+		_:
+			return # WON / LOST: the siege is over, the field freezes
+
+	# 3. Movement.
+	var anchor := Vector2(anchor_x, anchor_z)
+	warband.step(DT, anchor, 0.0)
+	horde.wall_z = f.standing_z()
+	horde.step(DT, warband, anchor)
+
+	# 4-9. Combat, with towers and the wall.
+	var charges_before: int = combat.charges
+	combat.step(tick, elapsed(), warband, horde, anchor, runes_by_role, f)
+	if combat.charges != charges_before:
+		events.push(&"charge", tick, {"hits": combat.last_charge_hits})
+	if combat.hero_dead and not _hero_death_reported:
+		_hero_death_reported = true
+		events.push(&"hero_died", tick)
+	horde.just_cleared.clear()
+	if combat.ring_fell:
+		events.push(&"ring_fell", tick, {"ring": f.ring - 1})
+		if f.fallen():
+			d.phase = WaveDirector.Phase.LOST
+			events.push(&"siege_lost", tick, {"wave": d.wave})
+			return
+	if d.wave_cleared(horde):
+		events.push(&"wave_cleared", tick, {"wave": d.wave})
+		d.wave += 1
+		if d.wave >= d.wave_count():
+			d.phase = WaveDirector.Phase.WON
+			events.push(&"siege_won", tick)
+		else:
+			d.phase = WaveDirector.Phase.BUILD
+			d.t = 0.0
+			d.deal(card_rng, f.free_spots())
+			events.push(&"card_offer", tick, {"wave": d.wave})
+
+
+## Applies the card in offer slot `slot`; build cards go on spot `spot` (-1: the nearest free one).
+func _pick_card(slot: int, spot: int) -> void:
+	var c: CardDef = director.offered(slot)
+	if c == null:
+		return
+	var at := Vector2(anchor_x, anchor_z)
+	var built: int = -1
+	match c.effect:
+		CardDef.Effect.TOWER:
+			built = fortress.build(spot, c.tower)
+		CardDef.Effect.ADD_UNITS:
+			warband.add_units(warband.type_index(c.unit), c.amount, at)
+		CardDef.Effect.PROMOTE:
+			warband.promote(warband.type_index(c.unit), warband.type_index(c.unit.promotes_to), c.unit.promote_ratio)
+		CardDef.Effect.RUNE:
+			runes_by_role[c.rune.applies_to_role] = c.rune
+		CardDef.Effect.MASONS:
+			fortress.masons(c.amount)
+		CardDef.Effect.BARRACKS:
+			director.barracks_type.append(warband.type_index(c.unit))
+			director.barracks_amount.append(c.amount)
+	director.take(slot)
+	events.push(&"card_picked", tick, {"card": c.id, "title": c.title, "spot": built})
+
+
+func _begin_wave() -> void:
+	director.begin_fight()
+	var at := Vector2(anchor_x, anchor_z)
+	for k in director.barracks_type.size():
+		warband.add_units(director.barracks_type[k], director.barracks_amount[k], at)
+	events.push(&"wave_started", tick, {"wave": director.wave})
+
+
+func _spawn_part(k: int) -> void:
+	var part: EncounterDef = director.current_wave().parts[k]
+	var types := PackedInt32Array()
+	for g in part.groups:
+		var t: int = horde.type_index(g.enemy)
+		for n in g.count:
+			types.append(t)
+	var lane_w: float = config.lane_half_width * 2.0 / 3.0
+	var centre := Vector2(roundf(part.lane_x) * lane_w, fortress.ring_z[0] - config.wave_spawn_ahead)
+	var grp: int = director.alloc_group()
+	director.part_group[k] = grp
+	EncounterTrack.spawn_blob(types, centre, grp, horde, spawn_rng, config.lane_half_width)
+	horde.group_awake[grp] = 1
 
 
 ## Timeline position between the previous and current tick (gate positions on screen).
@@ -175,6 +315,10 @@ func state_hash() -> String:
 	ctx.update(horde.hash_bytes())
 	ctx.update(encounters.hash_bytes())
 	ctx.update(combat.hash_bytes())
+	if director != null:
+		ctx.update(fortress.hash_bytes())
+		ctx.update(director.hash_bytes())
+		ctx.update(PackedInt64Array([card_rng.state]).to_byte_array())
 	var rune_ids := PackedStringArray()
 	for r in runes_by_role:
 		rune_ids.append(String(r.id) if r != null else "")
@@ -265,9 +409,13 @@ func debug_spawn(enemy_id: StringName, n: int, ahead_m: float = 30.0) -> int:
 	for k in n:
 		types.append(t)
 	var grp: int = encounters.encounters.size() + _debug_groups # past the authored encounters
+	if director != null:
+		grp = director.alloc_group()
 	_debug_groups += 1
 	EncounterTrack.spawn_blob(types, Vector2(anchor_x, anchor_z - ahead_m), grp, horde, SeededRng.new(tick + 1),
 		config.lane_half_width)
+	if director != null:
+		horde.group_awake[grp] = 1 # siege enemies march on the wall at once
 	debug_used = true
 	return n
 
@@ -293,6 +441,8 @@ func debug_jump_to_segment(seg: int) -> bool:
 
 
 func debug_jump_to(dist: float) -> bool:
+	if director != null:
+		return false # a siege has no road to jump along
 	var delta: float = dist - distance
 	if delta <= 0.0:
 		return false
@@ -328,4 +478,7 @@ static func collect_unit_types(run_def: RunDef) -> Array[UnitDef]:
 					add.call(g.unit)
 					if g.flip_to != null:
 						add.call(g.flip_to.unit)
+	for c in run_def.card_pool:
+		if c != null:
+			add.call(c.unit)
 	return out

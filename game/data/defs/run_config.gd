@@ -50,6 +50,25 @@ extends Resource
 @export_range(0.0, 5.0, 0.1) var gate_growth_mult: float = 1.0
 @export_range(0, 50) var gate_growth_min: int = 5
 
+@export_group("Siege")
+## Ring HP: outer wall, inner wall, keep (docs/siege-design.md).
+@export var ring_hp: PackedInt32Array = PackedInt32Array([400, 500, 600])
+## Distance between rings, metres (each ring is further behind the outer wall at z = 0).
+@export_range(4.0, 40.0, 0.5, "suffix:m") var ring_gap: float = 14.0
+## Gap between the army's back rank and the standing ring, metres.
+@export_range(0.0, 10.0, 0.1, "suffix:m") var army_wall_gap: float = 1.5
+## Waves appear this far in front of the outer wall.
+@export_range(10.0, 200.0, 1.0, "suffix:m") var wave_spawn_ahead: float = 50.0
+## Enemies only fight a soldier that is this close (blocking them); otherwise they go for the wall.
+@export_range(0.5, 20.0, 0.5, "suffix:m") var enemy_block_range: float = 4.0
+## Build spots: this far outside the road edge, at these distances in front of the outer wall.
+@export_range(0.0, 10.0, 0.1, "suffix:m") var spot_outside_road: float = 2.4
+@export var spot_ahead: PackedFloat32Array = PackedFloat32Array([6.0, 16.0, 26.0])
+## Seconds between picking a card and the wave arriving.
+@export_range(0.0, 20.0, 0.5, "suffix:s") var build_prep_s: float = 2.0
+## How fast the army falls back to the next ring, m/s.
+@export_range(1.0, 30.0, 0.5, "suffix:m/s") var fall_back_speed: float = 8.0
+
 @export_group("Brace and Charge")
 ## Holding Brace: melee soldiers lock shields in their slots and take / deal this share of damage.
 @export_range(0.0, 1.0, 0.05) var brace_damage_taken: float = 0.5

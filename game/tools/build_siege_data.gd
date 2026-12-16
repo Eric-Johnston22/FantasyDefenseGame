@@ -1,0 +1,142 @@
+extends SceneTree
+## ONE-TIME BOOTSTRAP: writes the siege v1 content (docs/siege-design.md, "Cards v1" and
+## "Waves v1"): towers, cards, waves and res://data/runs/siege_run.tres. Hero, starting army,
+## config, boss and boons are shared with the greybox run. After the first run the .tres files are
+## the source of truth (edit them in the Inspector); this script refuses to overwrite them unless
+## --force.
+##
+##   Godot_console.exe --headless --path game --script res://tools/build_siege_data.gd [-- --force]
+
+const OUT := "res://data/"
+var _force := false
+var _written := 0
+var _skipped := 0
+
+
+func _init() -> void:
+	_force = "--force" in OS.get_cmdline_user_args()
+	_build()
+	print("build_siege_data: wrote %d, skipped %d existing (use -- --force to overwrite)" % [_written, _skipped])
+	quit()
+
+
+func _save(res: Resource, path: String) -> Resource:
+	var full := OUT + path
+	if FileAccess.file_exists(full) and not _force:
+		_skipped += 1
+		return load(full)
+	DirAccess.make_dir_recursive_absolute(full.get_base_dir())
+	res.take_over_path(full)
+	var err := ResourceSaver.save(res, full)
+	assert(err == OK, "could not save %s: %s" % [full, error_string(err)])
+	_written += 1
+	return res
+
+
+func _tower(id: String, name: String, range_m: float, rate: float, dmg: int, speed: float, tint: Color,
+		height: float) -> TowerDef:
+	var t := TowerDef.new()
+	t.id = StringName(id)
+	t.display_name = name
+	t.attack_range = range_m
+	t.shots_per_sec = rate
+	t.damage = dmg
+	t.projectile_speed = speed
+	t.tint = tint
+	t.height = height
+	return _save(t, "towers/%s.tres" % id) as TowerDef
+
+
+func _card(id: String, title: String, text: String, effect: CardDef.Effect, weight: int = 10) -> CardDef:
+	var c := CardDef.new()
+	c.id = StringName(id)
+	c.title = title
+	c.description = text
+	c.effect = effect
+	c.weight = weight
+	return c
+
+
+func _part(lane: float, delay: float, groups: Array) -> EncounterDef:
+	var e := EncounterDef.new()
+	e.lane_x = lane
+	e.delay_s = delay
+	for g: Array in groups:
+		var sg := SpawnGroupDef.new()
+		sg.enemy = g[0]
+		sg.count = g[1]
+		e.groups.append(sg)
+	return e
+
+
+func _wave(parts: Array[EncounterDef]) -> WaveDef:
+	var w := WaveDef.new()
+	w.parts = parts
+	return w
+
+
+func _build() -> void:
+	var base := load(OUT + "runs/greybox_run.tres") as RunDef
+	var militia := load(OUT + "units/militia.tres") as UnitDef
+	var archer := load(OUT + "units/archer.tres") as UnitDef
+	var fire := load(OUT + "runes/fire.tres") as RuneDef
+	var goblin := load(OUT + "enemies/goblin.tres") as EnemyDef
+	var skeleton := load(OUT + "enemies/skeleton.tres") as EnemyDef
+	var troll := load(OUT + "enemies/troll.tres") as EnemyDef
+
+	var archer_tower := _tower("archer_tower", "Archer Tower", 20.0, 3.0, 8, 32.0, Color(0.55, 0.62, 0.75), 4.5)
+	var ballista := _tower("ballista", "Ballista", 28.0, 0.6, 60, 45.0, Color(0.6, 0.48, 0.32), 3.0)
+
+	var cards: Array[CardDef] = []
+	var c := _card("archer_tower", "Archer Tower", "Build a tower: 20 m range, fast arrows.", CardDef.Effect.TOWER, 14)
+	c.tower = archer_tower
+	cards.append(_save(c, "cards/archer_tower.tres") as CardDef)
+	c = _card("ballista", "Ballista", "Build a ballista: long range, heavy bolts. Kills trolls.", CardDef.Effect.TOWER)
+	c.tower = ballista
+	cards.append(_save(c, "cards/ballista.tres") as CardDef)
+	c = _card("militia_muster", "Militia Muster", "+12 Militia now.", CardDef.Effect.ADD_UNITS, 12)
+	c.unit = militia
+	c.amount = 12
+	cards.append(_save(c, "cards/militia_muster.tres") as CardDef)
+	c = _card("archer_company", "Archer Company", "+6 Archers now.", CardDef.Effect.ADD_UNITS)
+	c.unit = archer
+	c.amount = 6
+	cards.append(_save(c, "cards/archer_company.tres") as CardDef)
+	c = _card("knights_hall", "Knights' Hall", "Every 3 Militia become 1 Knight.", CardDef.Effect.PROMOTE, 8)
+	c.unit = militia
+	cards.append(_save(c, "cards/knights_hall.tres") as CardDef)
+	c = _card("fire_arrows", "Fire Arrows", "Archers and towers set enemies Burning. Stops regen and reassembly.", CardDef.Effect.RUNE, 8)
+	c.rune = fire
+	cards.append(_save(c, "cards/fire_arrows.tres") as CardDef)
+	c = _card("masons", "Masons", "Walls +25% max HP; repair the current wall.", CardDef.Effect.MASONS, 8)
+	c.amount = 25
+	cards.append(_save(c, "cards/masons.tres") as CardDef)
+	c = _card("barracks", "Barracks", "+4 Militia at the start of every wave.", CardDef.Effect.BARRACKS, 8)
+	c.unit = militia
+	c.amount = 4
+	cards.append(_save(c, "cards/barracks.tres") as CardDef)
+
+	var waves: Array[WaveDef] = [
+		_wave([_part(0, 0, [[goblin, 30]])] as Array[EncounterDef]),
+		_wave([_part(-1, 0, [[goblin, 22]]), _part(1, 4, [[goblin, 22]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[skeleton, 18]]), _part(-1, 6, [[goblin, 18]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[troll, 1]]), _part(1, 3, [[goblin, 30]])] as Array[EncounterDef]),
+		_wave([_part(-1, 0, [[skeleton, 16]]), _part(1, 4, [[skeleton, 16]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[troll, 2]]), _part(-1, 4, [[goblin, 30]]), _part(1, 8, [[goblin, 30]])] as Array[EncounterDef]),
+	]
+
+	var run := RunDef.new()
+	run.id = &"siege_v1"
+	run.config = base.config
+	run.hero = base.hero
+	run.hero_ability = base.hero_ability
+	run.starting_units = base.starting_units.duplicate()
+	run.boss = base.boss
+	run.boon_pool = base.boon_pool.duplicate()
+	run.boon_choices = base.boon_choices
+	run.waves = waves
+	run.card_pool = cards
+	run.card_choices = 3
+	var errors := run.validate()
+	assert(errors.is_empty(), "siege run invalid: %s" % ", ".join(errors))
+	_save(run, "runs/siege_run.tres")

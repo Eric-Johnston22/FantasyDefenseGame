@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/card_def.gd" id="1_th2fn"]
+
+[resource]
+script = ExtResource("1_th2fn")
+id = &"masons"
+title = "Masons"
+description = "Walls +25% max HP; repair the current wall."
+effect = 4
+amount = 25
+weight = 8

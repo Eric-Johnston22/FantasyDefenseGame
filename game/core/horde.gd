@@ -15,6 +15,9 @@ const DIE_TIME: float = 0.35
 const ACCEL: float = 25.0
 ## Enemies this far behind the hero have been outrun: they leave the road.
 const DESPAWN_BEHIND: float = 30.0
+## Siege: Z of the wall enemies march on when nobody blocks them (INF = runner: go for the army).
+## Enemies never despawn behind the army in a siege: there is a wall to reach.
+var wall_z: float = INF
 const FLAG_FLYING: int = 1
 
 var types: Array[EnemyDef] = []
@@ -170,7 +173,7 @@ func step(dt: float, w: Warband, anchor: Vector2) -> void:
 		state_t[i] += dt
 		if ustate[i] == UState.DYING:
 			continue
-		if pos[i].y > anchor.y + DESPAWN_BEHIND:
+		if wall_z == INF and pos[i].y > anchor.y + DESPAWN_BEHIND:
 			ustate[i] = UState.DYING
 			state_t[i] = DIE_TIME # gone this tick, no death effect
 			escaped += 1
@@ -190,6 +193,9 @@ func step(dt: float, w: Warband, anchor: Vector2) -> void:
 			desired = Vector2.ZERO
 			var goal: Vector2 = anchor
 			var stop_at: float = 0.0
+			if wall_z != INF: # siege: straight on to the wall, unless someone blocks the way
+				goal = Vector2(pos[i].x, wall_z - radius[i] - def.attack_range * 0.5)
+				stop_at = 0.05
 			var t: int = target_idx[i]
 			if t >= 0 and t < w.count and w.ids[t] == target_id[i] and w.ustate[t] == Warband.UState.ALIVE:
 				goal = w.pos[t]
