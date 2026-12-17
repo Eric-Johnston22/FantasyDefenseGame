@@ -20,7 +20,7 @@ func _ready() -> void:
 	visible = false
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("font_size", 40)
+	_title.add_theme_font_size_override("font_size", 34)
 	_title.add_theme_color_override("font_outline_color", Color.BLACK)
 	_title.add_theme_constant_override("outline_size", 10)
 	add_child(_title)
@@ -38,8 +38,9 @@ func show_offer(cards: Array[CardDef], heading: String, draft_id: int) -> void:
 	var total: float = cards.size() * CARD_SIZE.y + (cards.size() - 1) * GAP
 	var y: float = (vp.y - total) * 0.5
 	_title.text = heading
-	_title.position = Vector2(0.0, y - 90.0)
-	_title.size = Vector2(vp.x, 60.0)
+	_title.position = Vector2(0.0, y - 140.0)
+	_title.size = Vector2(vp.x, 120.0)
+	_title.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	for k in cards.size():
 		var c: CardDef = cards[k]
 		var b := Button.new()

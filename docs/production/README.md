@@ -34,6 +34,7 @@ Living docs. Short on purpose. Process source: `.claude/skills/game-production/`
 | D10 | "Commercially OK" definition; launch scope (Tier 1 vs lean) | M3 | — |
 | D12 | What does the player do besides steering? | — | **Decided 2026-12-14: the hero is the gun** (auto-fire down its lane, aim = lane), **gates grow when the hero shoots them** (hero only), **melee Brace (hold) / Charge (tap)** buttons |
 | D13 | Gates or a siege? What is the core loop? | — | **Decided 2026-12-16 (trial): siege roguelite** — waves come at a keep with three wall rings (fall back when one breaks; lose = the keep falls), a draft of 1 of 3 cards between waves builds towers on build spots, adds soldiers, runes, masons, barracks. Gates are parked (runner run stays in the repo). Siege engines next. See `docs/siege-design.md` |
+| D14 | How hands-on is the siege fight? | — | **Decided 2026-12-17 (trial): autochess** — squads deployed per lane between waves (no steering), the fight runs itself, the player taps Brace / Volley / Charge on cooldowns. The hero holds fire until the horde breaks through to the keep. See `docs/siege-design.md` |
 | D11 | Runner or defense? | — | **Decided 2026-12-13 (first self-playtest): defense.** The army holds a line in front of its keep and only shifts sideways; gates slide in down the side lanes, waves march down the middle and swing out to the army. No clash brake, nothing to outrun |
 
 ## Docs

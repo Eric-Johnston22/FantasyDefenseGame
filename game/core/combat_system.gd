@@ -59,8 +59,20 @@ var hero_gun_range: float = -1.0
 var wall_hits_this_tick: float = 0.0
 var ring_fell: bool = false
 
-## Brace held this tick (set by GameSim from the InputCommand).
+## Brace held this tick (set by GameSim from the InputCommand; a timed siege Brace sets it too).
 var brace: bool = false
+## Siege abilities (taps): set the request, resolved at the start of step.
+var brace_requested: bool = false
+var brace_t: float = 0.0          # seconds of timed Brace left
+var brace_cooldown: float = 0.0
+var volley_requested: bool = false
+var volley_t: float = 0.0         # seconds of Volley left
+var volley_cooldown: float = 0.0
+var volleys: int = 0
+## The hero's gun only fires while this is true (siege: once the keep is the last wall standing).
+var hero_gun_on: bool = true
+## Siege: the hero aims at the nearest enemy in range instead of straight down its lane.
+var hero_aims: bool = false
 ## Charge: set by GameSim on the tap, resolved inside step after the grids are rebuilt.
 var charge_requested: bool = false
 var charge_cooldown: float = 0.0 # seconds until Charge is ready
@@ -91,6 +103,7 @@ func step(tick: int, now: float, w: Warband, h: Horde, anchor: Vector2, runes: A
 		fortress: Fortress = null) -> void:
 	for r in 3:
 		_runes[r] = runes[r] if r < runes.size() else null
+	_tick_abilities(tick, w, fortress)
 	# 4. Grids over a window that scrolls with the hero.
 	var origin := Vector2(-config.lane_half_width - 2.0, anchor.y - WINDOW_AHEAD)
 	horde_grid.rebuild(origin, h.pos, h.ustate, h.flags, h.count)
@@ -109,7 +122,7 @@ func step(tick: int, now: float, w: Warband, h: Horde, anchor: Vector2, runes: A
 		charge_requested = false
 		if charge_cooldown <= 0.0:
 			_charge(w, h)
-	_hero_gun(tick, w)
+	_hero_gun(tick, w, h)
 	projectiles.step(GameSim.DT, h, horde_grid, _scratch, horde_dq)
 	_unit_swings(tick, w, h)
 	_unit_volleys(tick, w, h)
@@ -385,7 +398,7 @@ func _towers(tick: int, h: Horde, f: Fortress) -> void:
 			projectiles.fire(p, aim, def.projectile_speed, def.damage, RuneDef.Element.NONE, 0.0, 0.0, best, h.ids[best])
 		h.incoming[best] += def.damage
 		f.tower_shots += 1
-		f.spot_next_tick[s] = tick + _period(def.shots_per_sec)
+		f.spot_next_tick[s] = tick + _period(def.shots_per_sec * _volley_mult())
 
 
 ## Siege: an enemy at the standing ring that no soldier is holding up hits the wall at its attack
@@ -416,8 +429,8 @@ func _braced(u: UnitDef) -> bool:
 
 
 ## The hero's gun: a bolt straight ahead every 1 / gun_shots_per_sec seconds while the hero lives.
-func _hero_gun(tick: int, w: Warband) -> void:
-	if tick < _next_gun_tick:
+func _hero_gun(tick: int, w: Warband, h: Horde) -> void:
+	if tick < _next_gun_tick or not hero_gun_on:
 		return
 	for i in w.count:
 		var u: UnitDef = w.types[w.type_idx[i]]
@@ -425,8 +438,25 @@ func _hero_gun(tick: int, w: Warband) -> void:
 			continue
 		if w.ustate[i] != Warband.UState.ALIVE or u.gun_shots_per_sec <= 0.0:
 			return
-		projectiles.fire_bolt(w.pos[i] + Vector2(0.0, -(u.radius + 0.1)), Vector2(0.0, -1.0),
-			hero_gun_range if hero_gun_range > 0.0 else u.gun_range,
+		var reach: float = hero_gun_range if hero_gun_range > 0.0 else u.gun_range
+		var dir := Vector2(0.0, -1.0)
+		if hero_aims: # the nearest enemy in reach, led by its velocity; nobody in reach: hold fire
+			var best: int = -1
+			var best_d2: float = reach * reach
+			for e in h.count:
+				if h.ustate[e] != Horde.UState.ALIVE:
+					continue
+				var d2: float = (h.pos[e] - w.pos[i]).length_squared()
+				if d2 < best_d2:
+					best_d2 = d2
+					best = e
+			if best < 0:
+				_next_gun_tick = tick + RETARGET_EVERY
+				return
+			var aim: Vector2 = h.pos[best] + h.vel[best] * (sqrt(best_d2) / u.gun_speed)
+			dir = (aim - w.pos[i]).normalized()
+		projectiles.fire_bolt(w.pos[i] + dir * (u.radius + 0.1), dir,
+			reach,
 			u.gun_speed, float(u.gun_damage))
 		_next_gun_tick = tick + maxi(1, roundi(GameSim.TICK_RATE / u.gun_shots_per_sec))
 		return
@@ -477,8 +507,9 @@ func _charge(w: Warband, h: Horde) -> void:
 
 func hash_bytes() -> PackedByteArray:
 	var b := PackedInt32Array([enemies_killed, units_lost, 1 if hero_dead else 0, enemies_on_army, collapses,
-		charges, last_charge_hits, _next_gun_tick, 1 if brace else 0]).to_byte_array()
-	b.append_array(PackedFloat32Array([charge_cooldown, charge_lunge]).to_byte_array())
+		charges, last_charge_hits, _next_gun_tick, 1 if brace else 0, volleys, 1 if hero_gun_on else 0]).to_byte_array()
+	b.append_array(PackedFloat32Array([charge_cooldown, charge_lunge, brace_t, brace_cooldown, volley_t,
+		volley_cooldown]).to_byte_array())
 	b.append_array(projectiles.hash_bytes())
 	return b
 
@@ -569,7 +600,39 @@ func _unit_volleys(tick: int, w: Warband, h: Horde) -> void:
 		h.incoming[best] += u.damage
 		w.target_idx[i] = best # for the debug overlay; ranged units don't hold targets
 		w.target_id[i] = h.ids[best]
-		w.next_attack_tick[i] = tick + _period(u.attacks_per_sec)
+		w.next_attack_tick[i] = tick + _period(u.attacks_per_sec * _volley_mult())
+
+
+func _volley_mult() -> float:
+	return config.volley_rate_mult if volley_t > 0.0 else 1.0
+
+
+## Timed siege abilities: count down, then start any requested one that is ready. Volley fires
+## everything that can shoot right away (the first arrows leave on the tap).
+func _tick_abilities(tick: int, w: Warband, f: Fortress) -> void:
+	brace_t = maxf(0.0, brace_t - GameSim.DT)
+	brace_cooldown = maxf(0.0, brace_cooldown - GameSim.DT)
+	volley_t = maxf(0.0, volley_t - GameSim.DT)
+	volley_cooldown = maxf(0.0, volley_cooldown - GameSim.DT)
+	if brace_requested:
+		brace_requested = false
+		if brace_cooldown <= 0.0:
+			brace_t = config.brace_duration_s
+			brace_cooldown = config.brace_cooldown_s
+	if volley_requested:
+		volley_requested = false
+		if volley_cooldown <= 0.0:
+			volley_t = config.volley_duration_s
+			volley_cooldown = config.volley_cooldown_s
+			volleys += 1
+			for i in w.count:
+				if w.types[w.type_idx[i]].role == UnitDef.Role.RANGED:
+					w.next_attack_tick[i] = mini(w.next_attack_tick[i], tick)
+			if f != null:
+				for s in f.spot_next_tick.size():
+					f.spot_next_tick[s] = mini(f.spot_next_tick[s], tick)
+	if brace_t > 0.0:
+		brace = true
 
 
 ## Burning deals its damage per second as one FIRE packet per tick, then runs out. Regenerating

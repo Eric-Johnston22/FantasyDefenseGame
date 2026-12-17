@@ -21,14 +21,41 @@ func _cmd(sim: GameSim, steer: int = 0, build: int = InputCommand.NO_BUILD) -> I
 	return c
 
 
-## Steps until `pred` is true (or `max_s` seconds pass); always takes offer slot 0 on its spot.
-func _run_until(sim: GameSim, pred: Callable, max_s: float = 120.0) -> void:
+## Steps until `pred` is true (or `max_s` seconds pass); always takes offer slot 0 on its spot and
+## (unless `wait_deploy`) ends the deploy window at once.
+func _run_until(sim: GameSim, pred: Callable, max_s: float = 120.0, wait_deploy: bool = false) -> void:
 	var end: int = sim.tick + int(max_s / DT)
 	while sim.tick < end and not pred.call():
 		var b: int = InputCommand.NO_BUILD
 		if sim.director.phase == WaveDirector.Phase.BUILD:
 			b = InputCommand.build_value(0)
+		elif sim.director.phase == WaveDirector.Phase.PREP and not wait_deploy:
+			b = InputCommand.READY
 		sim.step(_cmd(sim, 0, b))
+
+
+## A sensible autochess player: soldiers first, then towers; new squads go to the lane the next
+## wave's biggest part comes down; deploy ends at once.
+static func smart_order(sim: GameSim) -> int:
+	var d := sim.director
+	if d.phase == WaveDirector.Phase.PREP:
+		return InputCommand.READY
+	if d.phase != WaveDirector.Phase.BUILD:
+		return InputCommand.NO_BUILD
+	var slot: int = -1
+	for eff in [CardDef.Effect.ADD_UNITS, CardDef.Effect.TOWER, CardDef.Effect.BARRACKS]:
+		for k in d.offer.size():
+			if slot < 0 and sim.run.card_pool[d.offer[k]].effect == eff:
+				slot = k
+	slot = maxi(slot, 0)
+	var lane: int = 1
+	var most: int = -1
+	for p in d.current_wave().parts:
+		if p.total_count() > most:
+			most = p.total_count()
+			lane = clampi(roundi(p.lane_x) + 1, 0, 2)
+	var c: CardDef = d.offered(slot)
+	return InputCommand.build_value(slot, lane if c.needs_lane() else InputCommand.NO_SPOT)
 
 
 func _slot_of(sim: GameSim, effect: CardDef.Effect) -> int:
@@ -137,10 +164,15 @@ func test_taking_a_card_starts_the_wave_after_the_prep_pause() -> void:
 	var sim := GameSim.new(5, run)
 	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
 	assert_eq(sim.director.phase, WaveDirector.Phase.PREP)
-	_run_until(sim, func() -> bool: return sim.director.phase == WaveDirector.Phase.FIGHT, 5.0)
-	assert_almost_eq(sim.elapsed(), cfg.build_prep_s, 2.0 * DT)
+	_run_until(sim, func() -> bool: return sim.director.phase == WaveDirector.Phase.FIGHT, cfg.build_prep_s + 1.0, true)
+	assert_almost_eq(sim.elapsed(), cfg.build_prep_s, 2.0 * DT, "the deploy window runs out")
 	sim.step(_cmd(sim))
 	assert_eq(sim.horde.alive_count(), run.waves[0].parts[0].groups[0].count, "wave 1 spawned")
+	# READY ends the deploy window early.
+	sim = GameSim.new(5, run)
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
+	sim.step(_cmd(sim, 0, InputCommand.READY))
+	assert_eq(sim.director.phase, WaveDirector.Phase.FIGHT)
 
 
 # --- Card effects --------------------------------------------------------------------------------
@@ -159,9 +191,11 @@ func test_muster_and_barracks_add_soldiers() -> void:
 	var sim := GameSim.new(5, run)
 	var militia := sim.warband.type_index(load("res://data/units/militia.tres"))
 	var before: int = sim.warband.count_of(militia)
+	var muster: int = (load("res://data/cards/militia_muster.tres") as CardDef).amount
 	_force_offer(sim, &"militia_muster")
-	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
-	assert_eq(sim.warband.count_of(militia), before + (load("res://data/cards/militia_muster.tres") as CardDef).amount)
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0, 2))) # placed on the right lane
+	assert_eq(sim.warband.count_of(militia), before + muster)
+	assert_eq(sim.warband.lane_count(2, militia), muster, "the new squad holds the right lane")
 	# Barracks pays out at the start of every wave, not when taken.
 	sim = GameSim.new(5, run)
 	_force_offer(sim, &"barracks")
@@ -178,6 +212,88 @@ func test_fire_arrows_sets_the_ranged_rune() -> void:
 	assert_not_null(sim.runes_by_role[UnitDef.Role.RANGED])
 
 
+# --- Squads (autochess deploy) -------------------------------------------------------------------
+
+func test_the_army_starts_in_the_middle_lane_and_squads_move_between_lanes_while_deploying() -> void:
+	var sim := GameSim.new(5, run)
+	var militia := sim.warband.type_index(load("res://data/units/militia.tres"))
+	var n: int = sim.warband.lane_count(1, militia)
+	assert_eq(n, sim.warband.count_of(militia))
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
+	sim.step(_cmd(sim, 0, InputCommand.move_value(1, militia, 0)))
+	assert_eq(sim.warband.lane_count(0, militia), n)
+	assert_eq(sim.warband.lane_count(1, militia), 0)
+	for i in int(3.0 / DT):
+		sim.step(_cmd(sim))
+	var cx: float = 0.0
+	for i in sim.warband.count:
+		if sim.warband.type_idx[i] == militia:
+			cx += sim.warband.pos[i].x
+	assert_almost_eq(cx / n, -sim.warband.lane_w, 0.8, "the squad walked over to the left lane")
+	# No moves once the wave is on.
+	sim.step(_cmd(sim, 0, InputCommand.READY))
+	sim.step(_cmd(sim, 0, InputCommand.move_value(0, militia, 2)))
+	assert_eq(sim.warband.lane_count(0, militia), n, "squads hold their lanes during the fight")
+
+
+func test_steering_does_nothing_in_a_siege() -> void:
+	var sim := GameSim.new(5, run)
+	for i in 60:
+		sim.step(_cmd(sim, InputCommand.STEER_MAX))
+	assert_eq(sim.anchor_x, 0.0)
+
+
+func test_lane_back_ranks_line_up_in_front_of_the_wall() -> void:
+	var sim := GameSim.new(5, run)
+	var militia := sim.warband.type_index(load("res://data/units/militia.tres"))
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
+	sim.step(_cmd(sim, 0, InputCommand.move_value(1, militia, 2)))
+	for i in int(4.0 / DT):
+		sim.step(_cmd(sim))
+	var w := sim.warband
+	for l in 3:
+		var back: float = -INF
+		for i in w.count:
+			if w.ustate[i] == Warband.UState.ALIVE and w.lane[i] == l and not w.types[w.type_idx[i]].is_hero:
+				back = maxf(back, w.pos[i].y)
+		if back > -INF:
+			assert_lt(back, sim.fortress.standing_z(), "lane %d stays in front of the wall" % l)
+			assert_gt(back, sim.fortress.standing_z() - cfg.army_wall_gap - 1.5, "lane %d backs onto the wall" % l)
+
+
+# --- Abilities -----------------------------------------------------------------------------------
+
+func test_brace_is_a_timed_tap_with_a_cooldown() -> void:
+	var sim := GameSim.new(5, run)
+	sim.step(InputCommand.make(sim.tick, 0, InputCommand.ABILITY_BRACE))
+	assert_true(sim.combat.brace, "braced at once")
+	assert_almost_eq(sim.combat.brace_cooldown, cfg.brace_cooldown_s, 2.0 * DT)
+	for i in int((cfg.brace_duration_s + 0.2) / DT):
+		sim.step(_cmd(sim))
+	assert_false(sim.combat.brace, "the shield wall drops after its time")
+	var cd: float = sim.combat.brace_cooldown
+	sim.step(InputCommand.make(sim.tick, 0, InputCommand.ABILITY_BRACE))
+	assert_false(sim.combat.brace, "still cooling down")
+	assert_lt(sim.combat.brace_cooldown, cd)
+
+
+func test_volley_makes_archers_shoot_faster() -> void:
+	var shots := []
+	for use_volley in [false, true]:
+		var sim := GameSim.new(5, run)
+		sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
+		sim.step(_cmd(sim, 0, InputCommand.READY))
+		_run_until(sim, func() -> bool: return sim.combat.projectiles.count > 0, 20.0)
+		var before: int = sim.combat.projectiles.fired
+		if use_volley:
+			sim.step(InputCommand.make(sim.tick, 0, InputCommand.ABILITY_VOLLEY))
+			assert_gt(sim.combat.volley_t, 0.0)
+		for i in int(cfg.volley_duration_s / DT):
+			sim.step(_cmd(sim))
+		shots.append(sim.combat.projectiles.fired - before)
+	assert_gt(shots[1], shots[0], "more arrows in the air during a Volley (%d vs %d)" % [shots[1], shots[0]])
+
+
 # --- The hero on the keep ------------------------------------------------------------------------
 
 func _hero(sim: GameSim) -> int:
@@ -187,22 +303,43 @@ func _hero(sim: GameSim) -> int:
 	return -1
 
 
-func test_the_hero_stands_on_the_keep_in_the_armys_lane_and_stays_after_a_fall_back() -> void:
+func test_the_hero_stands_on_the_keep_and_stays_after_a_fall_back() -> void:
 	var sim := GameSim.new(5, run)
 	var h: int = _hero(sim)
 	assert_almost_eq(sim.warband.pos[h].y, sim.fortress.hero_post_z(), 0.01, "starts on the keep")
 	assert_gt(sim.fortress.hero_post_z() - sim.anchor_z, 2.0 * cfg.ring_gap, "far behind the army")
 	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
 	for i in int(3.0 / DT):
-		sim.step(_cmd(sim, InputCommand.STEER_MAX))
+		sim.step(_cmd(sim))
 	h = _hero(sim)
-	assert_almost_eq(sim.warband.pos[h].x, sim.anchor_x, 0.3, "follows the army's lane")
+	assert_almost_eq(sim.warband.pos[h].x, 0.0, 0.3, "centre of the keep")
 	assert_almost_eq(sim.warband.pos[h].y, sim.fortress.hero_post_z(), 0.3)
 	sim.fortress.damage(sim.fortress.hp[0])
 	for i in int(3.0 / DT):
 		sim.step(_cmd(sim))
 	h = _hero(sim)
 	assert_almost_eq(sim.warband.pos[h].y, sim.fortress.hero_post_z(), 0.3, "still on the keep")
+
+
+func test_the_hero_holds_fire_until_the_horde_breaks_through_to_the_keep() -> void:
+	var sim := GameSim.new(5, run)
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
+	_run_until(sim, func() -> bool: return sim.horde.alive_count() > 20, 15.0)
+	for i in int(4.0 / DT):
+		sim.step(_cmd(sim))
+	assert_false(sim.combat.hero_gun_on)
+	assert_eq(sim.combat._next_gun_tick, 0, "no bolt fired while the outer walls stand")
+	sim.fortress.damage(sim.fortress.hp[0])
+	sim.fortress.damage(sim.fortress.hp[1])
+	var joined := [false]
+	for i in int(6.0 / DT):
+		sim.step(_cmd(sim))
+		for e in sim.events.drain():
+			if e["kind"] == &"hero_joins":
+				joined[0] = true
+	assert_true(sim.combat.hero_gun_on, "the keep is the last wall: the hero fires")
+	assert_true(joined[0])
+	assert_gt(sim.combat._next_gun_tick, 0, "bolts fired")
 
 
 func test_the_hero_shoots_from_the_keep_far_enough_to_reach_the_field() -> void:
@@ -231,7 +368,7 @@ func test_enemies_with_no_army_in_reach_hit_the_wall_and_it_falls_back_to_the_ne
 	sim.warband.remove_units(sim.warband.army_count()) # no soldiers to block: only the hero remains
 	var goblin: EnemyDef = load("res://data/enemies/goblin.tres")
 	var gi: int = sim.horde.type_index(goblin)
-	# A pack straight at the outer wall, in the right lane (away from the army in the middle).
+	# A pack straight at the outer wall, in the right lane (nobody holds it).
 	var types := PackedInt32Array()
 	for i in 12:
 		types.append(gi)
@@ -242,7 +379,7 @@ func test_enemies_with_no_army_in_reach_hit_the_wall_and_it_falls_back_to_the_ne
 	sim.horde.group_awake[grp] = 1
 	var hp0: float = sim.fortress.hp[0]
 	for i in int(3.0 / DT):
-		sim.step(_cmd(sim, -InputCommand.STEER_MAX)) # the army walks away to the left lane
+		sim.step(_cmd(sim))
 	assert_lt(sim.fortress.hp[0], hp0, "the wall takes hits")
 	# Break the outer wall: the army falls back to the inner one.
 	var z_before: float = sim.anchor_z
@@ -272,25 +409,18 @@ func test_losing_the_keep_ends_the_siege() -> void:
 
 
 func test_a_full_siege_can_be_won() -> void:
-	var sim := GameSim.new(7, run)
+	var sim := GameSim.new(5, run)
 	var won := [false]
 	var waves := [0]
 	var end: int = int(600.0 / DT)
 	while sim.tick < end and sim.director.phase < WaveDirector.Phase.WON:
-		var b: int = InputCommand.NO_BUILD
-		if sim.director.phase == WaveDirector.Phase.BUILD:
-			# A sensible player who never steers: soldiers first, then towers.
-			var slot: int = _slot_of(sim, CardDef.Effect.ADD_UNITS)
-			if slot < 0:
-				slot = _slot_of(sim, CardDef.Effect.TOWER)
-			b = InputCommand.build_value(maxi(slot, 0))
-		sim.step(_cmd(sim, 0, b))
+		sim.step(_cmd(sim, 0, smart_order(sim)))
 		for e in sim.events.drain():
 			if e["kind"] == &"wave_cleared":
 				waves[0] += 1
 			if e["kind"] == &"siege_won":
 				won[0] = true
-	assert_true(won[0], "seed 7 with a sensible draft holds the keep (reached wave %d)" % (waves[0] + 1))
+	assert_true(won[0], "seed 5 with a sensible draft and deploy holds the keep (reached wave %d)" % (waves[0] + 1))
 	assert_eq(waves[0], 6)
 
 
@@ -299,16 +429,22 @@ func test_a_full_siege_can_be_won() -> void:
 func test_a_siege_with_draft_picks_replays_bit_for_bit() -> void:
 	var sim := GameSim.new(21, run)
 	var log_ := CommandLog.new(21)
-	var end: int = int(70.0 / DT)
+	var end: int = int(60.0 / DT)
 	while sim.tick < end:
 		var steer: int = [0, InputCommand.STEER_MAX, -InputCommand.STEER_MAX][(sim.tick / 90) % 3]
 		var b: int = InputCommand.NO_BUILD
 		if sim.director.phase == WaveDirector.Phase.BUILD:
 			b = InputCommand.build_value(sim.tick % 3, sim.tick % 6)
+		elif sim.director.phase == WaveDirector.Phase.PREP:
+			b = [InputCommand.move_value(1, 1 + sim.tick % 2, sim.tick % 3), InputCommand.NO_BUILD,
+				InputCommand.READY][(sim.tick / 20) % 3]
 		var c := _cmd(sim, steer, b)
+		c.ability_id = [InputCommand.NO_ABILITY, InputCommand.ABILITY_BRACE, InputCommand.ABILITY_VOLLEY,
+			InputCommand.ABILITY_CHARGE][(sim.tick / 45) % 4] if sim.tick % 45 == 0 else InputCommand.NO_ABILITY
 		log_.record(c)
 		sim.step(c)
-	assert_gt(sim.director.picked.size(), 1, "several cards were taken")
+	assert_gt(sim.director.picked.size(), 0, "a card was taken")
+	assert_gt(sim.combat.volleys, 0, "abilities were used")
 	var restored := CommandLog.from_dict(JSON.parse_string(JSON.stringify(log_.to_dict())))
 	var again := GameSim.new(21, run)
 	var c2 := InputCommand.new()

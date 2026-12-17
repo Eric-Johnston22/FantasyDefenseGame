@@ -70,8 +70,9 @@ func setup(sim: GameSim) -> void:
 		spot.add_child(disc)
 		var label := Label3D.new()
 		label.text = str(s + 1)
-		label.font_size = 160
-		label.outline_size = 32
+		label.font_size = 64
+		label.pixel_size = 0.025
+		label.outline_size = 16
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.no_depth_test = true
 		label.position.y = 1.6

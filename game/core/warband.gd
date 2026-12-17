@@ -33,6 +33,15 @@ var engage := PackedByteArray()
 var engage_pos := PackedVector2Array()
 ## Units beyond CAPACITY, per type.
 var reserve := PackedInt32Array()
+## Siege squads: the lane each soldier holds (0 left, 1 middle, 2 right). Only used when lane_w > 0.
+var lane := PackedByteArray()
+## Distance between lane centres, metres; 0 = one formation on the anchor (runner).
+var lane_w: float = 0.0
+## Widest a lane formation gets (columns); 0 = config.max_cols.
+var lane_max_cols: int = 0
+## Lane given to units spawned from now on (cards set it, then put it back).
+var spawn_lane: int = 1
+var _lane_band_cols := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0])
 
 var _next_id: int = 1
 var _rng: SeededRng
@@ -63,6 +72,7 @@ func _init(p_types: Array[UnitDef], cfg: RunConfig, rng: SeededRng) -> void:
 	hit_t.resize(CAPACITY)
 	engage.resize(CAPACITY)
 	engage_pos.resize(CAPACITY)
+	lane.resize(CAPACITY)
 	reserve.resize(types.size())
 	reserve.fill(0)
 	_band_of_type.resize(types.size())
@@ -120,6 +130,7 @@ func spawn(t: int, at: Vector2) -> int:
 	vel[i] = Vector2.ZERO
 	slot[i] = Vector2.ZERO
 	hp[i] = types[t].max_hp
+	lane[i] = spawn_lane
 	target_idx[i] = -1
 	target_id[i] = 0
 	next_attack_tick[i] = 0
@@ -263,6 +274,7 @@ func _swap_remove(i: int) -> void:
 		hit_t[i] = hit_t[last]
 		engage[i] = engage[last]
 		engage_pos[i] = engage_pos[last]
+		lane[i] = lane[last]
 	count -= 1
 	_formation_dirty = true
 
@@ -278,6 +290,9 @@ func _refill_from_reserve(anchor: Vector2) -> void:
 ## A unit's slot is its rank among living units of its band, by array index. Swap-remove moves
 ## only the last unit, so a death shifts one unit, not the whole band.
 func _rebuild_formation() -> void:
+	if lane_w > 0.0:
+		_rebuild_lanes()
+		return
 	var spacing: float = config.formation_spacing
 	var band_n := PackedInt32Array([0, 0, 0])
 	for i in count:
@@ -317,6 +332,76 @@ func _rebuild_formation() -> void:
 	formation_depth = maxf(0.0, z - config.band_gap) if z > config.hero_gap else 0.0
 
 
+## Siege squads: one formation per lane, bands front -> back as usual, back ranks lined up (so
+## every lane's rear stands the same distance from the wall). The hero keeps its own post.
+func _rebuild_lanes() -> void:
+	var spacing: float = config.formation_spacing
+	var max_c: int = lane_max_cols if lane_max_cols > 0 else config.max_cols
+	var n := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0]) # [lane * 3 + band]
+	for i in count:
+		var b: int = _band_of_type[type_idx[i]]
+		if ustate[i] == UState.ALIVE and b >= 0:
+			n[lane[i] * BAND_COUNT + b] += 1
+	var z0 := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0])
+	var depth := PackedFloat32Array([0.0, 0.0, 0.0])
+	for l in 3:
+		var z: float = config.hero_gap
+		for b in BAND_COUNT:
+			var k: int = l * BAND_COUNT + b
+			if n[k] == 0:
+				continue
+			var want: int = clampi(ceili(sqrt(float(n[k]) * 2.5)), 1, max_c)
+			if _lane_band_cols[k] == 0 or absi(want - _lane_band_cols[k]) >= 2 or n[k] < _lane_band_cols[k] \
+					or _lane_band_cols[k] > max_c:
+				_lane_band_cols[k] = want
+			z0[k] = z
+			z += float(ceili(float(n[k]) / float(_lane_band_cols[k]))) * spacing + config.band_gap
+		depth[l] = maxf(0.0, z - config.band_gap) if z > config.hero_gap else 0.0
+	formation_depth = maxf(depth[0], maxf(depth[1], depth[2]))
+	var rank := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0])
+	for i in count:
+		if ustate[i] != UState.ALIVE:
+			continue
+		var b: int = _band_of_type[type_idx[i]]
+		if b < 0:
+			slot[i] = Vector2.ZERO # the hero: GameSim puts it on its post through hero_offset
+			continue
+		var l: int = lane[i]
+		var k: int = l * BAND_COUNT + b
+		var r: int = rank[k]
+		rank[k] += 1
+		var cols: int = _lane_band_cols[k]
+		var row: int = floori(float(r) / float(cols))
+		var col: int = r - row * cols
+		var in_row: int = mini(cols, n[k] - row * cols)
+		var stagger: float = 0.25 * spacing * float(row % 2 * 2 - 1) if in_row == cols else 0.0
+		slot[i] = Vector2(float(l - 1) * lane_w + (float(col) - float(in_row - 1) * 0.5) * spacing + stagger,
+				formation_depth - depth[l] + z0[k] + float(row) * spacing)
+
+
+## Moves every living soldier of type `t` in lane `from_l` to lane `to_l`. Returns how many.
+func move_group(from_l: int, t: int, to_l: int) -> int:
+	if from_l == to_l or to_l < 0 or to_l > 2 or t < 0 or t >= types.size() or types[t].is_hero:
+		return 0
+	var moved: int = 0
+	for i in count:
+		if ustate[i] == UState.ALIVE and type_idx[i] == t and lane[i] == from_l:
+			lane[i] = to_l
+			moved += 1
+	if moved > 0:
+		_formation_dirty = true
+	return moved
+
+
+## Living soldiers of type `t` (-1: every non-hero type) holding lane `l`.
+func lane_count(l: int, t: int = -1) -> int:
+	var n: int = 0
+	for i in count:
+		if ustate[i] == UState.ALIVE and lane[i] == l and (type_idx[i] == t or (t == -1 and not types[type_idx[i]].is_hero)):
+			n += 1
+	return n
+
+
 ## Bytes of everything that defines the warband state, for GameSim.state_hash().
 func hash_bytes() -> PackedByteArray:
 	var b := PackedByteArray()
@@ -327,6 +412,8 @@ func hash_bytes() -> PackedByteArray:
 	b.append_array(pos.slice(0, count).to_byte_array())
 	b.append_array(vel.slice(0, count).to_byte_array())
 	b.append_array(hp.slice(0, count).to_byte_array())
+	if lane_w > 0.0:
+		b.append_array(lane.slice(0, count))
 	b.append_array(target_id.slice(0, count).to_byte_array())
 	b.append_array(next_attack_tick.slice(0, count).to_byte_array())
 	b.append_array(engage.slice(0, count))

@@ -104,8 +104,14 @@ func _start_siege(seed_value: int) -> void:
 	card_rng = SeededRng.new(SeededRng.derive(seed_value, STREAM_CARDS))
 	combat.enemy_acquire = config.enemy_block_range
 	combat.hero_gun_range = config.siege_hero_gun_range
+	combat.hero_aims = true
+	combat.hero_gun_on = false # the hero holds fire until the horde breaks through to the keep
+	# Autochess squads: the army stands in three lane formations, set up between waves.
+	warband.lane_w = config.lane_half_width * 2.0 / 3.0
+	warband.lane_max_cols = config.siege_lane_max_cols
 	horde.wall_z = fortress.standing_z()
 	horde.speed_mult = config.march_speed_mult
+	warband.snap_to_formation(Vector2(anchor_x, anchor_z)) # lay out the lanes (formation_depth)
 	anchor_z = fortress.army_line_z(warband.formation_depth)
 	warband.hero_offset = Vector2(0.0, fortress.hero_post_z() - anchor_z)
 	prev_anchor_z = anchor_z
@@ -124,6 +130,10 @@ func step(cmd: InputCommand) -> void:
 	combat.brace = cmd.brace != 0
 	if ability_request == InputCommand.ABILITY_CHARGE and combat.charge_cooldown <= 0.0:
 		combat.charge_requested = true
+	elif ability_request == InputCommand.ABILITY_BRACE:
+		combat.brace_requested = true
+	elif ability_request == InputCommand.ABILITY_VOLLEY:
+		combat.volley_requested = true
 	if director != null:
 		_siege_step(cmd)
 		tick += 1
@@ -179,24 +189,30 @@ func run_speed_now() -> float:
 func _siege_step(cmd: InputCommand) -> void:
 	var f := fortress
 	var d := director
-	# 2. Anchor: sideways as in the runner; along Z it holds the line in front of the standing ring
-	#    (walking back when a ring falls, or forward as the army grows deeper).
+	# 2. Anchor: no steering (autochess: squads hold the lanes they were deployed to). Along Z it
+	#    holds the line in front of the standing ring (walking back when a ring falls).
 	prev_anchor_x = anchor_x
 	prev_anchor_z = anchor_z
-	var max_dx: float = config.steer_max_speed * DT
-	anchor_x += clampf((steer_target_x - anchor_x) * _steer_k, -max_dx, max_dx)
-	anchor_x = clampf(anchor_x, -config.steer_limit, config.steer_limit)
+	anchor_x = 0.0
 	anchor_z = move_toward(anchor_z, f.army_line_z(warband.formation_depth), config.fall_back_speed * DT)
 	warband.hero_offset = Vector2(0.0, f.hero_post_z() - anchor_z) # the hero stays on the keep
+	var at_keep: bool = f.ring >= f.ring_z.size() - 1
+	if at_keep and not combat.hero_gun_on:
+		events.push(&"hero_joins", tick)
+	combat.hero_gun_on = at_keep
+	if cmd.is_move() and (d.phase == WaveDirector.Phase.BUILD or d.phase == WaveDirector.Phase.PREP):
+		var moved: int = warband.move_group(cmd.move_from(), cmd.move_type(), cmd.move_to())
+		if moved > 0:
+			events.push(&"squad_moved", tick, {"lane": cmd.move_to(), "n": moved})
 
 	# 2b. Draft and waves.
 	match d.phase:
 		WaveDirector.Phase.BUILD:
-			if cmd.build != InputCommand.NO_BUILD:
+			if cmd.is_pick():
 				_pick_card(cmd.build_slot(), cmd.build_spot())
-		WaveDirector.Phase.PREP:
+		WaveDirector.Phase.PREP: # deploy window: squads can move; READY starts the wave early
 			d.t += DT
-			if d.t >= config.build_prep_s:
+			if d.t >= config.build_prep_s or cmd.is_ready():
 				_begin_wave()
 		WaveDirector.Phase.FIGHT:
 			d.t += DT
@@ -250,7 +266,10 @@ func _pick_card(slot: int, spot: int) -> void:
 		CardDef.Effect.TOWER:
 			built = fortress.build(spot, c.tower)
 		CardDef.Effect.ADD_UNITS:
-			warband.add_units(warband.type_index(c.unit), c.amount, at)
+			warband.spawn_lane = _lane_or_middle(spot)
+			warband.add_units(warband.type_index(c.unit), c.amount, at + Vector2((warband.spawn_lane - 1) * warband.lane_w, 0.0))
+			warband.spawn_lane = 1
+			built = _lane_or_middle(spot)
 		CardDef.Effect.PROMOTE:
 			warband.promote(warband.type_index(c.unit), warband.type_index(c.unit.promotes_to), c.unit.promote_ratio)
 		CardDef.Effect.RUNE:
@@ -260,15 +279,23 @@ func _pick_card(slot: int, spot: int) -> void:
 		CardDef.Effect.BARRACKS:
 			director.barracks_type.append(warband.type_index(c.unit))
 			director.barracks_amount.append(c.amount)
+			director.barracks_lane.append(_lane_or_middle(spot))
+			built = _lane_or_middle(spot)
 	director.take(slot)
 	events.push(&"card_picked", tick, {"card": c.id, "title": c.title, "spot": built})
 
 
+func _lane_or_middle(spot: int) -> int:
+	return spot if spot >= 0 and spot <= 2 else 1
+
+
 func _begin_wave() -> void:
 	director.begin_fight()
-	var at := Vector2(anchor_x, anchor_z)
 	for k in director.barracks_type.size():
-		warband.add_units(director.barracks_type[k], director.barracks_amount[k], at)
+		warband.spawn_lane = director.barracks_lane[k]
+		warband.add_units(director.barracks_type[k], director.barracks_amount[k],
+			Vector2((warband.spawn_lane - 1) * warband.lane_w, anchor_z + 6.0))
+	warband.spawn_lane = 1
 	events.push(&"wave_started", tick, {"wave": director.wave})
 
 

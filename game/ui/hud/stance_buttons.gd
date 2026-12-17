@@ -4,20 +4,38 @@ extends Control
 ##   BRACE, bottom left, hold: shields locked, the line takes and deals half damage.
 ##   CHARGE, bottom right, tap: the line strikes and knocks back what it reaches, then cools down.
 ## Keys: hold Shift or S / Down to brace; Space or W / Up to charge.
+## Siege (`siege` = true before it enters the tree): three TAP buttons with cooldowns, autochess
+## style: BRACE (timed shield wall), VOLLEY (archers and towers fire fast), CHARGE. Keys: S / Shift /
+## Down brace, E / V volley, Space / W / Up charge.
 ## Buttons take their touches before SteerInput (_unhandled_input), so pressing one never steers.
 
 const SIZE := Vector2(220, 150)
 const MARGIN: float = 20.0
+const SIEGE_W: float = 210.0
 
 var driver: SimDriver
+var siege: bool = false
 var _brace: Button
 var _charge: Button
+var _volley: Button
 var _brace_held: bool = false
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if siege:
+		var w: float = SIEGE_W
+		_brace = _make_button("BRACE", Color(0.35, 0.55, 0.9), w)
+		_place(_brace, 0.0, MARGIN, w)
+		_brace.pressed.connect(request_brace)
+		_volley = _make_button("VOLLEY", Color(0.3, 0.75, 0.4), w)
+		_place(_volley, 0.5, -w * 0.5, w)
+		_volley.pressed.connect(request_volley)
+		_charge = _make_button("CHARGE!", Color(0.9, 0.5, 0.2), w)
+		_place(_charge, 1.0, -w - MARGIN, w)
+		_charge.pressed.connect(request_charge)
+		return
 	_brace = _make_button("BRACE\n(hold)", Color(0.35, 0.55, 0.9))
 	_place(_brace, 0.0, MARGIN)
 	_brace.button_down.connect(func() -> void: _brace_held = true)
@@ -27,10 +45,10 @@ func _ready() -> void:
 	_charge.pressed.connect(request_charge)
 
 
-func _make_button(text: String, color: Color) -> Button:
+func _make_button(text: String, color: Color, width: float = SIZE.x) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.size = SIZE
+	b.size = Vector2(width, SIZE.y)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 34)
 	b.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -54,13 +72,13 @@ func _make_button(text: String, color: Color) -> Button:
 
 
 ## Pins a button to the bottom edge: anchor_x 0 = left corner, 1 = right corner.
-func _place(b: Button, anchor_x: float, left: float) -> void:
+func _place(b: Button, anchor_x: float, left: float, width: float = SIZE.x) -> void:
 	b.anchor_left = anchor_x
 	b.anchor_right = anchor_x
 	b.anchor_top = 1.0
 	b.anchor_bottom = 1.0
 	b.offset_left = left
-	b.offset_right = left + SIZE.x
+	b.offset_right = left + width
 	b.offset_top = -SIZE.y - MARGIN
 	b.offset_bottom = -MARGIN
 
@@ -70,8 +88,24 @@ func request_charge() -> void:
 		driver.request_ability(InputCommand.ABILITY_CHARGE)
 
 
+func request_brace() -> void:
+	if driver != null and driver.sim.combat.brace_cooldown <= 0.0:
+		driver.request_ability(InputCommand.ABILITY_BRACE)
+
+
+func request_volley() -> void:
+	if driver != null and driver.sim.combat.volley_cooldown <= 0.0:
+		driver.request_ability(InputCommand.ABILITY_VOLLEY)
+
+
 func _process(_delta: float) -> void:
 	if driver == null or driver.sim == null:
+		return
+	if siege:
+		var c := driver.sim.combat
+		_tap_state(_brace, "BRACE", "BRACED", c.brace_t, c.brace_cooldown)
+		_tap_state(_volley, "VOLLEY", "LOOSE!", c.volley_t, c.volley_cooldown)
+		_tap_state(_charge, "CHARGE!", "CHARGE!", c.charge_lunge, c.charge_cooldown)
 		return
 	var keys: bool = Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
 	var held: bool = _brace_held or keys
@@ -80,3 +114,16 @@ func _process(_delta: float) -> void:
 	var cd: float = driver.sim.combat.charge_cooldown
 	_charge.disabled = cd > 0.0
 	_charge.text = "CHARGE!" if cd <= 0.0 else "%.1f s" % cd
+
+
+## Tap button label: active time left, else cooldown, else ready.
+func _tap_state(b: Button, ready_text: String, active_text: String, active_t: float, cooldown: float) -> void:
+	if active_t > 0.0:
+		b.text = "%s\n%.1f s" % [active_text, active_t]
+		b.disabled = true
+	elif cooldown > 0.0:
+		b.text = "%s\n%.0f s" % [ready_text, ceilf(cooldown)]
+		b.disabled = true
+	else:
+		b.text = ready_text
+		b.disabled = false

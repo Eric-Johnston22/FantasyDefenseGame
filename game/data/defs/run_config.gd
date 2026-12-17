@@ -71,12 +71,22 @@ extends Resource
 ## Build spots: this far outside the road edge, at these distances in front of the outer wall.
 @export_range(0.0, 10.0, 0.1, "suffix:m") var spot_outside_road: float = 2.4
 @export var spot_ahead: PackedFloat32Array = PackedFloat32Array([6.0, 16.0, 26.0])
-## Seconds between picking a card and the wave arriving.
-@export_range(0.0, 20.0, 0.5, "suffix:s") var build_prep_s: float = 2.0
+## Deploy window after the draft: move squads between lanes, then the wave starts (or on READY).
+@export_range(0.0, 30.0, 0.5, "suffix:s") var build_prep_s: float = 10.0
+## Squads: each lane's formation is at most this many columns wide (6 x 0.9 m fits a 6 m lane).
+@export_range(1, 12) var siege_lane_max_cols: int = 6
 ## How fast the army falls back to the next ring, m/s.
 @export_range(1.0, 30.0, 0.5, "suffix:m/s") var fall_back_speed: float = 8.0
 
 @export_group("Brace and Charge")
+## Siege abilities are taps (autochess combat: the fight runs itself, you time the abilities).
+## Brace: shields locked for brace_duration_s. Volley: archers and towers shoot volley_rate_mult x
+## as fast for volley_duration_s.
+@export_range(0.5, 20.0, 0.5, "suffix:s") var brace_duration_s: float = 4.0
+@export_range(0.0, 60.0, 0.5, "suffix:s") var brace_cooldown_s: float = 10.0
+@export_range(0.5, 20.0, 0.5, "suffix:s") var volley_duration_s: float = 3.0
+@export_range(1.0, 10.0, 0.5) var volley_rate_mult: float = 3.0
+@export_range(0.0, 60.0, 0.5, "suffix:s") var volley_cooldown_s: float = 12.0
 ## Holding Brace: melee soldiers lock shields in their slots and take / deal this share of damage.
 @export_range(0.0, 1.0, 0.05) var brace_damage_taken: float = 0.5
 @export_range(0.0, 1.0, 0.05) var brace_damage_dealt: float = 0.5

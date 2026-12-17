@@ -23,10 +23,26 @@ so there is no persistent base to sell timers against.
  ====== KEEP [H] ======  ring 2  1200 HP  (9 m behind; the hero stands on its wall)
 ```
 
-- **The hero stands on the keep** (playtest 1, 2026-12-16): the last tier, a turret on the wall
-  walk. It follows the army's lane (the one drag aims both) and shoots straight up it with a
-  56 m siege range. Enemies only reach it once the keep is the standing ring: then it fights.
-  The camera frames the keep at the bottom and the spawn line at the top.
+- **The hero stands on the keep** (playtest 1, 2026-12-16): the last tier. It **holds fire until
+  the horde breaks through to the keep** (2026-12-17): once the keep is the last wall standing it
+  takes up arms, shooting the nearest enemy within 56 m ("The hero takes up arms"). The camera
+  frames the keep at the bottom and the spawn line at the top.
+
+## Autochess combat (decided 2026-12-17, D14)
+The fight runs itself; the player's skill is the **setup** and the **timing**.
+- **Squads per lane.** Soldiers hold the left, middle or right lane (one formation each, back
+  ranks lined up in front of the standing wall). The army starts in the middle. No steering.
+- **Draft** shows the next wave ("Next: 33 Goblins (L), 33 Goblins (R)"). Soldier cards are placed
+  on a lane (tap a lane); tower cards on a build spot.
+- **Deploy window** (10 s after the pick, or FIGHT! to start now): tap a squad's banner
+  ("Militia 24"), then a lane, to move every soldier of that type in that lane. Squads hold their
+  lanes once the wave is on.
+- **Abilities** are taps with cooldowns, used by the whole army (one finger, no targeting):
+  BRACE (4 s shield wall, half damage taken and dealt, 10 s cooldown), VOLLEY (3 s of archers
+  and towers shooting 3x as fast, the first arrows on the tap, 12 s cooldown), CHARGE (strike +
+  knockback, 6 s cooldown). Keys: S, E / V, Space.
+- Orders ride in `InputCommand.build` (card pick / squad move / READY), so replays need no new
+  track.
 
 - The army holds the line in front of the **standing ring** and only shifts sideways (as before).
   When a ring falls, the army falls back to the next one. **Lose = the keep falls.** Army 0 is

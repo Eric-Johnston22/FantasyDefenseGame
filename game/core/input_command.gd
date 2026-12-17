@@ -7,10 +7,18 @@ const STEER_MAX: int = 1000
 const NO_ABILITY: int = -1
 ## Ability ids (append, never renumber: they are in replay logs).
 const ABILITY_CHARGE: int = 1
-## Siege draft: `build` = card slot * BUILD_SLOT + spot index (NO_SPOT for cards without a spot).
+const ABILITY_BRACE: int = 2   # siege: tap, shields locked for brace_duration_s
+const ABILITY_VOLLEY: int = 3  # siege: tap, archers and towers shoot volley_rate_mult x faster
+## Siege orders, all in `build` (one sparse track in the replay log):
+##   card pick:  slot * BUILD_SLOT + spot (tower spot, or lane 0-2 for soldier cards; NO_SPOT: none)
+##   squad move: MOVE_BASE + (from_lane * MOVE_TYPES + unit type) * 4 + to_lane
+##   ready:      READY (end the deploy window, the wave starts now)
 const NO_BUILD: int = -1
 const BUILD_SLOT: int = 100
 const NO_SPOT: int = 99
+const MOVE_BASE: int = 1000000
+const MOVE_TYPES: int = 64
+const READY: int = 2000000
 
 var tick: int = 0
 ## Absolute steer target across the lane: -1000 = full left, +1000 = full right.
@@ -37,12 +45,41 @@ static func build_value(slot: int, spot: int = NO_SPOT) -> int:
 	return slot * BUILD_SLOT + (spot if spot >= 0 and spot < NO_SPOT else NO_SPOT)
 
 
+## Moves every soldier of `unit_type` in lane `from_lane` to lane `to_lane` (lanes 0 L, 1 M, 2 R).
+static func move_value(from_lane: int, unit_type: int, to_lane: int) -> int:
+	return MOVE_BASE + (from_lane * MOVE_TYPES + unit_type) * 4 + to_lane
+
+
+func is_pick() -> bool:
+	return build != NO_BUILD and build < MOVE_BASE
+
+
+func is_move() -> bool:
+	return build >= MOVE_BASE and build < READY
+
+
+func is_ready() -> bool:
+	return build == READY
+
+
+func move_from() -> int:
+	return ((build - MOVE_BASE) / 4) / MOVE_TYPES
+
+
+func move_type() -> int:
+	return ((build - MOVE_BASE) / 4) % MOVE_TYPES
+
+
+func move_to() -> int:
+	return (build - MOVE_BASE) % 4
+
+
 func build_slot() -> int:
-	return -1 if build == NO_BUILD else build / BUILD_SLOT
+	return build / BUILD_SLOT if is_pick() else -1
 
 
 func build_spot() -> int:
-	return -1 if build == NO_BUILD or build % BUILD_SLOT == NO_SPOT else build % BUILD_SLOT
+	return build % BUILD_SLOT if is_pick() and build % BUILD_SLOT != NO_SPOT else -1
 
 
 ## Sets the steer target from a normalized value in [-1, 1] (clamped, then quantized).
