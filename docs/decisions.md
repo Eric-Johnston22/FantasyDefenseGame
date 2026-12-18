@@ -40,7 +40,7 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
 | D22 | Kobolds, ogres, catapults; engines abandoned | Trial | 2026-12-17 |
 | D23 | The player is meant to be overwhelmed | Decided | 2026-12-17 |
 | D24 | Ballista hunts big enemies; ramparts and ground are separate levels | Decided | 2026-12-18 |
-| D25 | Unit stat system: attack types x armor types (Warcraft 3 inspired) | Proposed | 2026-12-18 |
+| D25 | Unit stat system: attack x armor types; elements Ice, Fire, Holy x natures | Proposed | 2026-12-18 |
 
 ---
 
@@ -244,6 +244,13 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
   great baseline"; then "Draft the proposal". It folds today's one-off rules (`burn_mult`,
   `wall_mult`, the ballista's x2 from D24, flat armor) into one table and makes the draft about
   counters.
-- **Open:** the deliberate balance changes, a Mage Tower card, upgrade cards under D23, knights
-  vs trolls (questions at the end of the proposal). If accepted, it supersedes D24's ballista bonus
+- **Rev 2 (2026-12-18):** "I think we should add attack types... we can start with ice, fire, and
+  holy. each of these attack types should follow fantasy tropes regarding weakness and strengths".
+  - The generic Magic type is replaced by three **elements** (Fire, Ice, Holy). They are checked against a creature's **nature** (Living, Brute, Undead, Wooden, Stone; later Fire-born, Frost-born, Demon), not its armor, and they ignore armor value.
+  - **Fire** burns wood and trolls (stops regen).
+  - **Ice** slows (Chilled); kobolds are cold-blooded, the dead don't feel it.
+  - **Holy** smites the undead and stops skeletons reassembling (a job taken from Fire).
+  - The Mage Tower idea is dropped for element cards: Frost Arrows, Blessed Blades, and optionally a Frost Tower and a Shrine.
+- **Open:** the element tropes, which element cards, the deliberate balance changes, upgrade
+  cards under D23, knights vs trolls (questions at the end of the proposal). If accepted, it supersedes D24's ballista bonus
   (the targeting stays, through `prefers_armor`).

@@ -152,3 +152,10 @@ Entries before 2026-12-17 were reconstructed from commit history and the plan.
 - **What:** [stat-system-proposal.md](stat-system-proposal.md): attack x armor table, % armor,
   every unit and enemy mapped with today's numbers vs proposed, phases to build it, open questions.
   No code changed.
+
+## 2026-12-18: Stat proposal rev 2: elements Ice, Fire, Holy
+- **Ask:** "add attack types... ice, fire, and holy ... follow fantasy tropes regarding weakness
+  and strengths".
+- **What:** proposal rev 2. Elemental damage is checked against natures (what a creature is) and
+  ignores armor. Fire: wood and trolls. Ice: slows, kobolds cold-blooded. Holy: undead stay dead.
+  Element cards proposed. No code changed.
