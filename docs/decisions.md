@@ -38,6 +38,7 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
 | D20 | Playtest 3: who stands on the wall, camera, one road, horde size | Decided | 2026-12-17 |
 | D21 | How rams and siege towers work | Trial | 2026-12-17 |
 | D22 | Kobolds, ogres, catapults; engines abandoned | Trial | 2026-12-17 |
+| D23 | The player is meant to be overwhelmed | Decided | 2026-12-17 |
 
 ---
 
@@ -200,3 +201,14 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
   (alternatives weighed: ratfolk, shadow-elf raiders). Abandonment came from the bots: a lone
   catapult out of reach pounded the walls after its horde died, and a wave never ended.
 - **Alternatives:** an unlimited rock splash (one rock hurt 37 of a packed reserve).
+
+## D23 The player is meant to be overwhelmed
+- **Status:** Decided. **Date:** 2026-12-17.
+- **Decision:** hordes doubled (200-330 a wave). The player's army, cards and garrisons are **not**
+  scaled to match. When tuning, never buff the player's numbers to keep pace with the hordes; the
+  feeling is a tiny garrison against a sea of enemies. Difficulty is tuned through the hordes'
+  pacing, the defenses' power and the player's tools, not by matching crowd sizes.
+- **Why:** "These waves need to be like DOUBLE the size of what they are now"; then, on doubling
+  the army too: "You dont need to double my side. The point of this game is to be overwhelmed!"
+- **Open:** bots lose every run now (by wave 3-5). Whether a skilled player can win is for the
+  playtest; if not, the levers are defenses and tools, not army size.

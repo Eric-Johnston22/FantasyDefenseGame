@@ -40,7 +40,7 @@
 [sub_resource type="Resource" id="Resource_77iet"]
 script = ExtResource("28_5jv0h")
 enemy = ExtResource("29_l5eue")
-count = 100
+count = 200
 
 [sub_resource type="Resource" id="Resource_fwljs"]
 script = ExtResource("27_7amx4")
@@ -53,7 +53,7 @@ parts = Array[ExtResource("27_7amx4")]([SubResource("Resource_fwljs")])
 [sub_resource type="Resource" id="Resource_ahp5h"]
 script = ExtResource("28_5jv0h")
 enemy = ExtResource("29_l5eue")
-count = 75
+count = 150
 
 [sub_resource type="Resource" id="Resource_kccvw"]
 script = ExtResource("27_7amx4")
@@ -62,7 +62,7 @@ groups = Array[ExtResource("28_5jv0h")]([SubResource("Resource_ahp5h")])
 [sub_resource type="Resource" id="Resource_rpd51"]
 script = ExtResource("28_5jv0h")
 enemy = ExtResource("30_05edl")
-count = 50
+count = 100
 
 [sub_resource type="Resource" id="Resource_5luqd"]
 script = ExtResource("27_7amx4")
@@ -80,7 +80,7 @@ enemy = ExtResource("31_aq1to")
 [sub_resource type="Resource" id="Resource_5eaaq"]
 script = ExtResource("28_5jv0h")
 enemy = ExtResource("32_fu1eh")
-count = 50
+count = 100
 
 [sub_resource type="Resource" id="Resource_0bk56"]
 script = ExtResource("27_7amx4")
@@ -89,7 +89,7 @@ groups = Array[ExtResource("28_5jv0h")]([SubResource("Resource_p70ao"), SubResou
 [sub_resource type="Resource" id="Resource_m6m2e"]
 script = ExtResource("28_5jv0h")
 enemy = ExtResource("29_l5eue")
-count = 80
+count = 160
 
 [sub_resource type="Resource" id="Resource_6pthu"]
 script = ExtResource("27_7amx4")
@@ -111,7 +111,7 @@ enemy = ExtResource("34_ossly")
 [sub_resource type="Resource" id="Resource_it7jn"]
 script = ExtResource("28_5jv0h")
 enemy = ExtResource("35_uy528")
-count = 4
+count = 8
 
 [sub_resource type="Resource" id="Resource_i0ir6"]
 script = ExtResource("27_7amx4")
@@ -120,12 +120,12 @@ groups = Array[ExtResource("28_5jv0h")]([SubResource("Resource_8x4bf"), SubResou
 [sub_resource type="Resource" id="Resource_1fy6l"]
 script = ExtResource("28_5jv0h")
 enemy = ExtResource("29_l5eue")
-count = 90
+count = 180
 
 [sub_resource type="Resource" id="Resource_ql41l"]
 script = ExtResource("28_5jv0h")
 enemy = ExtResource("30_05edl")
-count = 40
+count = 80
 
 [sub_resource type="Resource" id="Resource_g2tix"]
 script = ExtResource("27_7amx4")
@@ -147,7 +147,7 @@ enemy = ExtResource("33_urarv")
 [sub_resource type="Resource" id="Resource_fqb3u"]
 script = ExtResource("28_5jv0h")
 enemy = ExtResource("32_fu1eh")
-count = 45
+count = 90
 
 [sub_resource type="Resource" id="Resource_1s23u"]
 script = ExtResource("27_7amx4")
@@ -156,12 +156,12 @@ groups = Array[ExtResource("28_5jv0h")]([SubResource("Resource_iocj8"), SubResou
 [sub_resource type="Resource" id="Resource_p8847"]
 script = ExtResource("28_5jv0h")
 enemy = ExtResource("36_1ipqp")
-count = 2
+count = 4
 
 [sub_resource type="Resource" id="Resource_6pxtq"]
 script = ExtResource("28_5jv0h")
 enemy = ExtResource("32_fu1eh")
-count = 40
+count = 80
 
 [sub_resource type="Resource" id="Resource_a47ab"]
 script = ExtResource("27_7amx4")
@@ -188,7 +188,7 @@ enemy = ExtResource("34_ossly")
 [sub_resource type="Resource" id="Resource_eyhk7"]
 script = ExtResource("28_5jv0h")
 enemy = ExtResource("35_uy528")
-count = 4
+count = 8
 
 [sub_resource type="Resource" id="Resource_v4vgg"]
 script = ExtResource("27_7amx4")
@@ -197,7 +197,7 @@ groups = Array[ExtResource("28_5jv0h")]([SubResource("Resource_ncic4"), SubResou
 [sub_resource type="Resource" id="Resource_kmneh"]
 script = ExtResource("28_5jv0h")
 enemy = ExtResource("29_l5eue")
-count = 100
+count = 200
 
 [sub_resource type="Resource" id="Resource_x7ame"]
 script = ExtResource("27_7amx4")
@@ -207,12 +207,12 @@ delay_s = 4.0
 [sub_resource type="Resource" id="Resource_bqfrk"]
 script = ExtResource("28_5jv0h")
 enemy = ExtResource("36_1ipqp")
-count = 2
+count = 4
 
 [sub_resource type="Resource" id="Resource_qcxe2"]
 script = ExtResource("28_5jv0h")
 enemy = ExtResource("30_05edl")
-count = 60
+count = 120
 
 [sub_resource type="Resource" id="Resource_h6g1f"]
 script = ExtResource("27_7amx4")

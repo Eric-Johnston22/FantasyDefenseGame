@@ -189,15 +189,16 @@ func _build() -> void:
 	c.amount = 8
 	cards.append(_save(c, "cards/barracks.tres") as CardDef)
 
-	# Big hordes: a siege is a crowd game (playtests 2026-12-16 and -17: "a lot more enemy units").
+	# Big hordes: a siege is a crowd game (playtests 2026-12-16 and -17: "a lot more enemy units";
+	# then "DOUBLE the size"). The player is meant to be overwhelmed: the army is NOT scaled to match (D23).
 	# All come down the middle of the one road, as wide as they are big (lane is unused).
 	var waves: Array[WaveDef] = [
-		_wave([_part(0, 0, [[goblin, 100]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[goblin, 75]]), _part(0, 4, [[kobold, 50]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[ram, 1], [skeleton, 50]]), _part(0, 6, [[goblin, 80]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[siege_tower, 1], [catapult, 1], [troll, 4]]), _part(0, 3, [[goblin, 90], [kobold, 40]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[ram, 1], [siege_tower, 1], [skeleton, 45]]), _part(0, 5, [[ogre, 2], [skeleton, 40]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[ram, 1], [siege_tower, 2], [catapult, 1], [troll, 4]]), _part(0, 4, [[goblin, 100]]), _part(0, 8, [[ogre, 2], [kobold, 60]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[goblin, 200]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[goblin, 150]]), _part(0, 4, [[kobold, 100]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[ram, 1], [skeleton, 100]]), _part(0, 6, [[goblin, 160]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[siege_tower, 1], [catapult, 1], [troll, 8]]), _part(0, 3, [[goblin, 180], [kobold, 80]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[ram, 1], [siege_tower, 1], [skeleton, 90]]), _part(0, 5, [[ogre, 4], [skeleton, 80]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[ram, 1], [siege_tower, 2], [catapult, 1], [troll, 8]]), _part(0, 4, [[goblin, 200]]), _part(0, 8, [[ogre, 4], [kobold, 120]])] as Array[EncounterDef]),
 	]
 
 	var run := RunDef.new()

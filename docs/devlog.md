@@ -128,3 +128,12 @@ Entries before 2026-12-17 were reconstructed from commit history and the plan.
 ## 2026-12-17: D21 settled: keep it harsh
 - **Decision:** soldier cards don't reinforce the walls once the vanguard is gone; never
   retreating stays a losing line (bots 0/6), retreating in time wins 3-4/6. No code change.
+
+## 2026-12-17: Hordes doubled; the player is meant to be overwhelmed (D23)
+- **Feedback:** "These waves need to be like DOUBLE the size"; "You dont need to double my side.
+  The point of this game is to be overwhelmed!"
+- **What:** every wave's horde doubled (engines unchanged); army, cards and garrisons untouched.
+  The full-siege test now checks a siege plays to an end (won or lost) instead of a win.
+- **Results:** 220 tests. Bots lose every run, mostly in waves 3-5. Worst sim tick 6.5 ms,
+  up to 335 enemies alive.
+- **Next:** playtest. If it's unwinnable for a person too, tune defenses and tools, not army size.

@@ -168,14 +168,20 @@ vanguard 60 Militia + 20 Archers (was 24 + 8), Militia Muster +50 (was +24), Arc
 reassembling skeletons in wave 5 was a wall nobody passed, so it is 90. Each part comes down the
 middle; later parts arrive behind the first.
 
-| # | Parts (delay) — v4 with engines (steps 2-3) |
+**v5 (playtest 2026-12-17, D23): every wave doubled, the army not.** "The point of this game is to
+be overwhelmed!" Engines stay as they were.
+
+| # | Parts (delay) — v5 |
 |---|---|
-| 1 | 100 goblins |
-| 2 | 75 goblins, 50 kobolds (+4 s) |
-| 3 | ram + 50 skeletons, 80 goblins (+6 s) |
-| 4 | siege tower + catapult + 4 trolls, 90 goblins + 40 kobolds (+3 s) |
-| 5 | ram + siege tower + 45 skeletons, 2 ogres + 40 skeletons (+5 s) |
-| 6 | ram + 2 siege towers + catapult + 4 trolls, 100 goblins (+4 s), 2 ogres + 60 kobolds (+8 s) |
+| 1 | 200 goblins |
+| 2 | 150 goblins, 100 kobolds (+4 s) |
+| 3 | ram + 100 skeletons, 160 goblins (+6 s) |
+| 4 | siege tower + catapult + 8 trolls, 180 goblins + 80 kobolds (+3 s) |
+| 5 | ram + siege tower + 90 skeletons, 4 ogres + 80 skeletons (+5 s) |
+| 6 | ram + 2 siege towers + catapult + 8 trolls, 200 goblins (+4 s), 4 ogres + 120 kobolds (+8 s) |
+
+Bots (6 seeds, no abilities, fixed tower spot): every strategy loses, mostly in waves 3-5
+(retreating in time reaches wave 5-6 at best). Worst sim tick 6.5 ms with up to 335 enemies alive.
 
 ## Next (not in v1)
 - **Siege threats:** all of D17 is in (ladders, hooks, rams, siege towers, catapults, ogres).

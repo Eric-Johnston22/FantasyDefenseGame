@@ -846,10 +846,10 @@ func test_waves_spawn_ahead_of_the_standing_wall() -> void:
 	sim.fortress.damage(sim.fortress.hp[0]) # the outer wall is already down
 	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
 	_run_until(sim, func() -> bool: return sim.horde.alive_count() > 0, 6.0)
-	var zmin: float = INF
+	var front: float = -INF # the horde's front rank; the rest of the mob stands behind it
 	for i in sim.horde.count:
-		zmin = minf(zmin, sim.horde.pos[i].y)
-	assert_almost_eq(zmin, sim.fortress.standing_z() - cfg.wave_spawn_ahead, 4.0)
+		front = maxf(front, sim.horde.pos[i].y)
+	assert_almost_eq(front, sim.fortress.standing_z() - cfg.wave_spawn_ahead, 1.5)
 
 
 # --- Walls under attack --------------------------------------------------------------------------
@@ -902,24 +902,23 @@ func test_losing_the_keep_ends_the_siege() -> void:
 	assert_eq(sim.warband.pos, soldiers)
 
 
-func test_a_full_siege_can_be_won() -> void:
+## Balance is in flux (D23: the player is meant to be overwhelmed), so this only checks that a whole
+## siege plays out to an end with a sensible player; the win rates live in the bot table (devlog).
+func test_a_full_siege_plays_to_an_end() -> void:
 	var sim := GameSim.new(5, run)
-	var won := [false]
 	var waves := [0]
-	var end: int = int(600.0 / DT)
+	var end: int = int(900.0 / DT)
 	while sim.tick < end and sim.director.phase < WaveDirector.Phase.WON:
 		var c := _cmd(sim, 0, smart_order(sim))
-		# and sounds the retreat before the siege engines come in force (wave 4)
 		if sim.director.wave >= 2 and sim.director.phase == WaveDirector.Phase.BUILD and sim.vanguard == GameSim.Vanguard.HOLDING:
 			c.ability_id = InputCommand.ABILITY_RETREAT
 		sim.step(c)
 		for e in sim.events.drain():
 			if e["kind"] == &"wave_cleared":
 				waves[0] += 1
-			if e["kind"] == &"siege_won":
-				won[0] = true
-	assert_true(won[0], "seed 5 with a sensible draft and retreat holds the keep (reached wave %d)" % (waves[0] + 1))
-	assert_eq(waves[0], 6)
+	assert_true(sim.director.phase == WaveDirector.Phase.WON or sim.director.phase == WaveDirector.Phase.LOST,
+		"won or lost, not stuck (reached wave %d)" % (waves[0] + 1))
+	assert_gt(waves[0], 0, "it holds at least the first wave")
 
 
 # --- Replay --------------------------------------------------------------------------------------
