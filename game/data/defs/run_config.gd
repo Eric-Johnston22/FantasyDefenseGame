@@ -71,10 +71,11 @@ extends Resource
 ## Build spots: this far outside the road edge, at these distances in front of the outer wall.
 @export_range(0.0, 10.0, 0.1, "suffix:m") var spot_outside_road: float = 2.4
 @export var spot_ahead: PackedFloat32Array = PackedFloat32Array([6.0, 16.0, 26.0])
-## Deploy window after the draft: move squads between lanes, then the wave starts (or on READY).
-@export_range(0.0, 30.0, 0.5, "suffix:s") var build_prep_s: float = 10.0
-## Squads: each lane's formation is at most this many columns wide (6 x 0.9 m fits a 6 m lane).
-@export_range(1, 12) var siege_lane_max_cols: int = 6
+## Pause between picking a card and the wave (READY skips it).
+@export_range(0.0, 30.0, 0.5, "suffix:s") var build_prep_s: float = 2.0
+## The army's line is this many ranks deep per band and widens with its size until it fills the
+## road (one wide lane); only a bigger army than that grows deeper.
+@export_range(1, 6) var siege_line_rows: int = 2
 ## How fast the army falls back to the next ring, m/s.
 @export_range(1.0, 30.0, 0.5, "suffix:m/s") var fall_back_speed: float = 8.0
 

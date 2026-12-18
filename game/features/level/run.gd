@@ -5,10 +5,10 @@ extends Node3D
 ## the cards between waves. The runner run (greybox_run.tres, gates) still works: set RUN_PATH.
 ##
 ## Controls (siege, autochess style): between waves tap a card; a tower card then wants a glowing
-## build spot, a soldier card a lane. In the deploy window tap a squad's banner, then a lane, to
-## move it; FIGHT! (or the countdown) starts the wave. The fight runs itself: tap BRACE (S), VOLLEY
-## (E / V) and CHARGE (Space) when they count. The hero holds the keep and only fires once the
-## horde breaks through to it. R restarts. (Runner: drag / A D to steer, hold BRACE.)
+## build spot. The army holds one wide road and spreads across it as it grows. The fight runs
+## itself: tap BRACE (S), VOLLEY (E / V) and CHARGE (Space) when they count. The hero holds the
+## keep and only fires once the horde breaks through to it. R restarts.
+## (Runner: drag / A D to steer, hold BRACE.)
 ## Debug (debug builds only, G09): F3 stats overlay, ` console (help lists commands), P pause,
 ## . single tick, [ ] halve/double sim speed. Army keys: 1 +10 Militia, 2 +5 Archers, 3 x2 all,
 ## 4 -8, 5 promote Militia -> Knights. Debug changes are NOT in the replay log (sim.debug_used).
@@ -36,12 +36,7 @@ var _fortress: FortressPresenter
 var _draft: DraftPanel
 ## Offer slot of a build card waiting for its spot (-1 = none).
 var _placing_slot: int = -1
-## Offer slot of a soldier card waiting for its lane (-1 = none).
-var _placing_lane_slot: int = -1
-## Squad group being moved in the deploy window (SquadBanners key, -1 = none).
-var _selected_group: int = -1
-var _banners: SquadBanners
-var _fight_btn: Button
+
 var _draft_id: int = 0
 var _popup: Label
 var _popup_tween: Tween
@@ -95,21 +90,22 @@ func _build_view() -> void:
 	ground.position.z = ROAD_BEHIND - ROAD_LENGTH * 0.5
 	ground.name = "Ground"
 	add_child(ground)
-	var middle := MeshInstance3D.new() # the horde's lane, a shade darker (trampled)
-	var middle_plane := PlaneMesh.new()
-	middle_plane.size = Vector2(lane_half * 2.0 / 3.0, ROAD_LENGTH)
-	middle.mesh = middle_plane
-	middle.material_override = _flat(Color(0.41, 0.38, 0.31))
-	middle.position = Vector3(0.0, 0.005, ground.position.z)
-	add_child(middle)
-	for x: float in [-lane_half / 3.0, lane_half / 3.0]: # lane lines
-		var line := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(0.18, 0.02, ROAD_LENGTH)
-		line.mesh = box
-		line.material_override = _flat(Color(0.5, 0.55, 0.45))
-		line.position = Vector3(x, 0.01, ground.position.z)
-		add_child(line)
+	if not _run_def.is_siege(): # runner: three lanes (gates | horde | gates); a siege is one wide road
+		var middle := MeshInstance3D.new() # the horde's lane, a shade darker (trampled)
+		var middle_plane := PlaneMesh.new()
+		middle_plane.size = Vector2(lane_half * 2.0 / 3.0, ROAD_LENGTH)
+		middle.mesh = middle_plane
+		middle.material_override = _flat(Color(0.41, 0.38, 0.31))
+		middle.position = Vector3(0.0, 0.005, ground.position.z)
+		add_child(middle)
+		for x: float in [-lane_half / 3.0, lane_half / 3.0]: # lane lines
+			var line := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(0.18, 0.02, ROAD_LENGTH)
+			line.mesh = box
+			line.material_override = _flat(Color(0.5, 0.55, 0.45))
+			line.position = Vector3(x, 0.01, ground.position.z)
+			add_child(line)
 	_build_keep(lane_half)
 
 	_crowd = CrowdPresenter.new()
@@ -131,10 +127,6 @@ func _build_view() -> void:
 	_fortress = FortressPresenter.new()
 	_fortress.name = "Fortress"
 	add_child(_fortress)
-
-	_banners = SquadBanners.new()
-	_banners.name = "SquadBanners"
-	add_child(_banners)
 
 	_camera = RunCamera.new()
 	_camera.name = "RunCamera"
@@ -158,30 +150,6 @@ func _build_view() -> void:
 	_stance.driver = _driver
 	_stance.siege = _run_def.is_siege()
 	layer.add_child(_stance)
-	_fight_btn = Button.new()
-	_fight_btn.focus_mode = Control.FOCUS_NONE
-	_fight_btn.anchor_left = 0.5
-	_fight_btn.anchor_right = 0.5
-	_fight_btn.anchor_top = 1.0
-	_fight_btn.anchor_bottom = 1.0
-	_fight_btn.offset_left = -160.0
-	_fight_btn.offset_right = 160.0
-	_fight_btn.offset_top = -330.0
-	_fight_btn.offset_bottom = -220.0
-	_fight_btn.add_theme_font_size_override("font_size", 40)
-	_fight_btn.add_theme_color_override("font_outline_color", Color.BLACK)
-	_fight_btn.add_theme_constant_override("outline_size", 8)
-	var fb := StyleBoxFlat.new()
-	fb.bg_color = Color(0.7, 0.18, 0.12, 0.9)
-	fb.border_color = Color(1.0, 0.75, 0.4)
-	fb.set_border_width_all(5)
-	fb.set_corner_radius_all(18)
-	_fight_btn.add_theme_stylebox_override("normal", fb)
-	_fight_btn.add_theme_stylebox_override("hover", fb)
-	_fight_btn.add_theme_stylebox_override("pressed", fb)
-	_fight_btn.visible = false
-	_fight_btn.pressed.connect(func() -> void: _driver.request_build(InputCommand.READY))
-	layer.add_child(_fight_btn)
 	_draft = DraftPanel.new()
 	_draft.name = "DraftPanel"
 	layer.add_child(_draft)
@@ -309,10 +277,7 @@ func _restart() -> void:
 	_camera.reset_view()
 	_gates.setup(_driver.sim)
 	_fortress.setup(_driver.sim)
-	_banners.setup(_driver.sim)
 	_placing_slot = -1
-	_placing_lane_slot = -1
-	_selected_group = -1
 	_fortress.placing = false
 	_draft.hide_offer()
 	_draft_id += 1
@@ -433,7 +398,7 @@ func _flash_popup(stay: bool = false) -> void:
 func _phase_text(phase: WaveDirector.Phase) -> String:
 	match phase:
 		WaveDirector.Phase.BUILD: return "CHOOSE A CARD"
-		WaveDirector.Phase.PREP: return "DEPLOY: tap a squad, then a lane"
+		WaveDirector.Phase.PREP: return "GET READY"
 		WaveDirector.Phase.FIGHT: return "HOLD THE WALL"
 		WaveDirector.Phase.WON: return "VICTORY"
 	return "FALLEN"
@@ -442,21 +407,12 @@ func _phase_text(phase: WaveDirector.Phase) -> String:
 func _update_draft(sim: GameSim) -> void:
 	var d := sim.director
 	_steer.enabled = false # autochess: no steering in a siege
-	var deploying: bool = d.phase == WaveDirector.Phase.PREP
-	if not deploying:
-		_selected_group = -1
-	_fight_btn.visible = deploying
-	if deploying:
-		_fight_btn.text = "FIGHT!  %d" % ceili(sim.config.build_prep_s - d.t)
-	_banners.update_view(deploying, _placing_lane_slot >= 0 or _selected_group >= 0,
-		_selected_group if _placing_lane_slot < 0 else -1)
 	if d.phase != WaveDirector.Phase.BUILD:
 		_draft.hide_offer()
 		_placing_slot = -1
-		_placing_lane_slot = -1
 		_fortress.placing = false
 		return
-	if _placing_slot >= 0 or _placing_lane_slot >= 0:
+	if _placing_slot >= 0:
 		_draft.hide_offer()
 		return
 	var cards: Array[CardDef] = []
@@ -466,7 +422,7 @@ func _update_draft(sim: GameSim) -> void:
 	_draft.show_offer(cards, heading + "\n" + _wave_preview(sim), _draft_id)
 
 
-## "Next: 45 Goblins (M)": what the coming wave brings and where, so squads can be placed for it.
+## "Next: 45 Goblins (centre)": what the coming wave brings and from where across the road.
 func _wave_preview(sim: GameSim) -> String:
 	var w: WaveDef = sim.director.current_wave()
 	if w == null:
@@ -474,52 +430,17 @@ func _wave_preview(sim: GameSim) -> String:
 	var parts := PackedStringArray()
 	for p in w.parts:
 		for g in p.groups:
-			parts.append("%d %s (%s)" % [g.count, g.enemy.display_name, ["L", "M", "R"][clampi(roundi(p.lane_x) + 1, 0, 2)]])
+			parts.append("%d %s (%s)" % [g.count, g.enemy.display_name, ["left", "centre", "right"][clampi(roundi(p.lane_x) + 1, 0, 2)]])
 	return "Next: " + ", ".join(parts)
 
 
-## Siege taps on the field: a build spot, a lane for a soldier card, or a squad / lane to move.
-## Returns true if the tap was used.
+## Siege taps on the field: a build spot for a waiting tower card. Returns true if used.
 func _siege_tap(screen: Vector2) -> bool:
 	var sim := _driver.sim
-	if sim == null or sim.director == null:
+	if sim == null or sim.director == null or _placing_slot < 0:
 		return false
-	var g: Vector2 = _ground_at(screen)
-	if _placing_slot >= 0:
-		_place_at(screen)
-		return true
-	if _placing_lane_slot >= 0:
-		_driver.request_build(InputCommand.build_value(_placing_lane_slot, _lane_at(g.x)))
-		_placing_lane_slot = -1
-		_popup.modulate.a = 0.0
-		return true
-	if sim.director.phase != WaveDirector.Phase.PREP:
-		return false
-	var hit: int = _banners.group_near(g)
-	if hit >= 0 and hit != _selected_group:
-		_selected_group = hit
-		return true
-	if _selected_group >= 0:
-		var to: int = _lane_at(g.x)
-		if to != _selected_group / 64:
-			_driver.request_build(InputCommand.move_value(_selected_group / 64, _selected_group % 64, to))
-		_selected_group = -1
-		return true
-	return false
-
-
-func _ground_at(screen: Vector2) -> Vector2:
-	var from: Vector3 = _camera.project_ray_origin(screen)
-	var dir: Vector3 = _camera.project_ray_normal(screen)
-	if absf(dir.y) < 0.0001:
-		return Vector2.ZERO
-	var hit: Vector3 = from + dir * (-from.y / dir.y)
-	return Vector2(hit.x, hit.z)
-
-
-func _lane_at(x: float) -> int:
-	var w: float = _driver.sim.warband.lane_w
-	return clampi(roundi(x / w) + 1, 0, 2) if w > 0.0 else 1
+	_place_at(screen)
+	return true
 
 
 func _on_card_chosen(slot: int) -> void:
@@ -532,12 +453,6 @@ func _on_card_chosen(slot: int) -> void:
 		_steer.enabled = false
 		_draft.hide_offer()
 		_popup.text = "Tap a build spot"
-		_popup.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
-		_flash_popup(true)
-	elif c.needs_lane():
-		_placing_lane_slot = slot
-		_draft.hide_offer()
-		_popup.text = "Tap a lane"
 		_popup.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
 		_flash_popup(true)
 	else:

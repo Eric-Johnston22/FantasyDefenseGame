@@ -9,15 +9,12 @@ const NO_ABILITY: int = -1
 const ABILITY_CHARGE: int = 1
 const ABILITY_BRACE: int = 2   # siege: tap, shields locked for brace_duration_s
 const ABILITY_VOLLEY: int = 3  # siege: tap, archers and towers shoot volley_rate_mult x faster
-## Siege orders, all in `build` (one sparse track in the replay log):
-##   card pick:  slot * BUILD_SLOT + spot (tower spot, or lane 0-2 for soldier cards; NO_SPOT: none)
-##   squad move: MOVE_BASE + (from_lane * MOVE_TYPES + unit type) * 4 + to_lane
-##   ready:      READY (end the deploy window, the wave starts now)
+## Siege orders, both in `build` (one sparse track in the replay log):
+##   card pick: slot * BUILD_SLOT + tower spot (NO_SPOT: none)
+##   ready:     READY (skip the rest of the pause before the wave)
 const NO_BUILD: int = -1
 const BUILD_SLOT: int = 100
 const NO_SPOT: int = 99
-const MOVE_BASE: int = 1000000
-const MOVE_TYPES: int = 64
 const READY: int = 2000000
 
 var tick: int = 0
@@ -45,33 +42,12 @@ static func build_value(slot: int, spot: int = NO_SPOT) -> int:
 	return slot * BUILD_SLOT + (spot if spot >= 0 and spot < NO_SPOT else NO_SPOT)
 
 
-## Moves every soldier of `unit_type` in lane `from_lane` to lane `to_lane` (lanes 0 L, 1 M, 2 R).
-static func move_value(from_lane: int, unit_type: int, to_lane: int) -> int:
-	return MOVE_BASE + (from_lane * MOVE_TYPES + unit_type) * 4 + to_lane
-
-
 func is_pick() -> bool:
-	return build != NO_BUILD and build < MOVE_BASE
-
-
-func is_move() -> bool:
-	return build >= MOVE_BASE and build < READY
+	return build != NO_BUILD and build < READY
 
 
 func is_ready() -> bool:
 	return build == READY
-
-
-func move_from() -> int:
-	return ((build - MOVE_BASE) / 4) / MOVE_TYPES
-
-
-func move_type() -> int:
-	return ((build - MOVE_BASE) / 4) % MOVE_TYPES
-
-
-func move_to() -> int:
-	return (build - MOVE_BASE) % 4
 
 
 func build_slot() -> int:

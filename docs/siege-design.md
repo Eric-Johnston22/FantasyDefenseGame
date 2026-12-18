@@ -14,7 +14,7 @@ so there is no persistent base to sell timers against.
 
 ```
    spawn  30 m ahead of the standing wall (just past the top edge), in each wave's lane
-   | L |  M  | R |        road: 18 m, three 6 m lanes
+   |               |       road: one 18 m lane; waves come in on its left / centre / right
  [p]           [p]       build spots ("pads") just off the road, 3 per side
  [p]   army    [p]       army line: right in front of the standing wall
  [p]           [p]
@@ -30,19 +30,18 @@ so there is no persistent base to sell timers against.
 
 ## Autochess combat (decided 2026-12-17, D14)
 The fight runs itself; the player's skill is the **setup** and the **timing**.
-- **Squads per lane.** Soldiers hold the left, middle or right lane (one formation each, back
-  ranks lined up in front of the standing wall). The army starts in the middle. No steering.
-- **Draft** shows the next wave ("Next: 33 Goblins (L), 33 Goblins (R)"). Soldier cards are placed
-  on a lane (tap a lane); tower cards on a build spot.
-- **Deploy window** (10 s after the pick, or FIGHT! to start now): tap a squad's banner
-  ("Militia 24"), then a lane, to move every soldier of that type in that lane. Squads hold their
-  lanes once the wave is on.
+- **One wide road (2026-12-17, D15; replaces squads per lane).** No lanes: the army is one line in
+  the middle of the 18 m road, 2 ranks deep per band, and **widens as it grows** until it fills the
+  road (18 columns); only a bigger army than that gets deeper. A small army leaves the edges open,
+  so flankers walk past to the wall and towers / archers have to deal with them. No steering.
+- **Draft** shows the next wave and where across the road each part comes in ("Next: 33 Goblins
+  (left), 33 Goblins (right)"). Tower cards go on a build spot; soldier cards just join the line.
+  A 2 s pause follows the pick (READY skips it).
 - **Abilities** are taps with cooldowns, used by the whole army (one finger, no targeting):
   BRACE (4 s shield wall, half damage taken and dealt, 10 s cooldown), VOLLEY (3 s of archers
   and towers shooting 3x as fast, the first arrows on the tap, 12 s cooldown), CHARGE (strike +
   knockback, 6 s cooldown). Keys: S, E / V, Space.
-- Orders ride in `InputCommand.build` (card pick / squad move / READY), so replays need no new
-  track.
+- Orders ride in `InputCommand.build` (card pick / READY), so replays need no new track.
 
 - The army holds the line in front of the **standing ring** and only shifts sideways (as before).
   When a ring falls, the army falls back to the next one. **Lose = the keep falls.** Army 0 is

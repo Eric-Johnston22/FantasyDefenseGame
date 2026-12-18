@@ -23,8 +23,3 @@ enum Effect { TOWER, ADD_UNITS, PROMOTE, RUNE, MASONS, BARRACKS }
 
 func needs_spot() -> bool:
 	return effect == Effect.TOWER
-
-
-## Soldier cards are placed on a lane (tap a lane; default the middle).
-func needs_lane() -> bool:
-	return effect == Effect.ADD_UNITS or effect == Effect.BARRACKS

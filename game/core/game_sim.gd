@@ -106,12 +106,12 @@ func _start_siege(seed_value: int) -> void:
 	combat.hero_gun_range = config.siege_hero_gun_range
 	combat.hero_aims = true
 	combat.hero_gun_on = false # the hero holds fire until the horde breaks through to the keep
-	# Autochess squads: the army stands in three lane formations, set up between waves.
-	warband.lane_w = config.lane_half_width * 2.0 / 3.0
-	warband.lane_max_cols = config.siege_lane_max_cols
+	# One wide road: the army's line spreads across it as the army grows.
+	warband.wide_cols = floori((config.lane_half_width * 2.0 - 1.0) / config.formation_spacing)
+	warband.line_rows = config.siege_line_rows
 	horde.wall_z = fortress.standing_z()
 	horde.speed_mult = config.march_speed_mult
-	warband.snap_to_formation(Vector2(anchor_x, anchor_z)) # lay out the lanes (formation_depth)
+	warband.snap_to_formation(Vector2(anchor_x, anchor_z)) # lay out the line (formation_depth)
 	anchor_z = fortress.army_line_z(warband.formation_depth)
 	warband.hero_offset = Vector2(0.0, fortress.hero_post_z() - anchor_z)
 	prev_anchor_z = anchor_z
@@ -189,8 +189,8 @@ func run_speed_now() -> float:
 func _siege_step(cmd: InputCommand) -> void:
 	var f := fortress
 	var d := director
-	# 2. Anchor: no steering (autochess: squads hold the lanes they were deployed to). Along Z it
-	#    holds the line in front of the standing ring (walking back when a ring falls).
+	# 2. Anchor: no steering (autochess: the army holds the middle of the road). Along Z it holds
+	#    the line in front of the standing ring (walking back when a ring falls).
 	prev_anchor_x = anchor_x
 	prev_anchor_z = anchor_z
 	anchor_x = 0.0
@@ -200,17 +200,13 @@ func _siege_step(cmd: InputCommand) -> void:
 	if at_keep and not combat.hero_gun_on:
 		events.push(&"hero_joins", tick)
 	combat.hero_gun_on = at_keep
-	if cmd.is_move() and (d.phase == WaveDirector.Phase.BUILD or d.phase == WaveDirector.Phase.PREP):
-		var moved: int = warband.move_group(cmd.move_from(), cmd.move_type(), cmd.move_to())
-		if moved > 0:
-			events.push(&"squad_moved", tick, {"lane": cmd.move_to(), "n": moved})
 
 	# 2b. Draft and waves.
 	match d.phase:
 		WaveDirector.Phase.BUILD:
 			if cmd.is_pick():
 				_pick_card(cmd.build_slot(), cmd.build_spot())
-		WaveDirector.Phase.PREP: # deploy window: squads can move; READY starts the wave early
+		WaveDirector.Phase.PREP: # short pause before the wave; READY starts it now
 			d.t += DT
 			if d.t >= config.build_prep_s or cmd.is_ready():
 				_begin_wave()
@@ -266,10 +262,7 @@ func _pick_card(slot: int, spot: int) -> void:
 		CardDef.Effect.TOWER:
 			built = fortress.build(spot, c.tower)
 		CardDef.Effect.ADD_UNITS:
-			warband.spawn_lane = _lane_or_middle(spot)
-			warband.add_units(warband.type_index(c.unit), c.amount, at + Vector2((warband.spawn_lane - 1) * warband.lane_w, 0.0))
-			warband.spawn_lane = 1
-			built = _lane_or_middle(spot)
+			warband.add_units(warband.type_index(c.unit), c.amount, at)
 		CardDef.Effect.PROMOTE:
 			warband.promote(warband.type_index(c.unit), warband.type_index(c.unit.promotes_to), c.unit.promote_ratio)
 		CardDef.Effect.RUNE:
@@ -279,23 +272,14 @@ func _pick_card(slot: int, spot: int) -> void:
 		CardDef.Effect.BARRACKS:
 			director.barracks_type.append(warband.type_index(c.unit))
 			director.barracks_amount.append(c.amount)
-			director.barracks_lane.append(_lane_or_middle(spot))
-			built = _lane_or_middle(spot)
 	director.take(slot)
 	events.push(&"card_picked", tick, {"card": c.id, "title": c.title, "spot": built})
-
-
-func _lane_or_middle(spot: int) -> int:
-	return spot if spot >= 0 and spot <= 2 else 1
 
 
 func _begin_wave() -> void:
 	director.begin_fight()
 	for k in director.barracks_type.size():
-		warband.spawn_lane = director.barracks_lane[k]
-		warband.add_units(director.barracks_type[k], director.barracks_amount[k],
-			Vector2((warband.spawn_lane - 1) * warband.lane_w, anchor_z + 6.0))
-	warband.spawn_lane = 1
+		warband.add_units(director.barracks_type[k], director.barracks_amount[k], Vector2(0.0, anchor_z + 6.0))
 	events.push(&"wave_started", tick, {"wave": director.wave})
 
 
@@ -306,8 +290,9 @@ func _spawn_part(k: int) -> void:
 		var t: int = horde.type_index(g.enemy)
 		for n in g.count:
 			types.append(t)
-	var lane_w: float = config.lane_half_width * 2.0 / 3.0
-	var centre := Vector2(roundf(part.lane_x) * lane_w, fortress.standing_z() - config.wave_spawn_ahead)
+	# One wide road: a part comes in on its left / centre / right third.
+	var third: float = config.lane_half_width * 2.0 / 3.0
+	var centre := Vector2(roundf(part.lane_x) * third, fortress.standing_z() - config.wave_spawn_ahead)
 	var grp: int = director.alloc_group()
 	director.part_group[k] = grp
 	EncounterTrack.spawn_blob(types, centre, grp, horde, spawn_rng, config.lane_half_width)

@@ -24,7 +24,6 @@ var next_group: int = 0
 ## Barracks: (unit type index, amount) added at the start of every wave.
 var barracks_type := PackedInt32Array()
 var barracks_amount := PackedInt32Array()
-var barracks_lane := PackedInt32Array()
 
 
 func _init(run_def: RunDef) -> void:
@@ -123,5 +122,4 @@ func hash_bytes() -> PackedByteArray:
 	b.append_array(part_group.to_byte_array())
 	b.append_array(barracks_type.to_byte_array())
 	b.append_array(barracks_amount.to_byte_array())
-	b.append_array(barracks_lane.to_byte_array())
 	return b
