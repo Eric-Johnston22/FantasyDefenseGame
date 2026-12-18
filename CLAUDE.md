@@ -31,6 +31,7 @@ Ideation -> early preproduction. Next milestone: PC greybox prototype ("find the
 - `docs/devlog.md` — **development breadcrumbs**: one short dated entry per working step (what, why, results, commit). Add one with every commit that changes the game or the plan.
 - `art-src/` (later) — Blender sources, outside `res://`.
 - Commit at every working step; keep `greybox-plan.md` status current so any session can resume.
+- **Balance:** `tools/bot_runner.gd` plays bot policies over seeds and writes metrics + a report to `metrics/<tag>/` (git-ignored); `--tweak` tests a lever without editing data. Keep each pass's report in `docs/balance/` and its decision in `decisions.md`.
 - **Run all checks:** `powershell -ExecutionPolicy Bypass -File scripts\run-tests.ps1` (core/ purity check + GUT 9.7.1 tests headless; config in `game/.gutconfig.json`). Tests live in `game/tests/{unit,sim,golden}/`, files named `test_*.gd`.
 
 ## Environment

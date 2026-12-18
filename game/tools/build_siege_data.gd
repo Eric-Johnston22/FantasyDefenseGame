@@ -153,7 +153,7 @@ func _build() -> void:
 	ogre.id = &"ogre"
 	ogre.display_name = "Ogre"
 	ogre.max_hp = 500
-	ogre.damage = 60
+	ogre.damage = 30 # balance pass D27 (was 60): 60 a blow on a wall, 15 on a militiaman
 	ogre.attacks_per_sec = 0.5
 	ogre.attack_range = 1.4
 	ogre.speed = 1.8
@@ -166,12 +166,13 @@ func _build() -> void:
 	ogre.body = EnemyDef.Body.HULK
 	ogre = _save(ogre, "enemies/ogre.tres") as EnemyDef
 
-	var archer_tower := _tower("archer_tower", "Archer Tower", 24.0, 4.0, 10, 32.0, Color(0.55, 0.62, 0.75), 4.5)
+	# Balance pass D27: archer tower 10 -> 20, ballista 80 -> 120 (towers carry the late waves).
+	var archer_tower := _tower("archer_tower", "Archer Tower", 24.0, 4.0, 20, 32.0, Color(0.55, 0.62, 0.75), 4.5)
 	# The ballista hunts big enemies first (D24): Siege bolts vs Heavy (trolls, ogres) and Fortified (engines) (D25).
 	var ballista := TowerDef.new()
 	ballista.attack_type = DamageTable.Attack.SIEGE
 	ballista.prefers_armor = (1 << DamageTable.Armor.HEAVY) | (1 << DamageTable.Armor.FORTIFIED)
-	ballista = _tower("ballista", "Ballista", 34.0, 0.8, 80, 45.0, Color(0.6, 0.48, 0.32), 3.0, ballista)
+	ballista = _tower("ballista", "Ballista", 34.0, 0.8, 120, 45.0, Color(0.6, 0.48, 0.32), 3.0, ballista)
 
 	# Element runes (D25 phase 4, pulled forward by the balance pass): Holy for the melee (Smite; the
 	# dead stay dead), Frost for the archers and towers (Chilled), a choice against Fire Arrows.

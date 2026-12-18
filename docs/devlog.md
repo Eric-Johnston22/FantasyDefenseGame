@@ -213,3 +213,14 @@ Entries before 2026-12-17 were reconstructed from commit history and the plan.
   wave 3, 8 in wave 4. By the end of wave 3 the vanguard and the garrison are gone; the inner rings
   then fall to a handful of enemies.
 - **Next:** a one-lever sensitivity sweep, then tuning rounds.
+
+## 2026-12-18: Balance pass 1 (D27)
+- **What:** baseline -> one-lever sweep (11 levers) -> package 1 -> sweep on top -> package 3,
+  written into the data. Ladders 3 s; walls 1500 / 1900 / 2300; skeleton 25 HP / 4 dmg / rises 40%
+  once; troll 300 HP / regen 5; ogre 30; Archer Tower 20; Ballista 120. The smart bot now puts its
+  third tower and later ones on the next wall in. Mechanics tests pin their own enemy numbers so
+  tuning doesn't move them.
+- **Results:** 8 seeds: smart 3/8 wins (reaches the last wave 7/8), towers 2/8, soldiers 0/8,
+  fire 0/8, first 0/8 (dies by wave 3-4). 235 tests. Report: docs/balance/2026-12-18-pass1.md.
+- **Open:** the army is spent by wave 4 in every run (waves 5-6 are a tower check); rune-first
+  play never wins; run 20+ seeds before locking; playtest.

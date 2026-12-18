@@ -54,7 +54,7 @@ extends Resource
 ## Attack type x armor type (D25). Empty = DamageTable's defaults.
 @export var damage_table: DamageTable
 ## Ring HP: outer wall, inner wall, keep (docs/siege-design.md). Walls are Fortified, armor 0.
-@export var ring_hp: PackedInt32Array = PackedInt32Array([800, 1000, 1200])
+@export var ring_hp: PackedInt32Array = PackedInt32Array([1500, 1900, 2300]) # balance pass D27 (was 800/1000/1200)
 ## Distance between rings, metres (each ring is further behind the outer wall at z = 0). The camera
 ## frames the standing wall and the one behind it, so the keep shows once you fall back to it.
 @export_range(4.0, 40.0, 0.5, "suffix:m") var ring_gap: float = 16.0
@@ -112,7 +112,7 @@ extends Resource
 @export_range(0, 30) var company_archers: int = 4
 @export_range(0, 60) var courtyard_reserve: int = 10
 ## Seconds a climbing enemy needs to get up a ladder onto the wall walk.
-@export_range(0.5, 10.0, 0.1, "suffix:s") var climb_time_s: float = 1.5
+@export_range(0.5, 10.0, 0.1, "suffix:s") var climb_time_s: float = 3.0 # balance pass D27 (was 1.5): the walk archers get time to shoot climbers
 ## A section counts as scaled while anyone climbs it or stands on its walk, and this long after.
 @export_range(0.0, 10.0, 0.5, "suffix:s") var scaled_hold_s: float = 2.0
 ## Archers on the wall walk shoot direct, their range + this (the height).

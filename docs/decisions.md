@@ -42,6 +42,7 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
 | D24 | Ballista hunts big enemies; ramparts and ground are separate levels | Decided | 2026-12-18 |
 | D25 | Unit stat system: attack x armor types; elements Ice, Fire, Holy x natures | Accepted; phases 1-2 built | 2026-12-18 |
 | D26 | Tone: classic high/low fantasy tropes, a little grimdark | Decided | 2026-12-18 |
+| D27 | Balance pass 1 from bot metrics: defences and per-enemy stats, never horde or army size | Decided (trial) | 2026-12-18 |
 
 ---
 
@@ -275,3 +276,27 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
 - **Why:** "we should make note that this entire game should follow high fantasy / low fantasy
   tropes. A little grimdark is cool too ;)". It grew out of the element tropes in D25.
 - **Added by us:** "not gore", to keep a broad mobile audience; tell us if you want it darker.
+
+## D27 Balance pass 1 from bot metrics
+- **Status:** Decided (trial: the playtest has the last word). **Date:** 2026-12-18.
+- **Decision:** tune difficulty from measured data. Every pass logs all damage and the run's
+  events (SimMetrics), plays bot policies over many seeds (bot_runner), sweeps one lever at a time,
+  and keeps a report in `docs/balance/`. Pass 1:
+  - ladders 3 s (was 1.5)
+  - walls 1500 / 1900 / 2300 (was 800 / 1000 / 1200)
+  - skeleton 25 HP, 4 damage, rises 40% once (was 30 HP, 5 damage, 75% twice)
+  - troll 300 HP, regen 5/s (was 400 HP, 20/s)
+  - ogre damage 30 (was 60)
+  - Archer Tower 20, Ballista 120 (was 10 and 80)
+  - the gate crowd cap fixed (5 at a time, not 5 swings per tick)
+  - Frost Arrows and Blessed Blades pulled forward
+  - Result (8 seeds): the smart bot wins 38% and reaches the last wave 88% (target 30-45% / 70%);
+    the floor bot still loses by wave 3-4.
+- **Why:** "Your tests should take the data regarding difficulty (still losing by wave 3) to
+  rebalance the game. We can look into every variable. We should log all damage and any other
+  metrics that can helps us make sense and balance things."
+- **Kept:** D23. Horde sizes, the army, cards and garrisons are unchanged; the levers are defences,
+  per-enemy stats and pacing.
+- **Replaced:** the numbers above, and D25's proposal values for the ballista, ogre and archer
+  tower (the proposal's tables show the pre-pass numbers).
+- **Report:** [balance/2026-12-18-pass1.md](balance/2026-12-18-pass1.md).

@@ -6,14 +6,14 @@
 script = ExtResource("1_cykbq")
 id = &"troll"
 display_name = "Troll"
-max_hp = 400
+max_hp = 300
 damage = 25
 attacks_per_sec = 0.5
 speed = 2.0
 radius = 0.8
 traits = 2
 countered_by = Array[int]([1])
-regen_per_sec = 20.0
+regen_per_sec = 5.0
 regen_suppress_s = 4.0
 cleave_targets = 3
 cleave_arc_m = 2.0

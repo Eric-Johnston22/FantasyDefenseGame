@@ -12,8 +12,15 @@ var cfg: RunConfig
 
 func before_each() -> void:
 	militia = load("res://data/units/militia.tres")
-	skeleton = load("res://data/enemies/skeleton.tres")
-	troll = load("res://data/enemies/troll.tres")
+	# Mechanics tests: pin the numbers they were written with, so tuning the data (D27) doesn't
+	# move them. test_content checks the live tuning.
+	skeleton = (load("res://data/enemies/skeleton.tres") as EnemyDef).duplicate()
+	skeleton.max_hp = 30
+	skeleton.reassemble_chance = 0.75
+	skeleton.reassemble_max = 2
+	troll = (load("res://data/enemies/troll.tres") as EnemyDef).duplicate()
+	troll.max_hp = 400
+	troll.regen_per_sec = 20.0
 	cfg = RunConfig.new()
 
 

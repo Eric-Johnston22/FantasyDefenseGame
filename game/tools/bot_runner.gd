@@ -10,7 +10,7 @@ extends SceneTree
 ## vanguard is down to RETREAT_AT soldiers):
 ##   smart    counters the next wave: ballista for engines and big enemies, Fire Arrows for trolls
 ##            and engines, Blessed Blades for skeletons, Masons when the wall is low, else towers,
-##            then Frost Arrows, then soldiers
+##            then Frost Arrows, then soldiers; two towers on the standing wall, the rest on the next
 ##   towers   towers first, then soldiers, then runes
 ##   soldiers soldiers first, then towers, then runes
 ##   fire     runes first, then towers, then soldiers
@@ -83,11 +83,15 @@ func _apply_tweaks(run: RunDef) -> void:
 	if _tweaks.is_empty():
 		return
 	var by_id: Dictionary = {"config": run.config}
-	for dir in ["enemies", "units", "towers", "cards", "runes"]:
+	# Cards first: a card and its tower share an id (ballista), and the tower should win. A card is
+	# still reachable as card:<id>.
+	for dir in ["cards", "runes", "units", "enemies", "towers"]:
 		for f in DirAccess.get_files_at("res://data/" + dir):
 			if f.ends_with(".tres"):
 				var r: Resource = load("res://data/%s/%s" % [dir, f])
 				by_id[String(r.get("id"))] = r
+				if dir == "cards":
+					by_id["card:" + String(r.get("id"))] = r
 	for t in _tweaks.split(";", false):
 		var eq: int = t.find("=")
 		var lhs: String = t.substr(0, eq).strip_edges()
@@ -95,8 +99,10 @@ func _apply_tweaks(run: RunDef) -> void:
 		var target: String = lhs.substr(0, dot)
 		var prop: String = lhs.substr(dot + 1)
 		var value: Variant = str_to_var(t.substr(eq + 1).strip_edges())
-		assert(by_id.has(target), "tweak: no such target %s" % target)
-		assert(prop in by_id[target], "tweak: %s has no %s" % [target, prop])
+		if not by_id.has(target) or not prop in by_id[target]:
+			printerr("tweak: no %s.%s" % [target, prop])
+			quit(1)
+			return
 		by_id[target].set(prop, value)
 		print("tweak: %s.%s = %s" % [target, prop, str(by_id[target].get(prop))])
 
@@ -110,7 +116,7 @@ func _play(run: RunDef, policy: String, seed_value: int) -> Dictionary:
 		var c := InputCommand.make(sim.tick, 0, _ability(sim, policy))
 		match d.phase:
 			WaveDirector.Phase.BUILD:
-				c.build = InputCommand.build_value(_pick(sim, policy))
+				c.build = InputCommand.build_value(_pick(sim, policy), _spot(sim) if policy == "smart" else InputCommand.NO_SPOT)
 			WaveDirector.Phase.PREP:
 				c.build = InputCommand.READY
 		sim.step(c)
@@ -204,6 +210,21 @@ func _pick(sim: GameSim, policy: String) -> int:
 			if sim.run.card_pool[d.offer[k]].id == id:
 				return k
 	return 0
+
+
+## Smart tower placement: two on the standing wall, then the next wall in (they outlive the first).
+func _spot(sim: GameSim) -> int:
+	var f := sim.fortress
+	var on_front: int = 0
+	for s in f.spot_pos.size():
+		if f.spot_tower[s] != null and f.spot_ring[s] == f.ring:
+			on_front += 1
+	var want_ring: int = f.ring if on_front < 2 else f.ring + 1
+	for r in [want_ring, f.ring, f.ring + 1, f.ring + 2]:
+		for s in f.spot_pos.size():
+			if f.spot_ring[s] == r and f.spot_tower[s] == null and f.spot_alive(s):
+				return s
+	return InputCommand.NO_SPOT
 
 
 func _first_of(sim: GameSim, order: Array) -> int:
