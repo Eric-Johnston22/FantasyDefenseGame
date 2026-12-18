@@ -1,4 +1,8 @@
-# M2 Greybox "Find the Fun" — Plan v1 (2026-12-13)
+# M2 Greybox "Find the Fun" — Plan v2 (2026-12-17, siege)
+
+> **v2 (2026-12-17):** the game pivoted from a gate runner to a siege roguelite (D13-D21 in
+> `docs/decisions.md`). Scope, proofs and the open tasks below are rewritten for the siege; done
+> rows keep their original text as history. The runner run stays in the repo, parked.
 
 **Goal:** prove the core loop is fun with capsules on PC before any art, device or meta work.
 **Timebox:** 16 work weeks = **~160 user hours** (at ~10 focus h/week). Review target **2027-04-19** (optimistic 2027-03-29; one extension of max +4 weeks -> 2027-05-17). Scope is the variable, not the date.
@@ -10,10 +14,10 @@
 |---|---|
 | PC build, portrait window, mouse drag = one finger | Android/iOS builds (except the optional perf spike G03b) |
 | Capsule/box placeholder shapes, flat colors, placeholder SFX | Blender, final art, VAT, animation, music |
-| Units: Militia, Archers, Knights (promotion), Hero | Magic row (hero's Meteor covers AoE), other unit types |
-| Enemies: goblin swarm, skeletons, trolls | Orcs, harpies, cultists, shield walls |
-| Gates: add, multiply, cursed (shootable flip), promotion, Fire rune | Other runes (holy, frost), gate editor UI |
-| 3 **handmade** segments as data, 1 boon checkpoint (1 of 3), 1 boss (Troll Chieftain) | Procedural `SegmentGenerator`, daily/endless modes, Hydra |
+| Units: Militia, Archers, Knights (promotion), Hero (on the keep) | Magic row (hero's Meteor covers AoE), other unit types |
+| Enemies: goblins, kobolds (grappling hooks), skeletons, trolls, ogres; engines: ram, siege tower, catapult | Harpies, cultists, shield walls, more engines |
+| Siege: 3 wall rings, sections with companies + courtyard reserve, towers on wall slots, card draft, vanguard (orders, Glory, retreat), Brace / Volley / Charge, Fire rune | Gates and the runner mode (parked, D13), other runes (holy, frost) |
+| 6 **handmade** waves as data + a boss wave (Troll Chieftain) | Procedural waves, daily/endless modes, Hydra, meta unlocks |
 | One hero, one ability (Meteor) | Second ability, hero roster |
 | Restart/Retry + results screen, debug overlay, metrics log | Menus, settings, save, meta, Armory, monetization, onboarding text |
 
@@ -21,11 +25,11 @@
 
 | # | Proof | Pass evidence |
 |---|---|---|
-| P1 | Steering is precise and readable | Intended = actual gate >= 90% (asked after each run + log); <= 1 `LOST` per run |
-| P2 | Gate choices are decisions, not reflexes | >= 1 trap pair per segment; trap correct pick >= 60% by run 3; no pair > 85%; testers explain why |
-| P3 | The crowd clash pays off | `WOW` reactions at gates/clashes; >= 3 of 5 name a gate or clash as best moment |
-| P4 | One full run loop holds up | 3 segments + boon (after seg 2, provisional) + boss in 3–5 min; >= 60% Retry within 10 s; median >= 3 voluntary runs |
-| P5 | Counter-play is legible | After 2–3 runs >= 70% can say what beats trolls/skeletons, no tutorial text |
+| P1 | The siege reads at a glance | After a run >= 4 of 5 testers describe a breach correctly (which section, how they got in, who plugged it) |
+| P2 | Draft and vanguard choices are decisions, not reflexes | No card picked > 85% when offered; retreat timing varies by run; testers explain why they retreated when they did |
+| P3 | The crowd clash pays off | `WOW` reactions at clashes and breaches; >= 3 of 5 name a clash, a breach or an engine as best moment |
+| P4 | One full run loop holds up | 6 waves + boss in 5–8 min; >= 60% Retry within 10 s; median >= 3 voluntary runs |
+| P5 | Counter-play is legible | After 2–3 runs >= 70% can say what beats rams, siege towers, catapults, trolls and skeletons, no tutorial text |
 
 P2 or P5 failing in 2 rounds -> pivot discussion, not more polish. Art will not fix it.
 
@@ -66,22 +70,22 @@ Status: `todo / doing / done / cut`. Record **Actual h** — it calibrates every
 | G13i2 | **Playtest 3 fixes:** melee wait in the courtyard until their section is scaled; camera shows only the standing wall, its courtyard and the field; hordes spawn in the middle as wide as they are big; hordes about 2.2x (to 220 a wave) with the army, cards and garrisons scaled to match; Horde capacity 1200, Warband 500 | gameplay-programmer | — | G13i | done | ~0.3 (212 tests; bots: soldiers 5/6, towers 0/6, towers + early retreat 6/6, first card 1/6) |
 | G13j | **Wall defence step 2 (D21):** battering ram (gate only), siege towers (dock, one-at-a-time bridge onto the walk for every enemy), engine armor and Burning x15, gate crowd cap 5 | gameplay-programmer | — | G13i | done | ~0.4 (216 tests; bots: holding the vanguard to the end 0-1/6, retreating in time 5-6/6) |
 | G13k | **Wall defence step 3:** catapults, ogres, grappling hooks; then the difficulty pass | gameplay-programmer, game-designer | — | G13j | todo | |
-| G13 | Steer + clash feel pass; **primary-ring toy test** (3 people, informal) | game-designer | 4 | G08–G13a | todo | First look at: wave approach time, gate spacing vs waves, formation width (a wider, shallower line may read better as "holding the keep") |
+| G13 | Siege feel pass; **primary-ring toy test** (3 people, informal) | game-designer | 4 | G13k | todo | v2: first look at wave approach time, whether wall sections / breaches / engines read, the camera, the retreat moment |
 | **C. Secondary ring** | | | | | | |
 | G14 | Archers: targeting + DIRECT projectiles; Burning status; Fire rune applies burn | gameplay-programmer | 7 | G12 | done | ~0.4 (`core/projectiles.gd` swept segment-vs-circle hits; archers pick the nearest enemy not already doomed by arrows in flight and lead it; arrows 24 m/s (`UnitDef.projectile_speed`); runes add element + Burning to their role's hits (melee too); Burning = refresh, strongest wins, FIRE DoT per tick; `ProjectilePresenter` oversized arcing sticks, white / orange; burn tint is weak under hit flashes, G11 should add a proper burn look; cursed gates still use the interim DPS rule until G24; 90+60 v 150 tick 0.64 ms; 10 tests) |
 | G15 | Skeleton reassembly + troll regen with fire suppression; distinct enemy silhouettes/colors | gameplay-programmer | 5 | G14 | done | ~0.4 (`Horde.UState.DOWN` bone piles: skeletons at 0 HP roll 75% (COMBAT stream) to collapse, rise after 2 s at full HP, max 2; no roll if burning or killed by a `countered_by` element; piles aren't targets and keep their group uncleared. Regen in the status phase, blocked `regen_suppress_s` after any countering hit (Burning DoT ticks count: off while burning + 4 s). Troll cleave hits 2 more within 2 m. Looks: `EnemyDef.body` silhouettes (goblin squat red capsule, skeleton tall pale-blue box, troll violet top-heavy cylinder), piles drawn flat + dimmed, rise stretches up 0.4 s. Probe seeds 7/11/23, 1200 m: right-only 36-45 collapses, 163-207 HP regen, army 136-141; Fire path 0-3 collapses, 5-32 regen, 4-8 fewer lost, but army 93-98 because it skips +20/+30 Militia: Fire is a counter but not yet worth its gate (G13 tuning). Piles hide under the melee crowd: rise/dust cue in G16; 10 tests) |
-| G16 | Clash payoff juice: count pop, death puffs, gate-pass flash, light shake (never during telegraphs), placeholder SFX | godot-engineer | 4 | G12 | todo | |
-| G17 | Hero + Meteor (tap button >= 64 pt, burn), auto-cast toggle | gameplay-programmer | 6 | G14 | todo | The hero already shoots (G13b); the bottom corners hold Brace / Charge, so Meteor needs its own spot |
+| G16 | Siege juice: death puffs, rock impacts, wall-hit crumble + light shake (never during telegraphs), breach / section-scaled cues, placeholder SFX | godot-engineer | 4 | G13k | todo | v2 (was: gate-pass flash, count pop) |
+| G17 | Hero + Meteor (tap button >= 64 pt, burn), auto-cast toggle | gameplay-programmer | 6 | G14 | todo | v2: the hero stands on the keep and fires once the keep is the standing wall; Meteor works on any ring (a reason to keep the hero alive); its button needs a spot beside Brace / Volley / Charge |
 | **D. Run loop + tertiary ring** | | | | | | |
-| G18 | Author 3 segments as data: gate rows, encounters, threat-preview banners (tables below) | game-designer | 5 | G06 | todo | |
-| G19 | Segment runner: load `SegmentDef`s, spawn encounters, place gates | gameplay-programmer | 4 | G18 | todo | |
-| G20 | Boon checkpoint: 3 offered from 6, seeded; `StatBlock` modifiers | gameplay-programmer | 6 | G19 | todo | |
-| G21 | Troll Chieftain: `BossBrain` 2 phases, slam w/ 1.0 s telegraph, stuck-club weak window, add spawns | gameplay-programmer | 7 | G15 | todo | |
-| G22 | Telegraph decal (lane-third fill, readable over crowds, no overdraw blowout) | shader-artist | 3 | G21 | todo | |
-| G23 | Run flow + HUD: start -> segs -> boon -> boss -> results (cause, army per checkpoint) -> Retry | godot-engineer | 5 | G19 | todo | |
+| G18 | Waves v4 + threat preview: the next wave's threats (engines, trolls, kobolds) named on the draft panel so the pick is informed | game-designer | 4 | G13k | todo | v2 (was: author 3 runner segments) |
+| G19 | Wave runner | gameplay-programmer | — | — | done | v2: done as `WaveDirector` + `RunDef.waves` (G13c); runner segments parked |
+| G20 | Boon checkpoint | — | — | — | **cut** | v2: the card draft and Glory thresholds fill this role (D13, D16) |
+| G21 | Troll Chieftain boss wave (wave 7): `BossBrain` 2 phases, slam with a 1.0 s telegraph on a wall section (kills defenders on the walk), stuck-club weak window, add spawns | gameplay-programmer | 7 | G15 | todo | v2 (was: a boss at the end of the road) |
+| G22 | Telegraph decal on a wall section / courtyard (readable over crowds, no overdraw blowout) | shader-artist | 3 | G21 | todo | |
+| G23 | Run flow + HUD: start -> waves -> boss -> results (cause, waves held, Glory, vanguard fate, walls lost) -> Retry | godot-engineer | 5 | G18 | todo | v2 |
 | G24 | Cursed gate flips positive after damage threshold (shootable) | gameplay-programmer | 3 | G14 | done | in G13b (hero bolts shoot it up to 0, then it flips) |
-| G25 | Metrics logger: event schema (playtesting.md §6) -> JSONL/CSV per run + spreadsheet template | gameplay-programmer | 4 | G23 | todo | |
-| G26 | Headless bot runner: greedy-number vs counter-aware policy over 100 seeds | gameplay-programmer | 5 | G25 | **pre-cut** | |
+| G25 | Metrics logger: siege events (picks, retreat wave, breaches, ring falls, engines killed, cause of loss) -> JSONL/CSV per run + spreadsheet template | gameplay-programmer | 4 | G23 | todo | v2 |
+| G26 | Headless bot runner: the ad-hoc balance bots as a tool (draft policies x retreat timing x seeds, one table) | gameplay-programmer | 2 | — | todo | v2: un-cut, cheap now (the bots exist as throwaway scripts) |
 | **E. Validate** | | | | | | |
 | G27 | Self-play tuning: 10 consecutive runs, fix top 3 issues | game-designer | 5 | G23 | todo | |
 | G28 | Playtest round 1: prep, 5–6 sessions, analysis, report | user + production-lead | 10 | G27 | todo | |
@@ -89,10 +93,14 @@ Status: `todo / doing / done / cut`. Record **Actual h** — it calibrates every
 | G30 | Playtest round 2 (fresh testers for P1/P5; returning OK for P2 depth) | user + production-lead | 10 | G29 | todo | |
 | G31 | Milestone review + mini-postmortem + re-baseline `milestones.md` from actual hours | production-lead | 3 | G30 | todo | |
 
-Totals: A 17, B 49, C 22, D 42 (37 without G26), E 38 -> **~163 h with G26 cut** vs 160 h timebox (G03b drops 3 h if there is no phone).
+Totals (v1, runner): A 17, B 49, C 22, D 42 (37 without G26), E 38 -> ~163 h vs 160 h timebox. v2 re-baselines at the milestone review (G31) from actual hours: the siege pivot replaced D's segment / boon work (−15 h) and added the G13a–k siege tasks.
 Checkpoint: primary ring (G05–G13) done by ~2027-02-22. If not, cut from the greybox cut list in `risks-and-cuts.md`.
 
 ## Greybox tuning targets (all "greybox, tune later" — from game-designer)
+
+> v2: the tables below are the runner's v1 targets, kept as history. Live siege numbers (army,
+> waves, cards, wall companies, engines) are in `docs/siege-design.md`; the bots' win rates per
+> strategy are in `docs/devlog.md`.
 
 **Army** — start 10 Militia + 4 Archers + Hero. The army holds its line at the keep (D11) and shifts sideways with spring smoothing.
 
@@ -134,7 +142,7 @@ Checkpoint: primary ring (G05–G13) done by ~2027-02-22. If not, cut from the g
 
 **Boons:** Kindling (burning enemies take +50%), Ember Blades (Militia attacks ignite), Piercing Volley (arrows pierce 1), Iron Line (Knights -40% slam/cleave dmg), Rally Horn (add gates +50%), Wildfire (Meteor CD -30%, radius +2 m).
 **Meteor:** tap, 0.4 s cast, 6 m radius 15 m ahead in hero's lane, 60 dmg + Burning 4 s, CD 20 s; auto-cast on densest cluster, 10–25% weaker than manual.
-**Win targets:** run 1 reach boss 70%, win 30–45%; run 3 reach boss 90%, win 60–75%.
+**Win targets:** run 1 reach boss 70%, win 30–45%; run 3 reach boss 90%, win 60–75%. (v2: same targets for the siege; "boss" = the wave 7 Troll Chieftain.)
 
 **Knobs most likely to move after round 1:** steering spring/gate width (P1 < 90%); troll regen + skeleton reassembly (fire pick < 40% or > 90%); run speed + preview distance ("didn't see it"); boss HP/regen (outside 45–75 s, or fire vs no-fire win gap > 30 pts); encounter counts (clash bland, or poor runs die in seg 1).
 
@@ -143,7 +151,7 @@ Checkpoint: primary ring (G05–G13) done by ~2027-02-22. If not, cut from the g
 **Per task:** runs in the PC build from main; typed GDScript, no new warnings/errors; `core/` purity grep and tests pass; numbers live in `.tres`, not code; player-facing tasks played once by someone other than the implementing agent (the user counts); actual hours logged.
 
 **Milestone (M2):**
-- [ ] One full run (3 segs + boon + boss) playable start to Retry, 3–5 min, PC 60 fps at peak counts
+- [ ] One full siege (6 waves + boss wave) playable start to Retry, 5–8 min, PC 60 fps at peak counts (~250 enemies + ~300 soldiers)
 - [ ] Determinism test passes; metrics file written for every run
 - [x] Debug tools work (spawn, jump, god mode, time scale, overlay)
 - [ ] 2 playtest reports, both rounds pass all 5 proofs (or a written pivot/extend decision)
