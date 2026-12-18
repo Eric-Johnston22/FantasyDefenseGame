@@ -46,6 +46,13 @@ var combat: CombatSystem
 var fortress: Fortress
 var director: WaveDirector
 var card_rng: SeededRng
+## The vanguard: the army outside the walls (docs/siege-design.md). It holds until it is wiped out
+## or sounds the retreat; then the siege is towers, walls and (at the keep) the hero.
+enum Vanguard { HOLDING, RETREATING, GARRISONED, LOST }
+var vanguard: int = Vanguard.HOLDING
+var glory: int = 0
+var orders_used: int = 0
+var garrisoned: int = 0
 ## Active rune per UnitDef.Role (null = none), set by rune gates; CombatSystem applies it to hits.
 var runes_by_role: Array[RuneDef] = [null, null, null]
 
@@ -116,7 +123,7 @@ func _start_siege(seed_value: int) -> void:
 	warband.hero_offset = Vector2(0.0, fortress.hero_post_z() - anchor_z)
 	prev_anchor_z = anchor_z
 	warband.snap_to_formation(Vector2(anchor_x, anchor_z))
-	director.deal(card_rng, fortress.free_spots())
+	director.deal(card_rng, fortress.free_spots(), orders_open())
 	events.push(&"card_offer", tick, {"wave": director.wave})
 
 
@@ -135,6 +142,11 @@ func step(cmd: InputCommand) -> void:
 	elif ability_request == InputCommand.ABILITY_VOLLEY:
 		combat.volley_requested = true
 	if director != null:
+		if vanguard != Vanguard.HOLDING: # Brace and Charge are the vanguard's; Volley stays
+			combat.charge_requested = false
+			combat.brace_requested = false
+		if ability_request == InputCommand.ABILITY_RETREAT:
+			_sound_retreat()
 		_siege_step(cmd)
 		tick += 1
 		return
@@ -194,7 +206,10 @@ func _siege_step(cmd: InputCommand) -> void:
 	prev_anchor_x = anchor_x
 	prev_anchor_z = anchor_z
 	anchor_x = 0.0
-	anchor_z = move_toward(anchor_z, f.army_line_z(warband.formation_depth), config.fall_back_speed * DT)
+	var line_z: float = f.army_line_z(warband.formation_depth)
+	if vanguard == Vanguard.RETREATING: # back through the gate, to just behind the standing wall
+		line_z = f.standing_z() + Fortress.WALL_DEPTH + 1.5
+	anchor_z = move_toward(anchor_z, line_z, config.fall_back_speed * DT)
 	warband.hero_offset = Vector2(0.0, f.hero_post_z() - anchor_z) # the hero stays on the keep
 	var at_keep: bool = f.ring >= f.ring_z.size() - 1
 	if at_keep and not combat.hero_gun_on:
@@ -232,6 +247,7 @@ func _siege_step(cmd: InputCommand) -> void:
 		_hero_death_reported = true
 		events.push(&"hero_died", tick)
 	horde.just_cleared.clear()
+	_track_vanguard()
 	if combat.ring_fell:
 		events.push(&"ring_fell", tick, {"ring": f.ring - 1})
 		if f.fallen():
@@ -240,6 +256,8 @@ func _siege_step(cmd: InputCommand) -> void:
 			return
 	if d.wave_cleared(horde):
 		events.push(&"wave_cleared", tick, {"wave": d.wave})
+		if vanguard == Vanguard.HOLDING:
+			_gain_glory()
 		d.wave += 1
 		if d.wave >= d.wave_count():
 			d.phase = WaveDirector.Phase.WON
@@ -247,7 +265,7 @@ func _siege_step(cmd: InputCommand) -> void:
 		else:
 			d.phase = WaveDirector.Phase.BUILD
 			d.t = 0.0
-			d.deal(card_rng, f.free_spots())
+			d.deal(card_rng, f.free_spots(), orders_open())
 			events.push(&"card_offer", tick, {"wave": d.wave})
 
 
@@ -256,6 +274,10 @@ func _pick_card(slot: int, spot: int) -> void:
 	var c: CardDef = director.offered(slot)
 	if c == null:
 		return
+	if c.is_vanguard_order():
+		if not orders_open():
+			return
+		orders_used += 1
 	var at := Vector2(anchor_x, anchor_z)
 	var built: int = -1
 	match c.effect:
@@ -274,6 +296,77 @@ func _pick_card(slot: int, spot: int) -> void:
 			director.barracks_amount.append(c.amount)
 	director.take(slot)
 	events.push(&"card_picked", tick, {"card": c.id, "title": c.title, "spot": built})
+
+
+# --- Vanguard (G13h) ------------------------------------------------------------------------------
+
+## True while soldier cards can still reinforce the vanguard.
+func orders_open() -> bool:
+	return vanguard == Vanguard.HOLDING and orders_used < config.vanguard_orders
+
+
+func orders_left() -> int:
+	return maxi(0, config.vanguard_orders - orders_used) if vanguard == Vanguard.HOLDING else 0
+
+
+## Sound the Retreat (once): the vanguard stops fighting and walks back through the gate; each
+## soldier who makes it garrisons the standing wall.
+func _sound_retreat() -> void:
+	var d := director
+	if vanguard != Vanguard.HOLDING or d.phase == WaveDirector.Phase.WON or d.phase == WaveDirector.Phase.LOST:
+		return
+	vanguard = Vanguard.RETREATING
+	combat.retreating = true
+	combat.brace_t = 0.0
+	combat.charge_lunge = 0.0
+	events.push(&"retreat", tick, {"n": warband.army_count()})
+	if d.phase == WaveDirector.Phase.BUILD: # soldier cards leave the offer
+		d.deal(card_rng, fortress.free_spots(), false)
+		events.push(&"card_offer", tick, {"wave": d.wave})
+
+
+## Garrisons soldiers who got behind the wall; notices when the vanguard is gone.
+func _track_vanguard() -> void:
+	var f := fortress
+	if vanguard == Vanguard.RETREATING:
+		var by_type: PackedInt32Array = warband.withdraw_past(f.standing_z() + Fortress.WALL_DEPTH * 0.5)
+		for t in by_type.size():
+			if by_type[t] > 0:
+				f.add_garrison(warband.types[t], by_type[t])
+				garrisoned += by_type[t]
+		if warband.army_count() == 0:
+			vanguard = Vanguard.GARRISONED
+			combat.retreating = false
+			events.push(&"garrisoned", tick, {"n": garrisoned, "ring": f.ring})
+	elif vanguard == Vanguard.HOLDING and warband.army_count() == 0:
+		vanguard = Vanguard.LOST
+		events.push(&"vanguard_lost", tick, {"wave": director.wave, "glory": glory})
+
+
+## +1 Glory for a wave the vanguard held through; bonuses unlock at thresholds.
+func _gain_glory() -> void:
+	glory += 1
+	var bonus: String = ""
+	if glory == config.glory_towers_at:
+		combat.tower_damage_mult = config.glory_tower_damage_mult
+		bonus = "Towers +%d%% damage" % roundi((config.glory_tower_damage_mult - 1.0) * 100.0)
+	if glory == config.glory_walls_at:
+		fortress.toughen(config.glory_wall_hp_mult)
+		bonus = "Walls +%d%% HP" % roundi((config.glory_wall_hp_mult - 1.0) * 100.0)
+	if glory == config.glory_hero_at:
+		combat.hero_damage_mult = config.glory_hero_damage_mult
+		bonus = "The hero is empowered"
+	events.push(&"glory", tick, {"glory": glory, "bonus": bonus})
+
+
+## The next Glory bonus: [total needed, name], or [] when none is left.
+func next_glory_bonus() -> Array:
+	for pair: Array in [[config.glory_towers_at, "towers +%d%%" % roundi((config.glory_tower_damage_mult - 1.0) * 100.0)],
+			[config.glory_walls_at, "walls +%d%%" % roundi((config.glory_wall_hp_mult - 1.0) * 100.0)],
+			[config.glory_hero_at, "hero empowered"]]:
+		if glory < pair[0]:
+			return pair
+	return []
 
 
 func _begin_wave() -> void:
@@ -334,7 +427,7 @@ func state_hash() -> String:
 	if director != null:
 		ctx.update(fortress.hash_bytes())
 		ctx.update(director.hash_bytes())
-		ctx.update(PackedInt64Array([card_rng.state]).to_byte_array())
+		ctx.update(PackedInt64Array([card_rng.state, vanguard, glory, orders_used, garrisoned]).to_byte_array())
 	var rune_ids := PackedStringArray()
 	for r in runes_by_role:
 		rune_ids.append(String(r.id) if r != null else "")

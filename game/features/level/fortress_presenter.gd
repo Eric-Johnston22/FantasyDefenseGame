@@ -5,6 +5,7 @@ extends Node3D
 ## tower slots on the wall walk (left, gatehouse, right) and the towers built on them. The standing
 ## wall darkens toward red as it loses HP and shakes when hit; a fallen wall slumps into rubble and
 ## its towers go with it. While a tower card is being placed the free slots glow and show numbers.
+## A garrison (Sound the Retreat) stands on its wall walk: archers green, the rest militia blue.
 
 const WALL_H := [2.0, 2.4, 2.8]
 ## Gatehouse: the gate opening's half width, and how far the gatehouse rises above the wall.
@@ -19,6 +20,10 @@ const DOOR := Color(0.35, 0.24, 0.14)
 const SPOT := Color(0.42, 0.38, 0.3)
 const SPOT_GLOW := Color(1.0, 0.85, 0.35)
 const SHAKE_TIME: float = 0.12
+const GARRISON_ARCHER := Color(0.35, 0.7, 0.35)
+const GARRISON_MELEE := Color(0.42, 0.58, 0.9)
+## Most figures drawn per wall (a bigger garrison is still counted in full).
+const GARRISON_SHOWN: int = 48
 
 var placing: bool = false
 
@@ -30,6 +35,8 @@ var _spot_mats: Array[StandardMaterial3D] = []
 var _spot_labels: Array[Label3D] = []
 var _towers: Array[Node3D] = []
 var _shake_t: float = 0.0
+var _garrison_views: Array[MultiMeshInstance3D] = []
+var _garrison_drawn := PackedInt32Array()
 
 
 func setup(sim: GameSim) -> void:
@@ -42,6 +49,8 @@ func setup(sim: GameSim) -> void:
 	_spot_mats.clear()
 	_spot_labels.clear()
 	_towers.clear()
+	_garrison_views.clear()
+	_garrison_drawn.clear()
 	if sim.fortress == null:
 		return
 	var f := sim.fortress
@@ -71,6 +80,21 @@ func setup(sim: GameSim) -> void:
 			_box(ring, Vector3(3.0 if keep else 2.4, th, 3.0 if keep else 2.4), Vector3(x, th * 0.5, d * 0.5), mat)
 		_rings.append(ring)
 		_ring_mats.append(mat)
+		var gv := MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		var body := CapsuleMesh.new()
+		body.radius = 0.25
+		body.height = 1.1
+		mm.mesh = body
+		gv.multimesh = mm
+		var gm := StandardMaterial3D.new()
+		gm.vertex_color_use_as_albedo = true
+		gv.material_override = gm
+		ring.add_child(gv)
+		_garrison_views.append(gv)
+		_garrison_drawn.append(-1)
 	for s in f.spot_pos.size():
 		var spot := Node3D.new()
 		spot.position = Vector3(f.spot_pos[s].x, slot_height(s), f.spot_pos[s].y)
@@ -133,6 +157,11 @@ func update_view(delta: float) -> void:
 	if _shake_t > 0.0 and not f.fallen():
 		_shake_t = maxf(0.0, _shake_t - delta)
 		_rings[f.ring].position.x = sin(_shake_t * 160.0) * 0.08
+	for k in _rings.size():
+		var shown: int = 0 if k < f.ring else mini(f.garrison[k], GARRISON_SHOWN)
+		if shown != _garrison_drawn[k]:
+			_garrison_drawn[k] = shown
+			_draw_garrison(k, shown)
 	for s in f.spot_pos.size():
 		var alive: bool = f.spot_alive(s)
 		var free: bool = f.spot_tower[s] == null
@@ -144,6 +173,26 @@ func update_view(delta: float) -> void:
 			_towers[s] = _build_tower(s, f.spot_tower[s])
 		if _towers[s] != null:
 			_towers[s].visible = alive # a wall's towers fall with it
+
+
+## Lays `shown` figures along ring k's wall walk, both sides of the gatehouse, archers in front.
+func _draw_garrison(k: int, shown: int) -> void:
+	var f := _sim.fortress
+	var mm: MultiMesh = _garrison_views[k].multimesh
+	mm.instance_count = shown
+	if shown == 0:
+		return
+	var archers: int = mini(shown, roundi(float(shown) * f.garrison_archers[k] / maxf(1.0, f.garrison[k])))
+	var half: float = _sim.config.lane_half_width + WALL_OVERHANG - 2.0
+	var run_w: float = half - GATE_HALF - 1.6
+	var h: float = wall_height(k)
+	for i in shown:
+		var side: float = -1.0 if i % 2 == 0 else 1.0
+		var along: float = (float(i / 2) + 0.5) / ceilf(shown * 0.5)
+		var x: float = side * (GATE_HALF + 1.6 + along * run_w)
+		var z: float = Fortress.WALL_DEPTH * (0.3 if i < archers else 0.7)
+		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(x, h + 0.55, z)))
+		mm.set_instance_color(i, GARRISON_ARCHER if i < archers else GARRISON_MELEE)
 
 
 func _build_tower(s: int, def: TowerDef) -> Node3D:

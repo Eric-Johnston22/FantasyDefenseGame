@@ -33,6 +33,25 @@ so there is no persistent base to sell timers against.
   to the wall behind it; the keep and the hero come into view once you fall back to the inner
   wall.
 
+## The vanguard (decided 2026-12-17, D16, G13h)
+The army outside the walls is the **vanguard**, and it is meant to be spent: how long can it hold
+before the real siege of the walls?
+- **Vanguard orders:** soldier cards (Militia Muster, Archer Company) and Knights' Hall reinforce
+  it, **3 per run**. The card shows "Vanguard order: 2 of 3 left"; once spent, or once the
+  vanguard is gone, they leave the draft. Barracks is out of the siege draft (weight 0).
+- **Glory:** +1 for each wave cleared while the vanguard still holds. Bonuses at 1 (towers +10%
+  damage), 3 (walls +20% HP), 5 (the hero is empowered: 2x damage). HUD: "GLORY 2 (next: walls
+  +20% at 3)   orders 1/3".
+- **Sound the Retreat** (once; tap twice, key G): the vanguard stops fighting and walks back
+  through the gate. Each soldier who gets behind the standing wall **garrisons** it: archers shoot
+  from the wall walk (their range + 4 m), the rest shore the wall up (+0.75 x their max HP: a
+  Knight counts about 4 Militia). The garrison stands on the wall walk and falls with the wall.
+- Once the vanguard is gone (retreated or wiped out) the siege is towers, walls and, at the keep,
+  the hero. **Brace and Charge are the vanguard's** and go dark; Volley stays (towers, garrison).
+- Bots, 6 seeds, no abilities: soldiers first 2/6 (vanguard holds to wave 5), towers first 4/6,
+  retreat after wave 2: 3/6, after wave 3: 1/6, after wave 4: 4/6, first card 0/6. No strategy
+  dominates; the difficulty pass comes after the wall-defence redesign.
+
 ## Autochess combat (decided 2026-12-17, D14)
 The fight runs itself; the player's skill is the **setup** and the **timing**.
 - **One wide road (2026-12-17, D15; replaces squads per lane).** No lanes: the army is one line in

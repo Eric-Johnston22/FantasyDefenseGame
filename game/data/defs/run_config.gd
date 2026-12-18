@@ -76,6 +76,24 @@ extends Resource
 ## The army's line is this many ranks deep per band and widens with its size until it fills the
 ## road (one wide lane); only a bigger army than that grows deeper.
 @export_range(1, 6) var siege_line_rows: int = 2
+
+@export_group("Vanguard")
+## The army outside the walls can only be reinforced this many times a run (soldier and Knights'
+## Hall cards are vanguard orders; once spent, or once the vanguard is gone, they leave the draft).
+@export_range(0, 10) var vanguard_orders: int = 3
+## Glory: +1 for every wave cleared while the vanguard still holds the field. Bonuses unlock at
+## these totals: towers hit harder, walls get tougher, the hero is empowered.
+@export_range(1, 10) var glory_towers_at: int = 1
+@export_range(1.0, 3.0, 0.05) var glory_tower_damage_mult: float = 1.1
+@export_range(1, 10) var glory_walls_at: int = 3
+@export_range(1.0, 3.0, 0.05) var glory_wall_hp_mult: float = 1.2
+@export_range(1, 10) var glory_hero_at: int = 5
+@export_range(1.0, 5.0, 0.25) var glory_hero_damage_mult: float = 2.0
+## Sound the Retreat: the survivors withdraw through the gate and garrison the standing wall.
+## Melee soldiers shore it up (wall HP = this x their max HP: a Knight counts ~4 Militia); archers
+## shoot from the wall walk, out-ranging the field by the wall's height. They fall with the wall.
+@export_range(0.0, 5.0, 0.05) var garrison_hp_per_unit_hp: float = 0.75
+@export_range(0.0, 20.0, 0.5, "suffix:m") var garrison_archer_range_bonus: float = 4.0
 ## How fast the army falls back to the next ring, m/s.
 @export_range(1.0, 30.0, 0.5, "suffix:m/s") var fall_back_speed: float = 8.0
 

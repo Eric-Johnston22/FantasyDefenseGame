@@ -27,7 +27,8 @@ func _ready() -> void:
 
 
 ## Shows the offer (once per draft: `draft_id` changes every time a new offer is dealt).
-func show_offer(cards: Array[CardDef], heading: String, draft_id: int) -> void:
+## `notes`: an optional extra line per card (e.g. "Vanguard order: 2 of 3 left").
+func show_offer(cards: Array[CardDef], heading: String, draft_id: int, notes: PackedStringArray = PackedStringArray()) -> void:
 	if _shown_for == draft_id and visible:
 		return
 	_shown_for = draft_id
@@ -45,6 +46,8 @@ func show_offer(cards: Array[CardDef], heading: String, draft_id: int) -> void:
 		var c: CardDef = cards[k]
 		var b := Button.new()
 		b.text = "%s\n%s" % [c.title.to_upper(), c.description]
+		if k < notes.size() and notes[k] != "":
+			b.text += "\n" + notes[k]
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.focus_mode = Control.FOCUS_NONE
 		b.position = Vector2((vp.x - CARD_SIZE.x) * 0.5, y + k * (CARD_SIZE.y + GAP))

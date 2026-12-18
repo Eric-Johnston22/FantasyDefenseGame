@@ -96,6 +96,25 @@ func count_of(t: int = -1) -> int:
 	return n
 
 
+## Takes every living soldier (not the hero) whose position is past `z` (behind a wall) off the
+## field, plus all reserves. Returns how many of each type: a retreat garrisons them.
+func withdraw_past(z: float) -> PackedInt32Array:
+	var n := PackedInt32Array()
+	n.resize(types.size())
+	n.fill(0)
+	for rt in reserve.size():
+		if not types[rt].is_hero:
+			n[rt] += reserve[rt]
+			reserve[rt] = 0
+	var i: int = count - 1
+	while i >= 0:
+		if ustate[i] == UState.ALIVE and not types[type_idx[i]].is_hero and pos[i].y > z:
+			n[type_idx[i]] += 1
+			_swap_remove(i)
+		i -= 1
+	return n
+
+
 ## The number shown on the HUD: every living soldier, hero excluded.
 func army_count() -> int:
 	return count_of(-1)

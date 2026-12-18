@@ -261,10 +261,23 @@ func _on_frame_advanced(_steps: int) -> void:
 			_phase_text(sim.director.phase), "   ".join(walls)]
 	else:
 		head = "seg %d/%d" % [sim.gates.segment_at(sim.distance) + 1, sim.gates.segment_start.size() - 1]
-	_label.text = "%s\nARMY %d%s%s   Militia %d  Archers %d  Knights %d   enemies %d" % [
-		head, wb.army_count(), "   FIRE ARROWS" if fire != null else "", "   HERO DOWN" if cb.hero_dead else "",
+	if sim.director != null:
+		head += "\n" + _vanguard_text(sim)
+	_label.text = "%s\n%s %d%s%s   Militia %d  Archers %d  Knights %d   enemies %d" % [
+		head, "VANGUARD" if sim.director != null else "ARMY", wb.army_count(), "   FIRE ARROWS" if fire != null else "", "   HERO DOWN" if cb.hero_dead else "",
 		wb.count_of(_type(&"militia")), wb.count_of(_type(&"archer")), wb.count_of(_type(&"knight")),
 		sim.horde.alive_count()]
+
+
+## "Glory 2 (next: walls +20% at 3)   orders 1/3" or what became of the vanguard.
+func _vanguard_text(sim: GameSim) -> String:
+	var nxt: Array = sim.next_glory_bonus()
+	var glory: String = "GLORY %d" % sim.glory + ("  (next: %s at %d)" % [nxt[1], nxt[0]] if not nxt.is_empty() else "")
+	match sim.vanguard:
+		GameSim.Vanguard.RETREATING: return glory + "   RETREATING"
+		GameSim.Vanguard.GARRISONED: return glory + "   garrison %d on the wall" % sim.garrisoned
+		GameSim.Vanguard.LOST: return glory + "   vanguard lost"
+	return glory + "   orders %d/%d" % [sim.orders_left(), sim.config.vanguard_orders]
 
 
 func _restart() -> void:
@@ -303,6 +316,9 @@ func _on_key(key: Key) -> void:
 			if _stance.siege:
 				_stance.request_brace()
 		KEY_E, KEY_V: _stance.request_volley()
+		KEY_G:
+			if _stance.siege:
+				_stance.request_retreat()
 		KEY_1: wb.add_units(_type(&"militia"), 10, at)
 		KEY_2: wb.add_units(_type(&"archer"), 5, at)
 		KEY_3: wb.multiply(-1, 2.0, at)
@@ -342,6 +358,22 @@ func _show_events(events: Array[Dictionary]) -> void:
 			&"card_picked":
 				_popup.text = String(e["title"])
 				_popup.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
+				_flash_popup()
+			&"glory":
+				_popup.text = "Wave held!  +1 Glory (%d)" % int(e["glory"]) + ("\n" + String(e["bonus"]) if String(e["bonus"]) != "" else "")
+				_popup.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+				_flash_popup()
+			&"retreat":
+				_popup.text = "Sound the retreat!\nBack through the gate"
+				_popup.add_theme_color_override("font_color", Color(1.0, 0.7, 0.5))
+				_flash_popup()
+			&"garrisoned":
+				_popup.text = "%d soldiers garrison the wall\nArchers man the walls, the rest shore them up" % int(e["n"])
+				_popup.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0))
+				_flash_popup()
+			&"vanguard_lost":
+				_popup.text = "The vanguard has fallen\nThe walls stand alone"
+				_popup.add_theme_color_override("font_color", Color(1.0, 0.5, 0.45))
 				_flash_popup()
 			&"hero_joins":
 				_popup.text = "The keep is all that's left!\nThe hero takes up arms"
@@ -418,10 +450,13 @@ func _update_draft(sim: GameSim) -> void:
 		_draft.hide_offer()
 		return
 	var cards: Array[CardDef] = []
+	var notes := PackedStringArray()
 	for k in d.offer:
-		cards.append(sim.run.card_pool[k])
+		var c: CardDef = sim.run.card_pool[k]
+		cards.append(c)
+		notes.append("Vanguard order: %d of %d left" % [sim.orders_left(), sim.config.vanguard_orders] if c.is_vanguard_order() else "")
 	var heading: String = "Before wave 1: build your keep" if d.wave == 0 else "Wave %d held! Choose a card" % d.wave
-	_draft.show_offer(cards, heading + "\n" + _wave_preview(sim), _draft_id)
+	_draft.show_offer(cards, heading + "\n" + _wave_preview(sim), _draft_id, notes)
 
 
 ## "Next: 45 Goblins (centre)": what the coming wave brings and from where across the road.

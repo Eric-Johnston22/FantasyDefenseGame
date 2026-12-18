@@ -75,6 +75,11 @@ var hero_gun_on: bool = true
 var hero_aims: bool = false
 ## Charge: set by GameSim on the tap, resolved inside step after the grids are rebuilt.
 var charge_requested: bool = false
+## Siege: the vanguard is withdrawing (Sound the Retreat): nobody steps out of the line to fight.
+var retreating: bool = false
+## Siege Glory bonuses.
+var tower_damage_mult: float = 1.0
+var hero_damage_mult: float = 1.0
 var charge_cooldown: float = 0.0 # seconds until Charge is ready
 var charge_lunge: float = 0.0    # seconds of lunge left
 var charges: int = 0
@@ -131,6 +136,7 @@ func step(tick: int, now: float, w: Warband, h: Horde, anchor: Vector2, runes: A
 	wall_hits_this_tick = 0.0
 	if fortress != null:
 		_towers(tick, h, fortress)
+		_wall_archers(h, fortress)
 		_enemy_wall_hits(tick, w, h, fortress)
 	_set_engagement(w, h, anchor)
 	# 8. Statuses.
@@ -360,6 +366,7 @@ func _count_enemies_on_army(w: Warband, h: Horde, anchor: Vector2) -> void:
 ## shots in flight), leading it like an archer. The archers' rune (Fire Arrows) applies.
 func _towers(tick: int, h: Horde, f: Fortress) -> void:
 	var rune: RuneDef = _runes[UnitDef.Role.RANGED]
+	var dmg_mult: float = tower_damage_mult
 	for s in f.spot_pos.size():
 		var def: TowerDef = f.spot_tower[s]
 		if def == null or tick < f.spot_next_tick[s] or not f.spot_alive(s):
@@ -392,13 +399,57 @@ func _towers(tick: int, h: Horde, f: Fortress) -> void:
 			f.spot_next_tick[s] = tick + RETARGET_EVERY
 			continue
 		var aim: Vector2 = h.pos[best] + h.vel[best] * (sqrt(best_d2) / def.projectile_speed)
+		var dmg: float = def.damage * dmg_mult
 		if rune != null:
-			projectiles.fire(p, aim, def.projectile_speed, def.damage, rune.element, rune.status_dps, rune.status_duration_s, best, h.ids[best])
+			projectiles.fire(p, aim, def.projectile_speed, dmg, rune.element, rune.status_dps, rune.status_duration_s, best, h.ids[best])
 		else:
-			projectiles.fire(p, aim, def.projectile_speed, def.damage, RuneDef.Element.NONE, 0.0, 0.0, best, h.ids[best])
-		h.incoming[best] += def.damage
+			projectiles.fire(p, aim, def.projectile_speed, dmg, RuneDef.Element.NONE, 0.0, 0.0, best, h.ids[best])
+		h.incoming[best] += dmg
 		f.tower_shots += 1
 		f.spot_next_tick[s] = tick + _period(def.shots_per_sec * _volley_mult())
+
+
+## Garrisoned archers shoot from the standing wall's walk: their shots per second add up, each from
+## a spot spread along the wall, at the nearest enemy in reach (range + the wall's height bonus).
+func _wall_archers(h: Horde, f: Fortress) -> void:
+	var n: int = f.archers_on_wall()
+	if n <= 0 or f.garrison_archer == null:
+		return
+	var u: UnitDef = f.garrison_archer
+	f.garrison_shot_acc += n * u.attacks_per_sec * _volley_mult() * GameSim.DT
+	var reach: float = u.attack_range + config.garrison_archer_range_bonus
+	var reject: int = 0 if u.can_hit_air else Horde.FLAG_FLYING
+	var rune: RuneDef = _runes[UnitDef.Role.RANGED]
+	var half: float = config.lane_half_width - 1.0
+	var wz: float = f.standing_z() + Fortress.WALL_DEPTH * 0.5
+	while f.garrison_shot_acc >= 1.0:
+		var p := Vector2(lerpf(-half, half, fposmod(f.garrison_aim * 0.618034, 1.0)), wz)
+		f.garrison_aim += 1
+		var hits: int = horde_grid.query_radius(p, reach + h.max_radius, _scratch_wide, reject)
+		var best: int = -1
+		var best_d2: float = INF
+		for k in hits:
+			var e: int = _scratch_wide[k]
+			if h.ustate[e] != Horde.UState.ALIVE:
+				continue
+			var d2: float = (h.pos[e] - p).length_squared()
+			var r: float = reach + h.radius[e]
+			if d2 <= r * r and d2 < best_d2:
+				best_d2 = d2
+				best = e
+		if best < 0:
+			f.garrison_shot_acc = minf(f.garrison_shot_acc, 1.0) - 0.25 # nothing in reach from here: try along the wall next tick
+			if f.garrison_shot_acc < 1.0:
+				break
+			continue
+		f.garrison_shot_acc -= 1.0
+		f.garrison_shots += 1
+		var aim: Vector2 = h.pos[best] + h.vel[best] * (sqrt(best_d2) / u.projectile_speed)
+		if rune != null:
+			projectiles.fire(p, aim, u.projectile_speed, u.damage, rune.element, rune.status_dps, rune.status_duration_s, best, h.ids[best])
+		else:
+			projectiles.fire(p, aim, u.projectile_speed, u.damage, RuneDef.Element.NONE, 0.0, 0.0, best, h.ids[best])
+		h.incoming[best] += u.damage
 
 
 ## Siege: an enemy at the standing ring that no soldier is holding up hits the wall at its attack
@@ -457,7 +508,7 @@ func _hero_gun(tick: int, w: Warband, h: Horde) -> void:
 			dir = (aim - w.pos[i]).normalized()
 		projectiles.fire_bolt(w.pos[i] + dir * (u.radius + 0.1), dir,
 			reach,
-			u.gun_speed, float(u.gun_damage))
+			u.gun_speed, float(u.gun_damage) * hero_damage_mult)
 		_next_gun_tick = tick + maxi(1, roundi(GameSim.TICK_RATE / u.gun_shots_per_sec))
 		return
 
@@ -509,7 +560,7 @@ func hash_bytes() -> PackedByteArray:
 	var b := PackedInt32Array([enemies_killed, units_lost, 1 if hero_dead else 0, enemies_on_army, collapses,
 		charges, last_charge_hits, _next_gun_tick, 1 if brace else 0, volleys, 1 if hero_gun_on else 0]).to_byte_array()
 	b.append_array(PackedFloat32Array([charge_cooldown, charge_lunge, brace_t, brace_cooldown, volley_t,
-		volley_cooldown]).to_byte_array())
+		volley_cooldown, tower_damage_mult, hero_damage_mult, 1.0 if retreating else 0.0]).to_byte_array())
 	b.append_array(projectiles.hash_bytes())
 	return b
 
@@ -521,12 +572,12 @@ func _set_engagement(w: Warband, h: Horde, anchor: Vector2) -> void:
 	var lunging: bool = charge_lunge > 0.0
 	for i in w.count:
 		w.engage[i] = 0
-		if lunging or brace:
+		if lunging or brace or retreating:
 			var lu: UnitDef = w.types[w.type_idx[i]]
 			if lunging and w.ustate[i] == Warband.UState.ALIVE and lu.role == UnitDef.Role.MELEE and not lu.is_hero:
 				w.engage[i] = 1 # the line surges forward together, then falls back into its slots
 				w.engage_pos[i] = anchor + w.slot[i] + Vector2(0.0, -config.charge_lunge_m)
-			continue # braced: shields locked, nobody steps out
+			continue # braced or retreating: nobody steps out
 		var t: int = w.target_idx[i]
 		if t < 0 or w.ustate[i] != Warband.UState.ALIVE or t >= h.count or h.ids[t] != w.target_id[i] \
 				or h.ustate[t] != Horde.UState.ALIVE:

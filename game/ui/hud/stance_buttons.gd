@@ -5,19 +5,26 @@ extends Control
 ##   CHARGE, bottom right, tap: the line strikes and knocks back what it reaches, then cools down.
 ## Keys: hold Shift or S / Down to brace; Space or W / Up to charge.
 ## Siege (`siege` = true before it enters the tree): three TAP buttons with cooldowns, autochess
-## style: BRACE (timed shield wall), VOLLEY (archers and towers fire fast), CHARGE. Keys: S / Shift /
-## Down brace, E / V volley, Space / W / Up charge.
+## style: BRACE (timed shield wall), VOLLEY (archers and towers fire fast), CHARGE; above them
+## SOUND THE RETREAT (once a run, tap twice: the vanguard garrisons the wall). Brace and Charge are
+## the vanguard's: they go dark once it is gone. Keys: S / Shift / Down brace, E / V volley,
+## Space / W / Up charge, G retreat (twice).
 ## Buttons take their touches before SteerInput (_unhandled_input), so pressing one never steers.
 
 const SIZE := Vector2(220, 150)
 const MARGIN: float = 20.0
 const SIEGE_W: float = 210.0
+const RETREAT_SIZE := Vector2(440, 80)
+## Seconds the retreat button stays armed after the first tap.
+const RETREAT_ARM_S: float = 2.5
 
 var driver: SimDriver
 var siege: bool = false
 var _brace: Button
 var _charge: Button
 var _volley: Button
+var _retreat: Button
+var _retreat_armed: float = 0.0
 var _brace_held: bool = false
 
 
@@ -35,6 +42,17 @@ func _ready() -> void:
 		_charge = _make_button("CHARGE!", Color(0.9, 0.5, 0.2), w)
 		_place(_charge, 1.0, -w - MARGIN, w)
 		_charge.pressed.connect(request_charge)
+		_retreat = _make_button("SOUND THE RETREAT", Color(0.75, 0.3, 0.3), RETREAT_SIZE.x)
+		_retreat.add_theme_font_size_override("font_size", 28)
+		_retreat.anchor_left = 0.5
+		_retreat.anchor_right = 0.5
+		_retreat.anchor_top = 1.0
+		_retreat.anchor_bottom = 1.0
+		_retreat.offset_left = -RETREAT_SIZE.x * 0.5
+		_retreat.offset_right = RETREAT_SIZE.x * 0.5
+		_retreat.offset_bottom = -SIZE.y - MARGIN * 2.0
+		_retreat.offset_top = _retreat.offset_bottom - RETREAT_SIZE.y
+		_retreat.pressed.connect(request_retreat)
 		return
 	_brace = _make_button("BRACE\n(hold)", Color(0.35, 0.55, 0.9))
 	_place(_brace, 0.0, MARGIN)
@@ -98,14 +116,37 @@ func request_volley() -> void:
 		driver.request_ability(InputCommand.ABILITY_VOLLEY)
 
 
-func _process(_delta: float) -> void:
+## First tap arms the retreat, the second (within RETREAT_ARM_S) sounds it: it can't be undone.
+func request_retreat() -> void:
+	if driver == null or driver.sim.vanguard != GameSim.Vanguard.HOLDING:
+		return
+	if _retreat_armed > 0.0:
+		_retreat_armed = 0.0
+		driver.request_ability(InputCommand.ABILITY_RETREAT)
+	else:
+		_retreat_armed = RETREAT_ARM_S
+
+
+func _process(delta: float) -> void:
 	if driver == null or driver.sim == null:
 		return
 	if siege:
-		var c := driver.sim.combat
-		_tap_state(_brace, "BRACE", "BRACED", c.brace_t, c.brace_cooldown)
+		var sim := driver.sim
+		var c := sim.combat
+		_retreat_armed = maxf(0.0, _retreat_armed - delta)
+		var holding: bool = sim.vanguard == GameSim.Vanguard.HOLDING
+		_retreat.visible = holding and sim.warband.army_count() > 0 \
+			and sim.director.phase != WaveDirector.Phase.WON and sim.director.phase != WaveDirector.Phase.LOST
+		_retreat.text = "TAP AGAIN TO RETREAT" if _retreat_armed > 0.0 else "SOUND THE RETREAT"
 		_tap_state(_volley, "VOLLEY", "LOOSE!", c.volley_t, c.volley_cooldown)
-		_tap_state(_charge, "CHARGE!", "CHARGE!", c.charge_lunge, c.charge_cooldown)
+		if holding:
+			_tap_state(_brace, "BRACE", "BRACED", c.brace_t, c.brace_cooldown)
+			_tap_state(_charge, "CHARGE!", "CHARGE!", c.charge_lunge, c.charge_cooldown)
+		else: # the vanguard is gone: its abilities with it
+			_brace.text = "BRACE\n(no vanguard)"
+			_brace.disabled = true
+			_charge.text = "CHARGE!\n(no vanguard)"
+			_charge.disabled = true
 		return
 	var keys: bool = Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
 	var held: bool = _brace_held or keys

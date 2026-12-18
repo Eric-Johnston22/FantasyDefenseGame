@@ -23,3 +23,8 @@ enum Effect { TOWER, ADD_UNITS, PROMOTE, RUNE, MASONS, BARRACKS }
 
 func needs_spot() -> bool:
 	return effect == Effect.TOWER
+
+
+## Soldier and Knights' Hall cards reinforce the vanguard: limited per run (RunConfig.vanguard_orders).
+func is_vanguard_order() -> bool:
+	return effect == Effect.ADD_UNITS or effect == Effect.PROMOTE or effect == Effect.BARRACKS

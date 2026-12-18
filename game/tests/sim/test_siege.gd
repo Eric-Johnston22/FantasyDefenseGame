@@ -42,7 +42,7 @@ static func smart_order(sim: GameSim) -> int:
 	if d.phase != WaveDirector.Phase.BUILD:
 		return InputCommand.NO_BUILD
 	var slot: int = -1
-	for eff in [CardDef.Effect.ADD_UNITS, CardDef.Effect.TOWER, CardDef.Effect.BARRACKS]:
+	for eff in [CardDef.Effect.ADD_UNITS, CardDef.Effect.TOWER]:
 		for k in d.offer.size():
 			if slot < 0 and sim.run.card_pool[d.offer[k]].effect == eff:
 				slot = k
@@ -209,7 +209,7 @@ func test_tower_card_builds_on_the_chosen_spot_and_the_tower_fires() -> void:
 	assert_gt(sim.fortress.tower_shots, 0, "the tower shoots at the wave")
 
 
-func test_muster_and_barracks_add_soldiers() -> void:
+func test_muster_adds_soldiers_and_barracks_still_works_outside_the_draft() -> void:
 	var sim := GameSim.new(5, run)
 	var militia := sim.warband.type_index(load("res://data/units/militia.tres"))
 	var before: int = sim.warband.count_of(militia)
@@ -283,6 +283,120 @@ func test_the_back_rank_stands_just_in_front_of_the_wall() -> void:
 			back = maxf(back, w.pos[i].y)
 	assert_lt(back, sim.fortress.standing_z())
 	assert_gt(back, sim.fortress.standing_z() - cfg.army_wall_gap - 1.5)
+
+
+# --- Vanguard (G13h) ----------------------------------------------------------------------------
+
+func _order_cards_offered(sim: GameSim) -> int:
+	var n: int = 0
+	for k in sim.director.offer:
+		if sim.run.card_pool[k].is_vanguard_order():
+			n += 1
+	return n
+
+
+func test_barracks_is_out_of_the_siege_draft() -> void:
+	for k in run.card_pool.size():
+		if run.card_pool[k].effect == CardDef.Effect.BARRACKS:
+			assert_eq(run.card_pool[k].weight, 0, "the vanguard can't be refilled every wave")
+
+
+func test_vanguard_orders_run_out() -> void:
+	var sim := GameSim.new(5, run)
+	assert_eq(sim.orders_left(), cfg.vanguard_orders)
+	for n in cfg.vanguard_orders:
+		_force_offer(sim, &"militia_muster")
+		sim.director.phase = WaveDirector.Phase.BUILD
+		sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
+	assert_eq(sim.orders_left(), 0)
+	var before: int = sim.warband.army_count()
+	_force_offer(sim, &"militia_muster")
+	sim.director.phase = WaveDirector.Phase.BUILD
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
+	assert_eq(sim.warband.army_count(), before, "no orders left: the card does nothing")
+	for s in 40:
+		sim.director.phase = WaveDirector.Phase.BUILD
+		sim.director.deal(SeededRng.new(s), sim.fortress.free_spots(), sim.orders_open())
+		assert_eq(_order_cards_offered(sim), 0, "and soldier cards leave the draft")
+
+
+func test_holding_a_wave_earns_glory_and_its_bonus() -> void:
+	var sim := GameSim.new(5, run)
+	_run_until(sim, func() -> bool: return sim.director.wave >= 1, 120.0)
+	assert_eq(sim.vanguard, GameSim.Vanguard.HOLDING)
+	assert_eq(sim.glory, 1)
+	assert_almost_eq(sim.combat.tower_damage_mult, cfg.glory_tower_damage_mult, 0.001)
+	var hp: float = sim.fortress.max_hp[0]
+	sim.glory = cfg.glory_walls_at - 1
+	sim._gain_glory()
+	assert_almost_eq(sim.fortress.max_hp[0], hp * cfg.glory_wall_hp_mult, 0.01, "walls get tougher")
+	sim.glory = cfg.glory_hero_at - 1
+	sim._gain_glory()
+	assert_almost_eq(sim.combat.hero_damage_mult, cfg.glory_hero_damage_mult, 0.001)
+	assert_true(sim.next_glory_bonus().is_empty())
+
+
+func test_no_glory_once_the_vanguard_has_fallen() -> void:
+	var sim := GameSim.new(5, run)
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
+	sim.warband.remove_units(1000)
+	for i in 20:
+		sim.step(_cmd(sim))
+	assert_eq(sim.vanguard, GameSim.Vanguard.LOST)
+	assert_false(sim.orders_open())
+	_run_until(sim, func() -> bool: return sim.director.wave >= 1 or sim.director.phase == WaveDirector.Phase.LOST, 120.0)
+	assert_eq(sim.glory, 0)
+
+
+func test_the_retreat_garrisons_the_wall_and_ends_brace_and_charge() -> void:
+	var sim := GameSim.new(5, run)
+	_force_offer(sim, &"archer_tower")
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0, 1))) # outer gatehouse
+	var n: int = sim.warband.army_count()
+	var archer_t: int = sim.warband.type_index(load("res://data/units/archer.tres"))
+	var militia_t: int = sim.warband.type_index(load("res://data/units/militia.tres"))
+	var archers: int = sim.warband.count_of(archer_t)
+	var militia: int = sim.warband.count_of(militia_t)
+	var hp0: float = sim.fortress.hp[0]
+	sim.step(InputCommand.make(sim.tick, 0, InputCommand.ABILITY_RETREAT))
+	assert_eq(sim.vanguard, GameSim.Vanguard.RETREATING)
+	_run_until(sim, func() -> bool: return sim.vanguard != GameSim.Vanguard.RETREATING, 20.0, true)
+	assert_eq(sim.vanguard, GameSim.Vanguard.GARRISONED)
+	assert_eq(sim.warband.army_count(), 0, "everyone is off the field")
+	assert_eq(sim.garrisoned, n, "nobody was in a fight: all of them made it")
+	assert_eq(sim.fortress.garrison[0], n)
+	assert_eq(sim.fortress.archers_on_wall(), archers, "archers man the wall walk")
+	assert_almost_eq(sim.fortress.hp[0], hp0 + militia * sim.warband.types[militia_t].max_hp * cfg.garrison_hp_per_unit_hp, 0.01,
+		"the militia shore the wall up")
+	assert_true(sim.warband.hero_alive(), "the hero stays on the keep")
+	sim.step(InputCommand.make(sim.tick, 0, InputCommand.ABILITY_BRACE))
+	sim.step(InputCommand.make(sim.tick, 0, InputCommand.ABILITY_CHARGE))
+	assert_eq(sim.combat.brace_t, 0.0, "Brace needs the vanguard")
+	assert_eq(sim.combat.charges, 0, "so does Charge")
+	sim.step(InputCommand.make(sim.tick, 0, InputCommand.ABILITY_VOLLEY))
+	assert_eq(sim.combat.volleys, 1, "Volley stays: towers")
+	_run_until(sim, func() -> bool: return sim.director.phase == WaveDirector.Phase.FIGHT, 5.0)
+	_run_until(sim, func() -> bool: return sim.fortress.garrison_shots > 0, 30.0)
+	assert_gt(sim.fortress.garrison_shots, 0, "the garrison shoots from the wall when the horde comes")
+
+
+func test_retreat_in_the_draft_takes_soldier_cards_off_the_offer() -> void:
+	var sim := GameSim.new(5, run)
+	sim.step(InputCommand.make(sim.tick, 0, InputCommand.ABILITY_RETREAT))
+	assert_eq(_order_cards_offered(sim), 0)
+	assert_eq(sim.orders_left(), 0)
+
+
+func test_a_retreat_happens_once() -> void:
+	var sim := GameSim.new(5, run)
+	sim.step(InputCommand.make(sim.tick, 0, InputCommand.ABILITY_RETREAT))
+	_run_until(sim, func() -> bool: return sim.vanguard == GameSim.Vanguard.GARRISONED, 20.0, true)
+	var g: int = sim.garrisoned
+	sim.warband.add_units(1, 5, Vector2(0.0, sim.anchor_z))
+	sim.step(InputCommand.make(sim.tick, 0, InputCommand.ABILITY_RETREAT))
+	for i in 60:
+		sim.step(_cmd(sim))
+	assert_eq(sim.garrisoned, g)
 
 
 # --- Abilities -----------------------------------------------------------------------------------
@@ -464,10 +578,13 @@ func test_a_siege_with_draft_picks_replays_bit_for_bit() -> void:
 		var c := _cmd(sim, steer, b)
 		c.ability_id = [InputCommand.NO_ABILITY, InputCommand.ABILITY_BRACE, InputCommand.ABILITY_VOLLEY,
 			InputCommand.ABILITY_CHARGE][(sim.tick / 45) % 4] if sim.tick % 45 == 0 else InputCommand.NO_ABILITY
+		if sim.tick == int(50.0 / DT):
+			c.ability_id = InputCommand.ABILITY_RETREAT
 		log_.record(c)
 		sim.step(c)
 	assert_gt(sim.director.picked.size(), 1, "several cards were taken")
 	assert_gt(sim.combat.volleys, 0, "abilities were used")
+	assert_ne(sim.vanguard, GameSim.Vanguard.HOLDING, "the retreat was sounded (or the vanguard fell)")
 	var restored := CommandLog.from_dict(JSON.parse_string(JSON.stringify(log_.to_dict())))
 	var again := GameSim.new(21, run)
 	var c2 := InputCommand.new()

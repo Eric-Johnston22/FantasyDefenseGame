@@ -111,7 +111,8 @@ func _build() -> void:
 	c = _card("masons", "Masons", "Walls +25% max HP; repair the current wall.", CardDef.Effect.MASONS, 8)
 	c.amount = 25
 	cards.append(_save(c, "cards/masons.tres") as CardDef)
-	c = _card("barracks", "Barracks", "+8 Militia at the start of every wave.", CardDef.Effect.BARRACKS, 8)
+	# Out of the siege draft (weight 0): the vanguard can't be refilled every wave (G13h).
+	c = _card("barracks", "Barracks", "+8 Militia at the start of every wave.", CardDef.Effect.BARRACKS, 0)
 	c.unit = militia
 	c.amount = 8
 	cards.append(_save(c, "cards/barracks.tres") as CardDef)

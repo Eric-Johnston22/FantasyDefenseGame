@@ -9,6 +9,7 @@ const NO_ABILITY: int = -1
 const ABILITY_CHARGE: int = 1
 const ABILITY_BRACE: int = 2   # siege: tap, shields locked for brace_duration_s
 const ABILITY_VOLLEY: int = 3  # siege: tap, archers and towers shoot volley_rate_mult x faster
+const ABILITY_RETREAT: int = 4 # siege: once a run, the vanguard withdraws and garrisons the wall
 ## Siege orders, both in `build` (one sparse track in the replay log):
 ##   card pick: slot * BUILD_SLOT + tower spot (NO_SPOT: none)
 ##   ready:     READY (skip the rest of the pause before the wave)

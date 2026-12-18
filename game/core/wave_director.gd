@@ -44,14 +44,15 @@ func alloc_group() -> int:
 
 
 ## Deals a new seeded offer: `card_choices` different cards, weighted. Build cards are left out
-## when no spot is free.
-func deal(rng: SeededRng, free_spots: int) -> void:
+## when no spot is free, vanguard orders when `orders_open` is false.
+func deal(rng: SeededRng, free_spots: int, orders_open: bool = true) -> void:
 	offer.clear()
 	var pool := PackedInt32Array()
 	var weights := PackedInt32Array()
 	for k in run.card_pool.size():
 		var c: CardDef = run.card_pool[k]
-		if c == null or c.weight <= 0 or (c.needs_spot() and free_spots <= 0):
+		if c == null or c.weight <= 0 or (c.needs_spot() and free_spots <= 0) \
+				or (c.is_vanguard_order() and not orders_open):
 			continue
 		pool.append(k)
 		weights.append(c.weight)
