@@ -181,9 +181,10 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
   only)..." and said "Start step 2".
 - **Alternatives:** a bridge that takes everyone at once (all three walls fell in one wave); a ram
   with 900 HP / armor 9 / 30 damage a second (it survived three walls with nothing to stop it).
-- **Open:** holding the vanguard to the end now loses at wave 5 in every bot run, because a
-  wiped-out vanguard adds nothing to the walls. Fine as the vanguard decision, or should soldier
-  cards reinforce the walls once the vanguard is gone? For the difficulty pass after step 3.
+- **Resolved 2026-12-17: keep it harsh.** Soldier cards never reinforce the walls; once the
+  vanguard is gone (retreated or wiped out) they leave the draft. A vanguard held until it dies
+  adds nobody to the walls, so sounding the retreat in time is the lesson. User: "No, keep it
+  harsh".
 
 ## D22 Kobolds, ogres, catapults; engines abandoned
 - **Status:** Trial (D17 step 3). **Date:** 2026-12-17.

@@ -124,3 +124,7 @@ Entries before 2026-12-17 were reconstructed from commit history and the plan.
   1 ms, worst 2.2 ms at ~250 bodies.
 - **Open:** D21 (soldier cards to the walls once the vanguard is gone?).
 - **Next:** playtest; then G23 (results + Retry), G16 (juice).
+
+## 2026-12-17: D21 settled: keep it harsh
+- **Decision:** soldier cards don't reinforce the walls once the vanguard is gone; never
+  retreating stays a losing line (bots 0/6), retreating in time wins 3-4/6. No code change.

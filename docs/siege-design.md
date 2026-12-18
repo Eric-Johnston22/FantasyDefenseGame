@@ -107,7 +107,7 @@ ballista bolts and knights hurt) and **wooden** (Burning does 15x: Fire Arrows b
 - Bots, 6 seeds: never retreating loses every run (0/6; the vanguard dies by wave 4-5 and adds
   nobody to the walls). Retreating after wave 2-3 wins 3-4/6 whatever the draft rule (soldiers,
   towers, fire + towers, first card). In the plan's win band (run 1: 30-45%, run 3: 60-75%).
-- Open (D21): should soldier cards reinforce the walls once the vanguard is gone?
+- Decided (D21): soldier cards never reinforce the walls. Keep it harsh: the retreat is the lesson.
 
 ## Autochess combat (decided 2026-12-17, D14)
 The fight runs itself; the player's skill is the **setup** and the **timing**.
