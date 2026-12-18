@@ -5,11 +5,12 @@ extends Resource
 
 enum Trait { NONE = 0, FLYING = 1, REGEN = 2, REASSEMBLE = 4, SHIELD_FRONT = 8, CONVERTS = 16 }
 ## SQUAT short and round (goblin), SPINDLY thin and tall (skeleton), HULK wide shoulders (troll).
-enum Body { CAPSULE, SQUAT, SPINDLY, HULK, RAM, SIEGE_TOWER }
+enum Body { CAPSULE, SQUAT, SPINDLY, HULK, RAM, SIEGE_TOWER, CATAPULT }
 ## Siege engines (D17 step 2): a RAM pushes to the gate and batters only the gate; a TOWER rolls up
 ## to a wall section and docks, a bridge onto the walk for every enemy near it. Engines never fight
-## soldiers (soldiers can hit them) and are never stopped by one, only pushed.
-enum Siege { NONE, RAM, TOWER }
+## soldiers (soldiers can hit them) and are never stopped by one, only pushed. A CATAPULT (step 3)
+## stops at its attack_range from the wall and lobs rocks at the wall walk.
+enum Siege { NONE, RAM, TOWER, CATAPULT }
 
 @export var id: StringName = &""
 @export var display_name: String = ""
@@ -41,6 +42,11 @@ enum Siege { NONE, RAM, TOWER }
 
 ## Siege: carries a ladder. At the wall it climbs onto the walk instead of battering the wall.
 @export var climbs: bool = false
+## Siege: throws a grappling hook from a few metres out (RunConfig.hook_reach_m: out of the
+## courtyard archers' line of fire) and is up it in RunConfig.hook_climb_s. Crafty kobolds.
+@export var hooks: bool = false
+## Damage to walls is this many times `damage` (ogres break walls; their fists are for stone).
+@export_range(0.0, 20.0, 0.5) var wall_mult: float = 1.0
 
 @export_group("Siege engine")
 @export var siege: Siege = Siege.NONE

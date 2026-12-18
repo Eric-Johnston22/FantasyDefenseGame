@@ -109,3 +109,18 @@ Entries before 2026-12-17 were reconstructed from commit history and the plan.
   vanguard to the end 0-1/6, retreating after wave 2-3 5-6/6.
 - **Open:** should soldier cards reinforce the walls once the vanguard is gone (D21)?
 - **Next:** playtest, then step 3 (catapults, ogres, grappling hooks), then the difficulty pass.
+
+## 2026-12-17: Plan v2, and wall defence step 3 (D22)
+- **Plan:** `greybox-plan.md` v2 rewrites scope, the five proofs and the open tasks for the siege
+  (G19 done as the wave director, G20 cut, G21 boss as a wave-7 Troll Chieftain, G26 un-cut).
+- **What:** kobolds (`EnemyDef.hooks`; hooks from 3.5 m, 0.7 s; ropes drawn), ogres
+  (`EnemyDef.wall_mult` 4), catapults (`Siege.CATAPULT`: stand off at 22 m; rocks in
+  `CombatSystem.rock_*` land on their tick, 50 to the wall and 25 to up to 5 defenders; drawn as
+  grey stones on a high arc). Engines abandoned once their wave has nothing else left.
+- **Tuning:** first cut lost every bot run (a rock hurt 37 packed defenders; a lone catapult kept
+  pounding after its horde died). Fixes: 5 victims a rock, abandonment, wave 6 down to 1 catapult
+  and 2 ogres.
+- **Results:** 220 tests (4 new). Bots: never retreating 0/6, retreating in time 3-4/6. Avg tick
+  1 ms, worst 2.2 ms at ~250 bodies.
+- **Open:** D21 (soldier cards to the walls once the vanguard is gone?).
+- **Next:** playtest; then G23 (results + Retry), G16 (juice).

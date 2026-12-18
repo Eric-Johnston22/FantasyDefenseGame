@@ -88,11 +88,26 @@ ballista bolts and knights hurt) and **wooden** (Burning does 15x: Fire Arrows b
   of the wall. Its section counts as scaled while it stands. Every enemy within 10 m of the wall
   and 7 m of it (in x) makes for it and crosses its **bridge** onto the walk, trolls included:
   one at a time, one every 0.4 s. Kill it to close the bridge.
-- Waves: 3 brings a ram, 4 a siege tower, 5 both, 6 a ram and two towers.
-- Bots, 6 seeds: holding the vanguard until it falls loses at wave 5 (soldiers first 0/6, towers
-  first 0/6, fire + soldiers 1/6, first card 0/6); **sounding the retreat in time wins** (towers +
-  retreat after wave 2: 6/6, soldiers + retreat after wave 3: 5/6). The vanguard decision now
-  decides the run; the difficulty pass comes after step 3 (catapults, ogres, grappling hooks).
+- **Catapult** (step 3; 500 HP, armor 6): stops 22 m out, beyond the walk archers (16 m) and the
+  courtyard's lobs, inside Archer Tower (24 m) and Ballista (34 m) range. Every 4 s a rock flies
+  (visible, 14 m/s) to the wall walk in front of it: 50 to the wall, and 25 to up to 5 defenders
+  within 1.6 m of where it lands.
+- **Abandoned engines:** once every part of a wave is in and only engines are left of it, their
+  crews flee and the engines count as destroyed ("The horde breaks!"). Engines threaten you while
+  their horde attacks; they can't turn a won wave into a slow loss.
+
+## Kobolds and ogres (decided 2026-12-17, D22, G13k, step 3)
+- **Kobolds** (crafty, quick: 6 HP, speed 3.4): **grappling hooks**. Thrown from 3.5 m out
+  (inside the courtyard archers' 5 m dead zone: only the walk can hit them) and climbed in 0.7 s
+  (a ladder takes 1.5 s). Drawn with a rope to the top of the wall.
+- **Ogres** (500 HP, armor 2, slow): wall-breakers, 4x damage against walls (120 every 2 s) from
+  anywhere along the wall. They fight whoever blocks them; Ballista and knights answer them.
+
+## Difficulty pass (2026-12-17, after step 3)
+- Bots, 6 seeds: never retreating loses every run (0/6; the vanguard dies by wave 4-5 and adds
+  nobody to the walls). Retreating after wave 2-3 wins 3-4/6 whatever the draft rule (soldiers,
+  towers, fire + towers, first card). In the plan's win band (run 1: 30-45%, run 3: 60-75%).
+- Open (D21): should soldier cards reinforce the walls once the vanguard is gone?
 
 ## Autochess combat (decided 2026-12-17, D14)
 The fight runs itself; the player's skill is the **setup** and the **timing**.
@@ -153,18 +168,17 @@ vanguard 60 Militia + 20 Archers (was 24 + 8), Militia Muster +50 (was +24), Arc
 reassembling skeletons in wave 5 was a wall nobody passed, so it is 90. Each part comes down the
 middle; later parts arrive behind the first.
 
-| # | Parts (delay) |
+| # | Parts (delay) — v4 with engines (steps 2-3) |
 |---|---|
 | 1 | 100 goblins |
-| 2 | 75 goblins, 75 goblins (+4 s) |
-| 3 | 50 skeletons, 80 goblins (+6 s) |
-| 4 | 4 trolls, 130 goblins (+3 s) |
-| 5 | 45 skeletons, 45 skeletons (+5 s) |
-| 6 | 5 trolls, 110 goblins (+4 s), 110 goblins (+8 s) |
+| 2 | 75 goblins, 50 kobolds (+4 s) |
+| 3 | ram + 50 skeletons, 80 goblins (+6 s) |
+| 4 | siege tower + catapult + 4 trolls, 90 goblins + 40 kobolds (+3 s) |
+| 5 | ram + siege tower + 45 skeletons, 2 ogres + 40 skeletons (+5 s) |
+| 6 | ram + 2 siege towers + catapult + 4 trolls, 100 goblins (+4 s), 2 ogres + 60 kobolds (+8 s) |
 
 ## Next (not in v1)
-- **Siege engines (D17 steps 2-3):** battering ram (gate only), siege towers (a wide bridge onto
-  the walk), then catapults (hit walls from range), ogres, grappling hooks. Each one needs its
-  counter in the card pool. Ladders (step 1), rams and siege towers (step 2) are in.
+- **Siege threats:** all of D17 is in (ladders, hooks, rams, siege towers, catapults, ogres).
+  Next: brainstorm more (sappers under the wall, burning oil on the defenders' side, a drake?).
 - Tower upgrades (pick the same card again), traps (spike pit, burning oil), wall repair between
   waves, Meteor, boss wave (Troll Chieftain), meta unlocks of card types and keep styles.

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/enemy_def.gd" id="1_jkvw2"]
+
+[resource]
+script = ExtResource("1_jkvw2")
+id = &"kobold"
+display_name = "Kobold"
+max_hp = 6
+damage = 3
+attacks_per_sec = 1.2
+speed = 3.4
+radius = 0.25
+hooks = true
+tint = Color(0.88, 0.55, 0.18, 1)

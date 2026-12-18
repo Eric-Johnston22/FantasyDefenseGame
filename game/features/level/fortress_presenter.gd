@@ -22,6 +22,11 @@ const SPOT := Color(0.42, 0.38, 0.3)
 const SPOT_GLOW := Color(1.0, 0.85, 0.35)
 const SHAKE_TIME: float = 0.12
 const LADDER := Color(0.5, 0.36, 0.2)
+const ROPE := Color(0.82, 0.74, 0.52)
+const ROCK := Color(0.42, 0.4, 0.38)
+## Catapult rocks fly this high at the top of their arc (looks only; the sim knows the landing tick).
+const ROCK_ARC_H: float = 6.0
+const ROCK_CAP: int = 32
 const LADDER_CAP: int = 200
 
 var placing: bool = false
@@ -35,6 +40,8 @@ var _spot_labels: Array[Label3D] = []
 var _towers: Array[Node3D] = []
 var _shake_t: float = 0.0
 var _ladders: MultiMeshInstance3D
+var _ropes: MultiMeshInstance3D
+var _rocks: MultiMeshInstance3D
 
 
 func setup(sim: GameSim) -> void:
@@ -88,6 +95,15 @@ func setup(sim: GameSim) -> void:
 	_ladders.multimesh = mm
 	_ladders.material_override = _flat(LADDER)
 	add_child(_ladders)
+	var rope := BoxMesh.new()
+	rope.size = Vector3(0.06, 1.0, 0.06)
+	_ropes = _pool(rope, LADDER_CAP, ROPE)
+	var stone := SphereMesh.new()
+	stone.radius = 0.35
+	stone.height = 0.7
+	stone.radial_segments = 6
+	stone.rings = 3
+	_rocks = _pool(stone, ROCK_CAP, ROCK)
 	for s in f.spot_pos.size():
 		var spot := Node3D.new()
 		spot.position = Vector3(f.spot_pos[s].x, slot_height(s), f.spot_pos[s].y)
@@ -134,7 +150,20 @@ static func keep_wall_height() -> float:
 	return WALL_H[WALL_H.size() - 1] + GATE_RISE + 0.3
 
 
-func update_view(delta: float) -> void:
+func _pool(mesh: Mesh, cap: int, color: Color) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = cap
+	mm.visible_instance_count = 0
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = _flat(color)
+	add_child(mi)
+	return mi
+
+
+func update_view(delta: float, alpha: float = 0.0) -> void:
 	if _sim == null or _sim.fortress == null:
 		return
 	var f := _sim.fortress
@@ -151,6 +180,7 @@ func update_view(delta: float) -> void:
 		_shake_t = maxf(0.0, _shake_t - delta)
 		_rings[f.ring].position.x = sin(_shake_t * 160.0) * 0.08
 	_update_ladders(f)
+	_update_rocks(alpha)
 	for s in f.spot_pos.size():
 		var alive: bool = f.spot_alive(s)
 		var free: bool = f.spot_tower[s] == null
@@ -176,10 +206,48 @@ func _update_ladders(f: Fortress) -> void:
 			if n >= LADDER_CAP:
 				break
 			if h.climb_t[e] <= 0.0 or h.ustate[e] != Horde.UState.ALIVE or not h.types[h.type_idx[e]].climbs:
-				continue # (crossing a siege tower's bridge needs no ladder)
+				continue # (crossing a siege tower's bridge needs no ladder; hooks get a rope)
 			var foot := Vector3(h.pos[e].x, wh * 0.5, f.standing_z() - wh * 0.17)
 			mm.set_instance_transform(n, Transform3D(lean, foot))
 			n += 1
+	mm.visible_instance_count = n
+	_update_ropes(f)
+
+
+## A grappling hook's rope: from the kobold (rising as it climbs) to the top of the wall in front.
+func _update_ropes(f: Fortress) -> void:
+	var h: Horde = _sim.horde
+	var mm: MultiMesh = _ropes.multimesh
+	var n: int = 0
+	if not f.fallen():
+		var wh: float = wall_height(f.ring)
+		for e in h.count:
+			if n >= LADDER_CAP:
+				break
+			if h.climb_t[e] <= 0.0 or h.ustate[e] != Horde.UState.ALIVE or not h.types[h.type_idx[e]].hooks:
+				continue
+			var up: float = wh * minf(1.0, h.climb_t[e] / _sim.config.hook_climb_s)
+			var a := Vector3(h.pos[e].x, up + 0.4, h.pos[e].y)
+			var b := Vector3(h.pos[e].x, wh, f.standing_z())
+			var y: Vector3 = b - a
+			var x: Vector3 = Vector3.RIGHT
+			var z: Vector3 = x.cross(y.normalized()).normalized()
+			mm.set_instance_transform(n, Transform3D(Basis(x, y, z), (a + b) * 0.5))
+			n += 1
+	mm.visible_instance_count = n
+
+
+## Catapult rocks in flight: a high arc from the catapult to where it lands on the wall walk.
+func _update_rocks(alpha: float) -> void:
+	var c: CombatSystem = _sim.combat
+	var mm: MultiMesh = _rocks.multimesh
+	var now: float = _sim.tick + alpha
+	var n: int = mini(c.rock_land.size(), ROCK_CAP)
+	for k in n:
+		var t: float = clampf((now - c.rock_fire[k]) / maxf(1.0, c.rock_land[k] - c.rock_fire[k]), 0.0, 1.0)
+		var p: Vector2 = c.rock_from[k].lerp(c.rock_to[k], t)
+		var y: float = 1.2 + 4.0 * ROCK_ARC_H * t * (1.0 - t) + t * (wall_height(_sim.fortress.ring) - 1.2)
+		mm.set_instance_transform(k, Transform3D(Basis(), Vector3(p.x, y, p.y)))
 	mm.visible_instance_count = n
 
 

@@ -240,7 +240,7 @@ func _on_frame_advanced(_steps: int) -> void:
 		keep_z = f.standing_z() + Fortress.WALL_DEPTH + sim.config.siege_view_behind_m - p.z
 		front_m = p.z - (f.standing_z() - sim.config.siege_view_ahead_m)
 		frame_half += 0.3 # the road's edges; the walls' corner towers may crop
-		_fortress.update_view(get_process_delta_time())
+		_fortress.update_view(get_process_delta_time(), _driver.alpha)
 		_update_draft(sim)
 	# Frame the army and the wall behind it (the wall's front face; its depth may crop).
 	_camera.follow(p, keep_z, front_m, frame_half, get_process_delta_time())
@@ -300,7 +300,8 @@ func _restart() -> void:
 		_horde_view.lift_fn = func(i: int, p: Vector2) -> float:
 			if sim.horde.climb_t[i] > 0.0 and not sim.fortress.fallen() \
 					and sim.horde.types[sim.horde.type_idx[i]].siege == EnemyDef.Siege.NONE: # a ladder, or a siege tower's bridge
-				var up: float = sim.config.climb_time_s if sim.horde.types[sim.horde.type_idx[i]].climbs else Horde.BRIDGE_TIME
+				var def: EnemyDef = sim.horde.types[sim.horde.type_idx[i]]
+				var up: float = sim.config.climb_time_s if def.climbs else (sim.config.hook_climb_s if def.hooks else Horde.BRIDGE_TIME)
 				return FortressPresenter.wall_height(sim.fortress.ring) * minf(1.0, sim.horde.climb_t[i] / up)
 			return _fortress.walk_lift(p.x, p.y)
 	_arrows.setup(_driver.sim.combat.projectiles)
@@ -385,6 +386,10 @@ func _show_events(events: Array[Dictionary]) -> void:
 			&"garrisoned":
 				_popup.text = "%d soldiers join the walls\nArchers to the companies, the rest to the reserve" % int(e["n"])
 				_popup.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0))
+				_flash_popup()
+			&"engines_abandoned":
+				_popup.text = "The horde breaks!\nIts crews abandon %d siege engine%s" % [int(e["n"]), "" if int(e["n"]) == 1 else "s"]
+				_popup.add_theme_color_override("font_color", Color(0.85, 1.0, 0.7))
 				_flash_popup()
 			&"vanguard_lost":
 				_popup.text = "The vanguard has fallen\nThe walls stand alone"

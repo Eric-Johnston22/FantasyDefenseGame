@@ -25,6 +25,9 @@ var speed_mult: float = 1.0
 ## step onto the walk, cross it into the courtyard and go for the gate from inside.
 var wall_depth: float = 1.4
 var climb_time: float = 2.5
+## Grappling hooks: thrown from this far out, climbed in hook_time (RunConfig).
+var hook_reach: float = 3.5
+var hook_time: float = 0.7
 var gate_inside := Vector2(0.0, INF)
 const FLAG_FLYING: int = 1
 
@@ -240,7 +243,8 @@ func step(dt: float, w: Warband, anchor: Vector2) -> void:
 				bridge = _bridge_near(pos[i])
 			if wall_z != INF and def.siege != EnemyDef.Siege.NONE: # an engine: up to the wall (a ram: the gate)
 				busy = false
-				goal = Vector2(0.0 if def.siege == EnemyDef.Siege.RAM else pos[i].x, wall_z - radius[i] - 0.05)
+				var stand: float = def.attack_range * 0.92 if def.siege == EnemyDef.Siege.CATAPULT else 0.05
+				goal = Vector2(0.0 if def.siege == EnemyDef.Siege.RAM else pos[i].x, wall_z - radius[i] - stand)
 				stop_at = 0.05
 			elif bridge >= 0: # a docked siege tower nearby: up its bridge onto the walk
 				var bp: Vector2 = bridge_pos[bridge]
@@ -267,16 +271,17 @@ func step(dt: float, w: Warband, anchor: Vector2) -> void:
 					stop_at = 0.3
 				elif pos[i].y >= wall_z: # on the walk: across it and down into the courtyard
 					goal = Vector2(pos[i].x, wall_z + wall_depth + radius[i] + 0.3)
-				elif def.climbs and not busy and (flags[i] & FLAG_FLYING) == 0 and pos[i].y >= foot - 0.2:
-					climb_t[i] += dt # up the ladder
+				elif (def.climbs or def.hooks) and not busy and (flags[i] & FLAG_FLYING) == 0 \
+						and pos[i].y >= foot - (hook_reach if def.hooks else 0.2):
+					climb_t[i] += dt # up the ladder, or the hook's rope
 					vel[i] = Vector2.ZERO
-					if climb_t[i] >= climb_time:
+					if climb_t[i] >= (hook_time if def.hooks else climb_time):
 						climb_t[i] = 0.0
 						climbed += 1
 						pos[i] = Vector2(pos[i].x, wall_z + wall_depth * 0.5)
 						prev[i] = pos[i]
 					continue
-				if pos[i].y < foot - 0.6:
+				if pos[i].y < foot - (hook_reach + 0.4 if def.hooks else 0.6):
 					climb_t[i] = 0.0 # pushed off the ladder
 			if busy:
 				goal = w.pos[t]

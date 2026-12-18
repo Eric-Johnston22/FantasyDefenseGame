@@ -37,6 +37,7 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
 | D19 | Keep a decision record and a devlog | Decided | 2026-12-17 |
 | D20 | Playtest 3: who stands on the wall, camera, one road, horde size | Decided | 2026-12-17 |
 | D21 | How rams and siege towers work | Trial | 2026-12-17 |
+| D22 | Kobolds, ogres, catapults; engines abandoned | Trial | 2026-12-17 |
 
 ---
 
@@ -183,3 +184,18 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
 - **Open:** holding the vanguard to the end now loses at wave 5 in every bot run, because a
   wiped-out vanguard adds nothing to the walls. Fine as the vanguard decision, or should soldier
   cards reinforce the walls once the vanguard is gone? For the difficulty pass after step 3.
+
+## D22 Kobolds, ogres, catapults; engines abandoned
+- **Status:** Trial (D17 step 3). **Date:** 2026-12-17.
+- **Decision:**
+  - Grappling hooks belong to **kobolds**: small, quick, crafty. They throw hooks from 3.5 m
+    out (inside the courtyard archers' dead zone) and are up in 0.7 s.
+  - **Ogres** break walls (4x damage against stone).
+  - **Catapults** stand off 22 m (only towers reach them) and throw visible rocks that hurt the
+    wall and up to 5 defenders where they land.
+  - Once only siege engines are left of a wave, their crews flee and the engines are destroyed.
+- **Why:** "grappling hooks should belong to a particular kind of enemy (some sort of fantasy
+  trope being that would be kind of crafty and dexterious)". Kobolds are the folklore trap-makers
+  (alternatives weighed: ratfolk, shadow-elf raiders). Abandonment came from the bots: a lone
+  catapult out of reach pounded the walls after its horde died, and a wave never ended.
+- **Alternatives:** an unlimited rock splash (one rock hurt 37 of a packed reserve).

@@ -95,6 +95,14 @@ extends Resource
 @export_range(1.0, 5.0, 0.25) var glory_hero_damage_mult: float = 2.0
 
 @export_group("Wall defence")
+## Grappling hooks (kobolds): thrown from this far in front of the wall, climbed in this long.
+@export_range(0.5, 6.0, 0.1, "suffix:m") var hook_reach_m: float = 3.5
+@export_range(0.1, 5.0, 0.1, "suffix:s") var hook_climb_s: float = 0.7
+## Catapult rocks: flight speed; where one lands on the wall walk it kills or hurts the defenders
+## within this radius.
+@export_range(4.0, 40.0, 0.5, "suffix:m/s") var rock_speed: float = 14.0
+@export_range(0.0, 5.0, 0.1, "suffix:m") var rock_splash_m: float = 1.6
+@export_range(0.0, 200.0, 1.0) var rock_splash_damage: float = 25.0
 ## Every wall has three sections (left, gate, right), each held by a company: melee on the wall walk
 ## and archers. The courtyard reserve guards the gate and plugs breaches. Sound the Retreat adds the
 ## vanguard's survivors to them (archers to the companies, the rest to the reserve).

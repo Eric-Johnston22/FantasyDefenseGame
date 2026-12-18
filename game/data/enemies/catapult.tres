@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/enemy_def.gd" id="1_i7tko"]
+
+[resource]
+script = ExtResource("1_i7tko")
+id = &"catapult"
+display_name = "Catapult"
+max_hp = 500
+damage = 50
+attacks_per_sec = 0.25
+attack_range = 22.0
+speed = 1.5
+radius = 1.1
+siege = 3
+armor = 6
+burn_mult = 15.0
+tint = Color(0.6, 0.4, 0.28, 1)
+body = 6

@@ -112,15 +112,58 @@ func _build() -> void:
 	siege_tower.tint = Color(0.56, 0.36, 0.26)
 	siege_tower.body = EnemyDef.Body.SIEGE_TOWER
 	siege_tower = _save(siege_tower, "enemies/siege_tower.tres") as EnemyDef
+	var catapult := EnemyDef.new() # step 3: out of the archers' reach; towers and the ballista get it
+	catapult.id = &"catapult"
+	catapult.display_name = "Catapult"
+	catapult.max_hp = 500
+	catapult.damage = 50
+	catapult.attacks_per_sec = 0.25
+	catapult.attack_range = 22.0
+	catapult.speed = 1.5
+	catapult.radius = 1.1
+	catapult.siege = EnemyDef.Siege.CATAPULT
+	catapult.armor = 6
+	catapult.burn_mult = 15.0
+	catapult.tint = Color(0.6, 0.4, 0.28)
+	catapult.body = EnemyDef.Body.CATAPULT
+	catapult = _save(catapult, "enemies/catapult.tres") as EnemyDef
+	# Kobolds: small, quick and crafty: grappling hooks from out of the courtyard archers' reach.
+	var kobold := EnemyDef.new()
+	kobold.id = &"kobold"
+	kobold.display_name = "Kobold"
+	kobold.max_hp = 6
+	kobold.damage = 3
+	kobold.attacks_per_sec = 1.2
+	kobold.speed = 3.4
+	kobold.radius = 0.25
+	kobold.hooks = true
+	kobold.tint = Color(0.88, 0.55, 0.18)
+	kobold.body = EnemyDef.Body.CAPSULE
+	kobold = _save(kobold, "enemies/kobold.tres") as EnemyDef
+	# Ogres: big, slow wall-breakers (4x against stone); they fight whoever blocks them.
+	var ogre := EnemyDef.new()
+	ogre.id = &"ogre"
+	ogre.display_name = "Ogre"
+	ogre.max_hp = 500
+	ogre.damage = 30
+	ogre.attacks_per_sec = 0.5
+	ogre.attack_range = 1.4
+	ogre.speed = 1.8
+	ogre.radius = 0.95
+	ogre.armor = 2
+	ogre.wall_mult = 4.0
+	ogre.tint = Color(0.5, 0.56, 0.3)
+	ogre.body = EnemyDef.Body.HULK
+	ogre = _save(ogre, "enemies/ogre.tres") as EnemyDef
 
 	var archer_tower := _tower("archer_tower", "Archer Tower", 24.0, 4.0, 10, 32.0, Color(0.55, 0.62, 0.75), 4.5)
 	var ballista := _tower("ballista", "Ballista", 34.0, 0.8, 80, 45.0, Color(0.6, 0.48, 0.32), 3.0)
 
 	var cards: Array[CardDef] = []
-	var c := _card("archer_tower", "Archer Tower", "Tower on a wall: 24 m range, fast arrows. Falls with its wall.", CardDef.Effect.TOWER, 14)
+	var c := _card("archer_tower", "Archer Tower", "Tower on a wall: 24 m range, fast arrows. Reaches catapults. Falls with its wall.", CardDef.Effect.TOWER, 14)
 	c.tower = archer_tower
 	cards.append(_save(c, "cards/archer_tower.tres") as CardDef)
-	c = _card("ballista", "Ballista", "Ballista on a wall: long range, heavy bolts. Kills trolls and siege engines.", CardDef.Effect.TOWER)
+	c = _card("ballista", "Ballista", "Ballista on a wall: long range, heavy bolts. Kills trolls, ogres and siege engines.", CardDef.Effect.TOWER)
 	c.tower = ballista
 	cards.append(_save(c, "cards/ballista.tres") as CardDef)
 	c = _card("militia_muster", "Militia Muster", "+50 Militia now.", CardDef.Effect.ADD_UNITS, 12)
@@ -150,11 +193,11 @@ func _build() -> void:
 	# All come down the middle of the one road, as wide as they are big (lane is unused).
 	var waves: Array[WaveDef] = [
 		_wave([_part(0, 0, [[goblin, 100]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[goblin, 75]]), _part(0, 4, [[goblin, 75]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[goblin, 75]]), _part(0, 4, [[kobold, 50]])] as Array[EncounterDef]),
 		_wave([_part(0, 0, [[ram, 1], [skeleton, 50]]), _part(0, 6, [[goblin, 80]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[siege_tower, 1], [troll, 4]]), _part(0, 3, [[goblin, 130]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[ram, 1], [siege_tower, 1], [skeleton, 45]]), _part(0, 5, [[skeleton, 45]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[ram, 1], [siege_tower, 2], [troll, 5]]), _part(0, 4, [[goblin, 110]]), _part(0, 8, [[goblin, 110]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[siege_tower, 1], [catapult, 1], [troll, 4]]), _part(0, 3, [[goblin, 90], [kobold, 40]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[ram, 1], [siege_tower, 1], [skeleton, 45]]), _part(0, 5, [[ogre, 2], [skeleton, 40]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[ram, 1], [siege_tower, 2], [catapult, 1], [troll, 4]]), _part(0, 4, [[goblin, 100]]), _part(0, 8, [[ogre, 2], [kobold, 60]])] as Array[EncounterDef]),
 	]
 
 	var run := RunDef.new()

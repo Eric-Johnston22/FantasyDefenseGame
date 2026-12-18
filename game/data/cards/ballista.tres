@@ -7,5 +7,5 @@
 script = ExtResource("1_4q81v")
 id = &"ballista"
 title = "Ballista"
-description = "Ballista on a wall: long range, heavy bolts. Kills trolls and siege engines."
+description = "Ballista on a wall: long range, heavy bolts. Kills trolls, ogres and siege engines."
 tower = ExtResource("2_q4mbw")

@@ -606,6 +606,83 @@ func test_a_siege_tower_never_batters_the_wall() -> void:
 	assert_eq(sim.fortress.hp[0], hp0)
 
 
+func test_engines_are_abandoned_once_their_horde_is_dead() -> void:
+	var sim := GameSim.new(5, run)
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0, 99)))
+	_run_until(sim, func() -> bool: return sim.director.phase == WaveDirector.Phase.FIGHT, 5.0)
+	_keep_fighting(sim, 0.5)
+	var grp: int = sim.director.part_group[0]
+	var t: int = sim.horde.type_index(load("res://data/enemies/catapult.tres"))
+	var cat: int = sim.horde.spawn(t, Vector2(0.0, _z0(sim) - 40.0), grp) # its crew belongs to wave 1
+	for i in sim.horde.count: # the rest of the wave falls
+		if i != cat and sim.horde.ustate[i] == Horde.UState.ALIVE:
+			sim.horde.kill(i)
+	var abandoned := [false]
+	for i in 30:
+		sim.step(_cmd(sim))
+		for e in sim.events.drain():
+			if e["kind"] == &"engines_abandoned":
+				abandoned[0] = true
+	assert_true(abandoned[0], "the crews flee")
+	assert_eq(sim.director.wave, 1, "and the wave is over")
+
+
+func test_kobolds_hook_the_wall_from_out_of_the_archers_reach() -> void:
+	var sim := GameSim.new(5, run) # stays in the draft: only these enemies
+	_clear_soldiers(sim)
+	var t: int = sim.horde.type_index(load("res://data/enemies/kobold.tres"))
+	var grp: int = sim.director.alloc_group()
+	var k: int = sim.horde.spawn(t, Vector2(-6.0, _z0(sim) - 8.0), grp)
+	sim.horde.group_awake[grp] = 1
+	var hooked_at: float = INF
+	for i in int(4.0 / DT):
+		sim.step(_cmd(sim))
+		if sim.horde.climb_t[k] > 0.0 and hooked_at == INF:
+			hooked_at = _z0(sim) - sim.horde.pos[k].y
+		if sim.horde.climbed > 0:
+			break
+	assert_gt(hooked_at, cfg.hook_reach_m - 1.0, "the hook flies from a few metres out")
+	assert_lt(cfg.hook_reach_m, cfg.indirect_dead_zone, "inside the courtyard archers' dead zone")
+	assert_eq(sim.horde.climbed, 1, "and up the rope")
+	assert_lt(cfg.hook_climb_s, cfg.climb_time_s, "faster than a ladder")
+
+
+func test_ogres_break_walls() -> void:
+	var sim := GameSim.new(5, run) # stays in the draft: only this enemy
+	_clear_soldiers(sim)
+	var t: int = sim.horde.type_index(load("res://data/enemies/ogre.tres"))
+	var def: EnemyDef = sim.horde.types[t]
+	var grp: int = sim.director.alloc_group()
+	sim.horde.spawn(t, Vector2(6.0, _z0(sim) - 1.5), grp)
+	sim.horde.group_awake[grp] = 1
+	var hp0: float = sim.fortress.hp[0]
+	for i in int(4.5 / DT):
+		sim.step(_cmd(sim))
+	assert_gt(def.wall_mult, 1.0)
+	assert_almost_eq(hp0 - sim.fortress.hp[0], def.damage * def.wall_mult * 3.0, def.damage * def.wall_mult * 1.01,
+		"blows that hit the wall many times harder than its fists hit a soldier")
+
+
+func test_catapults_stand_off_and_rocks_land_on_the_walk() -> void:
+	var sim := GameSim.new(5, run) # stays in the draft: only this enemy
+	var cat := _engine(sim, "catapult", Vector2(0.0, _z0(sim) - 30.0))
+	var def: EnemyDef = sim.horde.types[sim.horde.type_idx[cat]]
+	var w := sim.warband
+	var on_walk: int = w.posted_count(Warband.Post.ARCHER)
+	var hp0: float = sim.fortress.hp[0]
+	for i in int(25.0 / DT):
+		sim.horde.hp[cat] = 1e6 # out of reach anyway; just in case
+		sim.step(_cmd(sim))
+	var stood: float = _z0(sim) - sim.horde.pos[cat].y
+	assert_between(stood, def.attack_range * 0.8, def.attack_range + 1.0, "it stops at its range")
+	assert_gt(stood, (load("res://data/units/archer.tres") as UnitDef).attack_range + cfg.wall_archer_range_bonus,
+		"beyond the walk archers' reach")
+	assert_gt(sim.combat.rocks_landed, 2)
+	assert_lt(sim.fortress.hp[0], hp0, "rocks hurt the wall")
+	assert_gt(sim.combat.rock_casualties, 0, "and the defenders they land on")
+	assert_true(w.posted_count(Warband.Post.ARCHER) <= on_walk)
+
+
 func _lone_courtyard_archer(sim: GameSim) -> void:
 	_clear_soldiers(sim)
 	var t: int = sim.warband.type_index(load("res://data/units/archer.tres"))

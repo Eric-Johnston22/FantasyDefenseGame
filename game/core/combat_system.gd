@@ -58,6 +58,18 @@ var enemy_acquire: float = ENEMY_ACQUIRE
 var hero_gun_range: float = -1.0
 var wall_hits_this_tick: float = 0.0
 var ring_fell: bool = false
+## Catapult rocks in flight (step 3): from the catapult to a point on the wall walk; each lands on
+## its tick, hurts the wall it was thrown at (if it still stands) and the defenders around it.
+var rock_from := PackedVector2Array()
+var rock_to := PackedVector2Array()
+var rock_fire := PackedInt32Array()
+var rock_land := PackedInt32Array()
+var rock_ring := PackedInt32Array()
+var rock_dmg := PackedFloat32Array()
+var rocks_fired: int = 0
+var rocks_landed: int = 0
+## Defenders hurt by rocks (all time).
+var rock_casualties: int = 0
 
 ## Brace held this tick (set by GameSim from the InputCommand; a timed siege Brace sets it too).
 var brace: bool = false
@@ -453,6 +465,8 @@ func _towers(tick: int, h: Horde, f: Fortress) -> void:
 
 ## Siege: an enemy at the standing ring that no soldier is holding up hits the wall at its attack
 ## rate. All of a tick's hits land together; the ring may fall.
+## A rock hurts at most this many soldiers (a packed reserve doesn't all go down to one stone).
+const ROCK_MAX_VICTIMS: int = 5
 ## At most this many enemies inside a courtyard batter its gate per tick (the rest crowd behind).
 const GATE_CROWD: int = 5
 
@@ -481,16 +495,66 @@ func _enemy_wall_hits(tick: int, w: Warband, h: Horde, f: Fortress) -> void:
 				continue # only so many reach the gate at once; the rest wait their turn
 		elif def.siege == EnemyDef.Siege.TOWER:
 			continue # a siege tower is a bridge, not a battering ram
+		elif def.siege == EnemyDef.Siege.CATAPULT:
+			if h.pos[e].y + h.radius[e] + def.attack_range >= wz:
+				_throw_rock(tick, h.pos[e], def, f)
+				h.next_attack_tick[e] = tick + _period(def.attacks_per_sec)
+			continue
 		elif def.siege == EnemyDef.Siege.RAM and absf(h.pos[e].x) > Fortress.GATE_HALF + h.radius[e]:
 			continue # the ram only breaks gates
-		elif def.climbs and (h.flags[e] & Horde.FLAG_FLYING) == 0:
+		elif (def.climbs or def.hooks) and (h.flags[e] & Horde.FLAG_FLYING) == 0:
 			continue # climbers climb; they don't batter
 		elif h.pos[e].y + h.radius[e] + def.attack_range < wz:
 			continue # not at the wall yet
-		total += def.damage
+		total += def.damage * def.wall_mult
 		h.next_attack_tick[e] = tick + _period(def.attacks_per_sec)
+	total += _land_rocks(tick, w, f)
 	wall_hits_this_tick = total
 	ring_fell = f.damage(total)
+
+
+## A rock at the wall walk in front of the catapult (a little to either side), landing after its flight.
+func _throw_rock(tick: int, from: Vector2, def: EnemyDef, f: Fortress) -> void:
+	var to := Vector2(from.x + (_rng.randf() - 0.5) * 4.0, f.standing_z() + Fortress.WALL_DEPTH * 0.5)
+	var flight: float = from.distance_to(to) / config.rock_speed
+	rock_from.append(from)
+	rock_to.append(to)
+	rock_fire.append(tick)
+	rock_land.append(tick + maxi(1, roundi(flight / GameSim.DT)))
+	rock_ring.append(f.ring)
+	rock_dmg.append(def.damage * def.wall_mult)
+	rocks_fired += 1
+
+
+## Rocks that land this tick: their wall damage (if the wall they were thrown at still stands), and
+## splash on every soldier near the impact.
+func _land_rocks(tick: int, w: Warband, f: Fortress) -> float:
+	var wall: float = 0.0
+	var k: int = 0
+	while k < rock_land.size():
+		if tick < rock_land[k]:
+			k += 1
+			continue
+		rocks_landed += 1
+		if rock_ring[k] == f.ring:
+			wall += rock_dmg[k]
+		var r2: float = config.rock_splash_m * config.rock_splash_m
+		var hurt: int = 0
+		for i in w.count:
+			if hurt >= ROCK_MAX_VICTIMS:
+				break
+			if w.ustate[i] == Warband.UState.ALIVE and not w.types[w.type_idx[i]].is_hero \
+					and (w.pos[i] - rock_to[k]).length_squared() <= r2:
+				unit_dq.push(i, w.ids[i], config.rock_splash_damage)
+				rock_casualties += 1
+				hurt += 1
+		rock_from.remove_at(k)
+		rock_to.remove_at(k)
+		rock_fire.remove_at(k)
+		rock_land.remove_at(k)
+		rock_ring.remove_at(k)
+		rock_dmg.remove_at(k)
+	return wall
 
 
 ## True if this unit fights behind locked shields this tick.
@@ -582,7 +646,9 @@ func hash_bytes() -> PackedByteArray:
 		charges, last_charge_hits, _next_gun_tick, 1 if brace else 0, volleys, 1 if hero_gun_on else 0]).to_byte_array()
 	b.append_array(PackedFloat32Array([charge_cooldown, charge_lunge, brace_t, brace_cooldown, volley_t,
 		volley_cooldown, tower_damage_mult, hero_damage_mult, 1.0 if retreating else 0.0]).to_byte_array())
-	b.append_array(PackedInt32Array([lobs, lob_misses]).to_byte_array())
+	b.append_array(PackedInt32Array([lobs, lob_misses, rocks_fired, rocks_landed, rock_casualties]).to_byte_array())
+	b.append_array(rock_land.to_byte_array())
+	b.append_array(rock_to.to_byte_array())
 	b.append_array(projectiles.hash_bytes())
 	return b
 

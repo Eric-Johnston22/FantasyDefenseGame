@@ -121,6 +121,8 @@ func _start_siege(seed_value: int) -> void:
 	horde.speed_mult = config.march_speed_mult
 	horde.wall_depth = Fortress.WALL_DEPTH
 	horde.climb_time = config.climb_time_s
+	horde.hook_reach = config.hook_reach_m
+	horde.hook_time = config.hook_climb_s
 	defense = WallDefense.new(config)
 	warband.snap_to_formation(Vector2(anchor_x, anchor_z)) # lay out the line (formation_depth)
 	anchor_z = fortress.army_line_z(warband.formation_depth)
@@ -261,6 +263,7 @@ func _siege_step(cmd: InputCommand) -> void:
 			d.phase = WaveDirector.Phase.LOST
 			events.push(&"siege_lost", tick, {"wave": d.wave})
 			return
+	_abandon_engines(d)
 	if d.wave_cleared(horde):
 		events.push(&"wave_cleared", tick, {"wave": d.wave})
 		if vanguard == Vanguard.HOLDING:
@@ -395,6 +398,25 @@ func _begin_wave() -> void:
 	for k in director.barracks_type.size():
 		warband.add_units(director.barracks_type[k], director.barracks_amount[k], Vector2(0.0, anchor_z + 6.0))
 	events.push(&"wave_started", tick, {"wave": director.wave})
+
+
+## Once every part of the wave is in and nothing but siege engines is left of it, their crews flee:
+## the engines are abandoned (they count as destroyed). Engines threaten you while their horde
+## attacks; they don't turn a won wave into a slow loss.
+func _abandon_engines(d: WaveDirector) -> void:
+	if d.phase != WaveDirector.Phase.FIGHT or d.part_group.has(-1):
+		return
+	var engines := PackedInt32Array()
+	for i in horde.count:
+		if horde.ustate[i] == Horde.UState.DYING or not d.part_group.has(horde.group[i]):
+			continue
+		if horde.types[horde.type_idx[i]].siege == EnemyDef.Siege.NONE:
+			return # the horde still fights (a bone pile counts: it may rise)
+		engines.append(i)
+	for i in engines:
+		horde.kill(i)
+	if not engines.is_empty():
+		events.push(&"engines_abandoned", tick, {"n": engines.size()})
 
 
 func _spawn_part(k: int) -> void:
