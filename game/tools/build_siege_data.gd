@@ -34,8 +34,9 @@ func _save(res: Resource, path: String) -> Resource:
 
 
 func _tower(id: String, name: String, range_m: float, rate: float, dmg: int, speed: float, tint: Color,
-		height: float) -> TowerDef:
-	var t := TowerDef.new()
+		height: float, t: TowerDef = null) -> TowerDef:
+	if t == null:
+		t = TowerDef.new()
 	t.id = StringName(id)
 	t.display_name = name
 	t.attack_range = range_m
@@ -157,13 +158,17 @@ func _build() -> void:
 	ogre = _save(ogre, "enemies/ogre.tres") as EnemyDef
 
 	var archer_tower := _tower("archer_tower", "Archer Tower", 24.0, 4.0, 10, 32.0, Color(0.55, 0.62, 0.75), 4.5)
-	var ballista := _tower("ballista", "Ballista", 34.0, 0.8, 80, 45.0, Color(0.6, 0.48, 0.32), 3.0)
+	# The ballista hunts big enemies (trolls, ogres, engines) first and hits them for double (D24).
+	var ballista := TowerDef.new()
+	ballista.prefers_big = true
+	ballista.big_damage_mult = 2.0
+	ballista = _tower("ballista", "Ballista", 34.0, 0.8, 80, 45.0, Color(0.6, 0.48, 0.32), 3.0, ballista)
 
 	var cards: Array[CardDef] = []
 	var c := _card("archer_tower", "Archer Tower", "Tower on a wall: 24 m range, fast arrows. Reaches catapults. Falls with its wall.", CardDef.Effect.TOWER, 14)
 	c.tower = archer_tower
 	cards.append(_save(c, "cards/archer_tower.tres") as CardDef)
-	c = _card("ballista", "Ballista", "Ballista on a wall: long range, heavy bolts. Kills trolls, ogres and siege engines.", CardDef.Effect.TOWER)
+	c = _card("ballista", "Ballista", "Ballista on a wall: long range, heavy bolts. Hunts trolls, ogres and siege engines first, for double damage.", CardDef.Effect.TOWER)
 	c.tower = ballista
 	cards.append(_save(c, "cards/ballista.tres") as CardDef)
 	c = _card("militia_muster", "Militia Muster", "+50 Militia now.", CardDef.Effect.ADD_UNITS, 12)

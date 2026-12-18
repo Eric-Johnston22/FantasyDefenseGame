@@ -39,6 +39,7 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
 | D21 | How rams and siege towers work | Trial | 2026-12-17 |
 | D22 | Kobolds, ogres, catapults; engines abandoned | Trial | 2026-12-17 |
 | D23 | The player is meant to be overwhelmed | Decided | 2026-12-17 |
+| D24 | Ballista hunts big enemies; ramparts and ground are separate levels | Decided | 2026-12-18 |
 
 ---
 
@@ -212,3 +213,21 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
   the army too: "You dont need to double my side. The point of this game is to be overwhelmed!"
 - **Open:** bots lose every run now (by wave 3-5). Whether a skilled player can win is for the
   playtest; if not, the levers are defenses and tools, not army size.
+
+## D24 Ballista hunts big enemies; ramparts and ground are separate levels
+- **Status:** Decided. **Date:** 2026-12-18.
+- **Decision:**
+  - The **Ballista** shoots big enemies first (trolls, ogres, siege engines, bosses: radius
+    0.75 m or more), the nearest one not already doomed, and its bolts hit big enemies for
+    **double damage** (80 -> 160). Only when no big enemy is in range does it shoot small fry.
+  - **Two levels:** level 2 is the ramparts (the standing wall's walk), level 1 the ground (the
+    field outside and the courtyard inside, kept apart by the wall). Melee can only hit a unit on
+    its own level. This is checked on every swing, and a target that changes level is dropped.
+    Only shots cross levels.
+- **Why:** play-test notes: "Ballista should prioritize siege engines and other large units that it
+  deals extra damage to." and "A distinction needs to be made between the units on the ramparts
+  and the units on the ground. These are 2 completely seperate game areas. Melee units can only
+  attack another unit when it is on the same level". The level rule existed for picking a new
+  target, but a target already locked on was never re-checked, so soldiers in the courtyard kept
+  hitting enemies on the walk a step away (and the other way round).
+- **Replaced:** the ballista shot the nearest enemy, with no bonus.

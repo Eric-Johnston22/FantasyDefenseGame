@@ -28,7 +28,8 @@ so there is no persistent base to sell timers against.
   middle, right); the keep has 2, its gatehouse is the hero's post. **A wall's towers fall with
   it**, and its empty slots are gone too: build on the outer wall to hold it now, or further back
   to keep them longer (inner towers reach less of the field until the walls in front fall).
-  Archer Tower 24 m, Ballista 34 m range.
+  Archer Tower 24 m, Ballista 34 m range. **The Ballista hunts big enemies** (trolls, ogres,
+  engines, bosses) before anything else in range and hits them for double damage (D24).
 - **Walls 16 m apart.** The camera frames the standing wall's field (spawn line at the top) down
   to the wall behind it; the keep and the hero come into view once you fall back to the inner
   wall.
@@ -54,7 +55,9 @@ before the real siege of the walls?
 ## Wall defence (decided 2026-12-17, D17, G13i, step 1 of 3)
 Each wall is three **sections** (left, gate, right: thirds of the road). The wall is real ground:
 **zones** field (outside), walk (on the wall, 1.4 m deep) and courtyard (behind it); soldiers and
-enemies only fight inside one zone.
+enemies only fight inside one zone. **Two levels (D24):** the walk is level 2 (the ramparts), the
+field and courtyard are level 1 (the ground). Melee only ever hits a unit on its own level; only
+shots cross levels.
 - **Companies:** every section starts with 6 melee and 4 archers (`company_melee`,
   `company_archers`); the **courtyard reserve** (10, `courtyard_reserve`) stands behind the gate.
   **Archers hold the walk; the melee wait at the foot of the wall inside** and only go up onto

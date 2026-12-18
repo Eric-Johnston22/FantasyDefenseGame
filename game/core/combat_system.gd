@@ -90,8 +90,11 @@ var charge_requested: bool = false
 ## Siege: the vanguard is withdrawing (Sound the Retreat): nobody steps out of the line to fight.
 var retreating: bool = false
 ## Siege wall zones (WallDefense): the standing wall's walk is z0..z1; in front is the field, behind
-## it the courtyard. Melee, contacts and targeting only happen within one zone; archers in the
-## courtyard shoot over the wall (indirect). INF = runner: everything is field.
+## it the courtyard. Levels (D24): the walk is level 2 (the ramparts); the field and the courtyard
+## are level 1 (the ground), kept apart by the wall itself. Melee, contacts and targeting only happen
+## within one zone, checked on every swing (a target that changes level is dropped); only shots
+## cross levels: archers on the walk shoot down, archers in the courtyard lob over the wall
+## (indirect). INF = runner: everything is field.
 const Z_FIELD: int = 2
 const Z_WALL: int = 4
 const Z_COURT: int = 8
@@ -236,6 +239,11 @@ func zone_of(z: float) -> int:
 	return Z_WALL if z <= wall_z1 else Z_COURT
 
 
+## Two points can trade melee blows only on the same level, in the same zone (D24).
+func same_level(a: Vector2, b: Vector2) -> bool:
+	return zone_of(a.y) == zone_of(b.y)
+
+
 ## Grid reject mask that keeps only the zone of depth z.
 func _others(z: float) -> int:
 	return Z_ALL & ~zone_of(z)
@@ -257,8 +265,8 @@ func _target_units(tick: int, w: Warband, h: Horde) -> void:
 		var t: int = w.target_idx[i]
 		if t >= 0 and t < h.count and h.ids[t] == w.target_id[i] and h.ustate[t] == Horde.UState.ALIVE:
 			var keep: float = u.attack_range + u.radius + h.radius[t] + KEEP_SLACK
-			if (h.pos[t] - w.pos[i]).length_squared() <= keep * keep:
-				continue # in reach: stay on it (no flicker)
+			if same_level(h.pos[t], w.pos[i]) and (h.pos[t] - w.pos[i]).length_squared() <= keep * keep:
+				continue # in reach on its level: stay on it (no flicker)
 		var reject: int = (0 if u.can_hit_air else Horde.FLAG_FLYING) | _others(w.pos[i].y)
 		var e: int = horde_grid.nearest(w.pos[i], u.attack_range + u.radius + h.max_radius + UNIT_ACQUIRE_EXTRA, reject)
 		var new_id: int = h.ids[e] if e >= 0 else 0
@@ -279,7 +287,7 @@ func _target_enemies(tick: int, w: Warband, h: Horde) -> void:
 		var t: int = h.target_idx[e]
 		if t >= 0 and t < w.count and w.ids[t] == h.target_id[e] and w.ustate[t] == Warband.UState.ALIVE:
 			var keep: float = def.attack_range + h.radius[e] + w.types[w.type_idx[t]].radius + KEEP_SLACK
-			if (w.pos[t] - h.pos[e]).length_squared() <= keep * keep:
+			if same_level(w.pos[t], h.pos[e]) and (w.pos[t] - h.pos[e]).length_squared() <= keep * keep:
 				continue
 		if h.climb_t[e] > 0.0:
 			continue # on a ladder: climbing, not fighting
@@ -303,8 +311,8 @@ func _unit_swings(tick: int, w: Warband, h: Horde) -> void:
 		if u.role != UnitDef.Role.MELEE:
 			continue # ranged units attack only through _unit_volleys
 		var reach: float = u.attack_range + u.radius + h.radius[t]
-		if (h.pos[t] - w.pos[i]).length_squared() > reach * reach:
-			continue
+		if not same_level(h.pos[t], w.pos[i]) or (h.pos[t] - w.pos[i]).length_squared() > reach * reach:
+			continue # out of reach, or on the other level (ramparts vs ground)
 		var dmg: float = u.damage * (config.brace_damage_dealt if _braced(w, i) else 1.0)
 		var rune: RuneDef = _runes[u.role]
 		if rune != null:
@@ -324,8 +332,8 @@ func _enemy_swings(tick: int, w: Warband, h: Horde) -> void:
 			continue
 		var def: EnemyDef = h.types[h.type_idx[e]]
 		var reach: float = def.attack_range + h.radius[e] + w.types[w.type_idx[t]].radius
-		if (w.pos[t] - h.pos[e]).length_squared() > reach * reach:
-			continue
+		if not same_level(w.pos[t], h.pos[e]) or (w.pos[t] - h.pos[e]).length_squared() > reach * reach:
+			continue # out of reach, or on the other level
 		unit_dq.push(t, w.ids[t], def.damage)
 		if def.cleave_targets > 1:
 			_cleave(t, def, w)
@@ -418,6 +426,8 @@ func _count_enemies_on_army(w: Warband, h: Horde, anchor: Vector2) -> void:
 
 ## Siege towers: each shoots the nearest enemy in range (preferring ones not already doomed by
 ## shots in flight), leading it like an archer. The archers' rune (Fire Arrows) applies.
+## A tower that prefers_big (the ballista, D24) takes the nearest big enemy that isn't doomed first,
+## and its bolt hits big enemies for big_damage_mult.
 func _towers(tick: int, h: Horde, f: Fortress) -> void:
 	var rune: RuneDef = _runes[UnitDef.Role.RANGED]
 	var dmg_mult: float = tower_damage_mult
@@ -428,10 +438,9 @@ func _towers(tick: int, h: Horde, f: Fortress) -> void:
 		var p: Vector2 = f.spot_pos[s]
 		var reject: int = (0 if def.can_hit_air else Horde.FLAG_FLYING) | Z_COURT
 		var n: int = horde_grid.query_radius(p, def.attack_range + h.max_radius, _scratch_wide, reject)
-		var best: int = -1
-		var best_d2: float = INF
-		var any: int = -1
-		var any_d2: float = INF
+		# Tiers: 0 = big and not doomed (prefers_big only), 1 = not doomed, 2 = anything.
+		var pick: PackedInt32Array = [-1, -1, -1]
+		var pick_d2: PackedFloat32Array = [INF, INF, INF]
 		for k in n:
 			var e: int = _scratch_wide[k]
 			if h.ustate[e] != Horde.UState.ALIVE:
@@ -440,25 +449,33 @@ func _towers(tick: int, h: Horde, f: Fortress) -> void:
 			var r: float = def.attack_range + h.radius[e]
 			if d2 > r * r:
 				continue
-			if d2 < any_d2:
-				any_d2 = d2
-				any = e
-			if d2 < best_d2 and h.incoming[e] < h.hp[e]:
-				best_d2 = d2
-				best = e
-		if best < 0:
-			best = any
-			best_d2 = any_d2
+			var live: bool = h.incoming[e] < h.hp[e]
+			if d2 < pick_d2[2]:
+				pick_d2[2] = d2
+				pick[2] = e
+			if live and d2 < pick_d2[1]:
+				pick_d2[1] = d2
+				pick[1] = e
+			if live and def.prefers_big and h.is_big(e) and d2 < pick_d2[0]:
+				pick_d2[0] = d2
+				pick[0] = e
+		var tier: int = 0
+		while tier < 2 and pick[tier] < 0:
+			tier += 1
+		var best: int = pick[tier]
 		if best < 0:
 			f.spot_next_tick[s] = tick + RETARGET_EVERY
 			continue
-		var aim: Vector2 = h.pos[best] + h.vel[best] * (sqrt(best_d2) / def.projectile_speed)
+		var aim: Vector2 = h.pos[best] + h.vel[best] * (sqrt(pick_d2[tier]) / def.projectile_speed)
 		var dmg: float = def.damage * dmg_mult
+		var shot: int
 		if rune != null:
-			projectiles.fire(p, aim, def.projectile_speed, dmg, rune.element, rune.status_dps, rune.status_duration_s, best, h.ids[best])
+			shot = projectiles.fire(p, aim, def.projectile_speed, dmg, rune.element, rune.status_dps, rune.status_duration_s, best, h.ids[best])
 		else:
-			projectiles.fire(p, aim, def.projectile_speed, dmg, RuneDef.Element.NONE, 0.0, 0.0, best, h.ids[best])
-		h.incoming[best] += dmg
+			shot = projectiles.fire(p, aim, def.projectile_speed, dmg, RuneDef.Element.NONE, 0.0, 0.0, best, h.ids[best])
+		if shot >= 0:
+			projectiles.big_mult[shot] = def.big_damage_mult
+		h.incoming[best] += dmg * (def.big_damage_mult if h.is_big(best) else 1.0)
 		f.tower_shots += 1
 		f.spot_next_tick[s] = tick + _period(def.shots_per_sec * _volley_mult())
 

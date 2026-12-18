@@ -542,6 +542,7 @@ func test_the_ram_breaks_only_the_gate() -> void:
 	_clear_soldiers(sim)
 	var hp0: float = sim.fortress.hp[0]
 	var ram := _engine(sim, "battering_ram", Vector2(5.0, _z0(sim) - 8.0))
+	sim.horde.hp[ram] = 1e6 # a ballista from the draft would hunt it down (D24)
 	_keep_fighting(sim, 8.0)
 	assert_almost_eq(sim.horde.pos[ram].x, 0.0, 0.5, "it rolls to the gate")
 	assert_lt(sim.fortress.hp[0], hp0 - 50.0, "and batters it")
@@ -951,3 +952,71 @@ func test_a_siege_with_draft_picks_replays_bit_for_bit() -> void:
 		again.step(restored.command_at(again.tick, c2))
 	assert_eq(again.state_hash(), sim.state_hash())
 	assert_eq(again.director.picked, sim.director.picked)
+
+
+# --- Ballista and levels (D24) ---------------------------------------------------------------------
+
+func test_the_ballista_hunts_big_enemies_and_hits_them_twice_as_hard() -> void:
+	var sim := GameSim.new(5, run) # stays in the draft: only these enemies
+	_clear_soldiers(sim)
+	var ballista: TowerDef = load("res://data/towers/ballista.tres")
+	assert_true(ballista.prefers_big)
+	var spot: int = sim.fortress.build(1, ballista)
+	var p: Vector2 = sim.fortress.spot_pos[spot]
+	var grp: int = sim.director.alloc_group()
+	var gt: int = sim.horde.type_index(load("res://data/enemies/goblin.tres"))
+	var goblins: Array[int] = []
+	for k in 6: # small fry close to the ballista (off the bolt's line)...
+		goblins.append(sim.horde.spawn(gt, p + Vector2(-6.0 + k * 0.8, -8.0), grp))
+	var ogre := _engine(sim, "ogre", p + Vector2(6.0, -25.0)) # ...and an ogre much farther off
+	sim.horde.group_awake[grp] = 1
+	var def: EnemyDef = sim.horde.types[sim.horde.type_idx[ogre]]
+	var hp0: float = sim.horde.hp[ogre]
+	var end: int = sim.tick + int(3.0 / DT)
+	while sim.tick < end and sim.horde.hp[ogre] == hp0:
+		for k in goblins.size():
+			_pin(sim, goblins[k], p + Vector2(-6.0 + k * 0.8, -8.0))
+		_pin(sim, ogre, p + Vector2(6.0, -25.0))
+		sim.step(_cmd(sim))
+	assert_eq(sim.fortress.tower_shots, 1, "its first bolt went to the ogre")
+	assert_almost_eq(hp0 - sim.horde.hp[ogre], ballista.damage * ballista.big_damage_mult - def.armor, 0.01,
+		"double damage against a big enemy (less its armour)")
+	for e in goblins:
+		assert_eq(sim.horde.ustate[e], Horde.UState.ALIVE, "the goblins were left alone")
+
+
+## A melee pair one step apart but on different levels (rampart above, ground below) never trades
+## blows, even with a target already locked on; on the same level they do.
+func _blows_between(soldier_at: Vector2, enemy_at: Vector2) -> Vector2:
+	var sim := GameSim.new(5, run)
+	var w := sim.warband
+	var keep: int = -1
+	for i in w.count:
+		if w.post[i] == Warband.Post.WALL and keep < 0:
+			keep = i
+		elif not w.types[w.type_idx[i]].is_hero:
+			w.kill(i)
+	var e := _engine(sim, "ogre", enemy_at)
+	w.hp[keep] = 1e6
+	sim.horde.hp[e] = 1e6
+	w.target_idx[keep] = e
+	w.target_id[keep] = sim.horde.ids[e]
+	sim.horde.target_idx[e] = keep
+	sim.horde.target_id[e] = w.ids[keep]
+	for i in int(3.0 / DT):
+		w.pos[keep] = soldier_at
+		w.prev[keep] = soldier_at
+		w.vel[keep] = Vector2.ZERO
+		_pin(sim, e, enemy_at)
+		sim.step(_cmd(sim))
+	return Vector2(1e6 - sim.horde.hp[e], 1e6 - w.hp[keep])
+
+
+func test_melee_only_fights_on_its_own_level() -> void:
+	var sim := GameSim.new(5, run)
+	var z0: float = _z0(sim)
+	var across: Vector2 = _blows_between(Vector2(-6.0, z0 + 0.4), Vector2(-6.0, z0 - 0.9))
+	assert_eq(across, Vector2.ZERO, "rampart soldier and ground ogre can't reach each other")
+	var below: Vector2 = _blows_between(Vector2(-6.0, z0 - 2.4), Vector2(-6.0, z0 - 0.9))
+	assert_gt(below.x, 0.0, "on the same level the soldier hits it")
+	assert_gt(below.y, 0.0, "and it hits back")

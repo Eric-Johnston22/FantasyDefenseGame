@@ -26,6 +26,8 @@ var vel := PackedVector2Array()
 var ttl := PackedFloat32Array()       # seconds left
 var flight := PackedFloat32Array()    # total flight time at launch (for the presenter's arc)
 var damage := PackedFloat32Array()
+## Damage multiplier when the shot strikes a big enemy (Horde.is_big): the ballista's bonus (D24).
+var big_mult := PackedFloat32Array()
 var dtype := PackedByteArray()        # RuneDef.Element
 var burn_dps := PackedFloat32Array()
 var burn_s := PackedFloat32Array()
@@ -54,6 +56,7 @@ func _init() -> void:
 	ttl.resize(CAPACITY)
 	flight.resize(CAPACITY)
 	damage.resize(CAPACITY)
+	big_mult.resize(CAPACITY)
 	dtype.resize(CAPACITY)
 	burn_dps.resize(CAPACITY)
 	burn_s.resize(CAPACITY)
@@ -78,6 +81,7 @@ func fire(from: Vector2, aim: Vector2, speed: float, dmg: float, d_type: int, b_
 	flight[i] = (dist + OVERSHOOT) / speed
 	ttl[i] = flight[i]
 	damage[i] = dmg
+	big_mult[i] = 1.0
 	dtype[i] = d_type
 	burn_dps[i] = b_dps
 	burn_s[i] = b_s
@@ -140,7 +144,7 @@ func step(dt: float, h: Horde, grid: SpatialGrid, scratch: PackedInt32Array, dq:
 				for k in m:
 					var e: int = scratch[k]
 					if h.ustate[e] == Horde.UState.ALIVE and (h.pos[e] - land).length() <= h.radius[e] + LOB_RADIUS:
-						dq.push(e, h.ids[e], damage[i], dtype[i], DamageQueue.SRC_PROJECTILE, burn_dps[i], burn_s[i])
+						dq.push(e, h.ids[e], _dmg_on(i, h, e), dtype[i], DamageQueue.SRC_PROJECTILE, burn_dps[i], burn_s[i])
 						lob_hits += 1
 						break
 				pos[i] = land
@@ -176,7 +180,7 @@ func step(dt: float, h: Horde, grid: SpatialGrid, scratch: PackedInt32Array, dq:
 			pos[i] = a.lerp(b, best_t)
 			alive = false
 		elif best_e >= 0:
-			dq.push(best_e, h.ids[best_e], damage[i], dtype[i], DamageQueue.SRC_PROJECTILE, burn_dps[i], burn_s[i])
+			dq.push(best_e, h.ids[best_e], _dmg_on(i, h, best_e), dtype[i], DamageQueue.SRC_PROJECTILE, burn_dps[i], burn_s[i])
 			pos[i] = a.lerp(b, best_t)
 			alive = false # no pierce yet (Piercing Volley boon, G20)
 		if not alive:
@@ -202,6 +206,11 @@ static func segment_circle_t(a: Vector2, b: Vector2, c: Vector2, r: float) -> fl
 	return hit_t if hit_t <= 1.0 else -1.0
 
 
+## Damage shot i deals to enemy e (its big-target bonus applies only if it strikes a big one).
+func _dmg_on(i: int, h: Horde, e: int) -> float:
+	return damage[i] * big_mult[i] if h.is_big(e) else damage[i]
+
+
 ## Drops every arrow in flight (debug jump).
 func clear() -> void:
 	count = 0
@@ -216,6 +225,7 @@ func _swap_remove(i: int) -> void:
 		ttl[i] = ttl[last]
 		flight[i] = flight[last]
 		damage[i] = damage[last]
+		big_mult[i] = big_mult[last]
 		dtype[i] = dtype[last]
 		burn_dps[i] = burn_dps[last]
 		burn_s[i] = burn_s[last]
@@ -231,6 +241,7 @@ func hash_bytes() -> PackedByteArray:
 	b.append_array(pos.slice(0, count).to_byte_array())
 	b.append_array(vel.slice(0, count).to_byte_array())
 	b.append_array(ttl.slice(0, count).to_byte_array())
+	b.append_array(big_mult.slice(0, count).to_byte_array())
 	b.append_array(target_id.slice(0, count).to_byte_array())
 	b.append_array(kind.slice(0, count))
 	return b

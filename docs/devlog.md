@@ -137,3 +137,12 @@ Entries before 2026-12-17 were reconstructed from commit history and the plan.
 - **Results:** 220 tests. Bots lose every run, mostly in waves 3-5. Worst sim tick 6.5 ms,
   up to 335 enemies alive.
 - **Next:** playtest. If it's unwinnable for a person too, tune defenses and tools, not army size.
+
+## 2026-12-18: Ballista hunts big enemies; ramparts vs ground (D24)
+- **Feedback (playtest):** the ballista should go for engines and big units and hit them harder;
+  units on the ramparts and on the ground are separate areas and melee only fights on its own level.
+- **What:** `TowerDef.prefers_big` / `big_damage_mult` (ballista: on, x2); shots carry the bonus
+  and apply it only if they strike a big enemy (`Horde.is_big`, radius >= 0.75). Melee keep-target
+  and swing checks now require the same level (`CombatSystem.same_level`).
+- **Results:** 222 tests (new: the ballista hunts an ogre past goblins and hits it for 158; a
+  rampart soldier and a ground ogre a step apart never trade blows, on one level they do).
