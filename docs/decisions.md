@@ -40,7 +40,8 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
 | D22 | Kobolds, ogres, catapults; engines abandoned | Trial | 2026-12-17 |
 | D23 | The player is meant to be overwhelmed | Decided | 2026-12-17 |
 | D24 | Ballista hunts big enemies; ramparts and ground are separate levels | Decided | 2026-12-18 |
-| D25 | Unit stat system: attack x armor types; elements Ice, Fire, Holy x natures | Proposed | 2026-12-18 |
+| D25 | Unit stat system: attack x armor types; elements Ice, Fire, Holy x natures | Proposed (element tropes accepted) | 2026-12-18 |
+| D26 | Tone: classic high/low fantasy tropes, a little grimdark | Decided | 2026-12-18 |
 
 ---
 
@@ -251,6 +252,19 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
   - **Ice** slows (Chilled); kobolds are cold-blooded, the dead don't feel it.
   - **Holy** smites the undead and stops skeletons reassembling (a job taken from Fire).
   - The Mage Tower idea is dropped for element cards: Frost Arrows, Blessed Blades, and optionally a Frost Tower and a Shrine.
-- **Open:** the element tropes, which element cards, the deliberate balance changes, upgrade
+- **Element tropes accepted (2026-12-18):** "Sounds great."
+- **Open:** which element cards, the deliberate balance changes, upgrade
   cards under D23, knights vs trolls (questions at the end of the proposal). If accepted, it supersedes D24's ballista bonus
   (the targeting stays, through `prefers_armor`).
+
+## D26 Tone: classic high/low fantasy tropes, a little grimdark
+- **Status:** Decided. **Date:** 2026-12-18.
+- **Decision:** the whole game follows classic fantasy tropes, high and low fantasy, with a little
+  grimdark (game brief, "Tone and setting").
+  - Units, enemies, elements, cards and bosses behave as a fantasy fan expects; depth comes from
+    combining the tropes, not breaking them.
+  - Grim through stakes, palette and writing, not gore.
+  - Our own world: no other franchise's lore, names or look.
+- **Why:** "we should make note that this entire game should follow high fantasy / low fantasy
+  tropes. A little grimdark is cool too ;)". It grew out of the element tropes in D25.
+- **Added by us:** "not gore", to keep a broad mobile audience; tell us if you want it darker.

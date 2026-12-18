@@ -255,9 +255,7 @@ Cost: the two per-hit table lookups and the armor formula are trivial next to th
 
 ## Open questions
 
-1. **The element tropes:** are they right? In particular:
-   - Fire's job is trolls and engines, Holy's job is skeletons, and Ice's job is slowing.
-   - Should Fire also stop skeletons rising, or is that only Holy's job now?
+1. ~~The element tropes~~: accepted 2026-12-18. Still open: should Fire also stop skeletons rising, or is that only Holy's job now? (Proposed: only Holy.)
 2. **Which element cards:**
    - Frost Arrows and Blessed Blades (cheap: runes)?
    - The Frost Tower and the Shrine (new towers)?

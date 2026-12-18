@@ -9,6 +9,24 @@ A high-fantasy "math-gate" defense for mobile: your warband holds the road in fr
 3. **Readable chaos.** Hundreds of units on screen, but every threat and choice is legible at a glance on a phone.
 4. **Respectful monetization.** No energy, no timers, no loot boxes, no pay-to-win. Cosmetics, a one-time supporter pack, optional rewarded ads, realm/hero expansions (also earnable).
 
+## Tone and setting (D26, 2026-12-18)
+The whole game follows **classic fantasy tropes**: high fantasy and low fantasy, with **a little
+grimdark**.
+- **Tropes are the rules.** Every unit, enemy, element, card and boss does what a fantasy fan
+  expects it to do:
+  - trolls fear fire, and the dead fear holy light
+  - kobolds are crafty trap-makers, and ogres smash walls
+  - wood burns, and stone doesn't
+  When designing anything, ask "what would a fantasy fan expect?" and do that. Depth comes from
+  how the tropes combine, never from breaking them.
+- **High fantasy** gives the wonder: runes, holy orders, heroes, dragons, elemental magic.
+- **Low fantasy** gives the grit of a real siege: militia with spears, mud, rope-and-timber engines,
+  ladders, cracked walls, a keep that can fall.
+- **A little grimdark** sets the mood: the odds are hopeless (D23), the vanguard is meant to die,
+  the dead don't stay buried, and every victory costs something. It's grim through stakes,
+  palette and writing, not gore, so a broad mobile audience can still play.
+- **Our own world:** we use the tropes, never another franchise's lore, names or look.
+
 ## Core loop
 - Portrait 3D, camera behind the warband and its keep. One-finger drag shifts the army left/right; units auto-attack.
 - **Siege pivot (decided 2026-12-16, D13, on trial; `docs/siege-design.md`):** the core loop is now a siege roguelite. Waves march on a keep with three wall rings; the army holds the line in front of the standing wall and falls back when it breaks; lose = the keep falls, win = survive every wave. Between waves you draft 1 of 3 cards: towers on build spots, soldiers, runes, masons, barracks. Gates are parked (the runner run stays in the repo); siege engines are next. **Vanguard (D16, 2026-12-17):** the army outside the walls is spent, not grown: 3 reinforcement orders, Glory for each wave it holds, and a one-time retreat that garrisons the wall. **Autochess fights (D14/D15, 2026-12-17):** one wide road; the army's line widens as it grows until it fills the road, and the wave fights itself; you tap Brace / Volley / Charge on cooldowns; the hero guards the keep and only fights once the horde breaks through to it. The bullets below describe the gate runner and hold where they don't conflict.

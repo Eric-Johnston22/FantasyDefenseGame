@@ -159,3 +159,8 @@ Entries before 2026-12-17 were reconstructed from commit history and the plan.
 - **What:** proposal rev 2. Elemental damage is checked against natures (what a creature is) and
   ignores armor. Fire: wood and trolls. Ice: slows, kobolds cold-blooded. Holy: undead stay dead.
   Element cards proposed. No code changed.
+
+## 2026-12-18: Tone written down (D26)
+- **Ask:** "this entire game should follow high fantasy / low fantasy tropes. A little grimdark is
+  cool too ;)"; the element tropes of D25 accepted ("Sounds great").
+- **What:** "Tone and setting" in the game brief, a line in CLAUDE.md, decision D26. No code changed.

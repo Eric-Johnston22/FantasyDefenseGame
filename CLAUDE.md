@@ -1,6 +1,7 @@
 # Fantasy Warband Runner
 
 High-fantasy math-gate crowd-runner for mobile (Godot 4, Blender art). The game is ONLY the action run, with small side systems and respectful monetization. Read `docs/game-brief.md` first; every decision is checked against its pillars.
+**Tone (D26):** classic high/low fantasy tropes, a little grimdark (brief, "Tone and setting"): every unit, enemy, element and card does what a fantasy fan expects; grim through stakes and mood, not gore.
 
 ## Stage
 Ideation -> early preproduction. Next milestone: PC greybox prototype ("find the fun"). See the game-production skill for phase exit criteria.
