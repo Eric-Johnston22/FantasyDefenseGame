@@ -36,6 +36,8 @@ var projectiles := Projectiles.new()
 ## Attack type x armor type (D25): every physical hit is scaled by it when pushed; the target's
 ## armor value is applied when the packet resolves.
 var table: DamageTable
+## Balance metrics (GameSim sets it; null in bare tests). Never read back by the sim.
+var metrics: SimMetrics
 ## Holy: a skeleton struck by Holy this recently doesn't reassemble (D25 phase 2).
 const HOLY_WINDOW_S: float = 6.0
 ## Chilled: move and attack this much slower.
@@ -73,6 +75,7 @@ var rock_fire := PackedInt32Array()
 var rock_land := PackedInt32Array()
 var rock_ring := PackedInt32Array()
 var rock_dmg := PackedFloat32Array()
+var rock_who := PackedInt32Array() # metrics: which catapult type threw it (not hashed)
 var rocks_fired: int = 0
 var rocks_landed: int = 0
 ## Defenders hurt by rocks (all time).
@@ -335,9 +338,9 @@ func _unit_swings(tick: int, w: Warband, h: Horde) -> void:
 		var dmg: float = u.damage * _vs_enemy(u.attack_type, h, t) * (config.brace_damage_dealt if _braced(w, i) else 1.0)
 		var rune: RuneDef = _runes[u.role]
 		if rune != null:
-			horde_dq.push(t, h.ids[t], dmg, rune.element, DamageQueue.SRC_MELEE, rune.status_dps, rune.status_duration_s)
+			horde_dq.push(t, h.ids[t], dmg, rune.element, DamageQueue.SRC_MELEE, rune.status_dps, rune.status_duration_s, SimMetrics.who(SimMetrics.K_UNIT, w.type_idx[i]))
 		else:
-			horde_dq.push(t, h.ids[t], dmg)
+			horde_dq.push(t, h.ids[t], dmg, RuneDef.Element.NONE, DamageQueue.SRC_MELEE, 0.0, 0.0, SimMetrics.who(SimMetrics.K_UNIT, w.type_idx[i]))
 		w.next_attack_tick[i] = tick + _period(u.attacks_per_sec)
 
 
@@ -353,15 +356,16 @@ func _enemy_swings(tick: int, w: Warband, h: Horde) -> void:
 		var reach: float = def.attack_range + h.radius[e] + w.types[w.type_idx[t]].radius
 		if not same_level(w.pos[t], h.pos[e]) or (w.pos[t] - h.pos[e]).length_squared() > reach * reach:
 			continue # out of reach, or on the other level
-		unit_dq.push(t, w.ids[t], def.damage * table.mult(def.attack_type, w.types[w.type_idx[t]].armor_type))
+		unit_dq.push(t, w.ids[t], def.damage * table.mult(def.attack_type, w.types[w.type_idx[t]].armor_type),
+			RuneDef.Element.NONE, DamageQueue.SRC_MELEE, 0.0, 0.0, SimMetrics.who(SimMetrics.K_ENEMY, h.type_idx[e]))
 		if def.cleave_targets > 1:
-			_cleave(t, def, w)
+			_cleave(t, def, w, SimMetrics.who(SimMetrics.K_ENEMY, h.type_idx[e]))
 		h.next_attack_tick[e] = tick + _period(def.attacks_per_sec * pace(h, e))
 
 
 ## A cleaving swing also hits up to cleave_targets - 1 other units within cleave_arc_m of its
 ## target (a troll's club sweeps through the clump: the reason not to bunch Militia up).
-func _cleave(t: int, def: EnemyDef, w: Warband) -> void:
+func _cleave(t: int, def: EnemyDef, w: Warband, src: int) -> void:
 	var extra: int = def.cleave_targets - 1
 	var n: int = unit_grid.query_radius(w.pos[t], def.cleave_arc_m, _scratch, _others(w.pos[t].y))
 	for k in n:
@@ -370,7 +374,8 @@ func _cleave(t: int, def: EnemyDef, w: Warband) -> void:
 		var u: int = _scratch[k]
 		if u == t or w.ustate[u] != Warband.UState.ALIVE:
 			continue
-		unit_dq.push(u, w.ids[u], def.damage * table.mult(def.attack_type, w.types[w.type_idx[u]].armor_type))
+		unit_dq.push(u, w.ids[u], def.damage * table.mult(def.attack_type, w.types[w.type_idx[u]].armor_type),
+			RuneDef.Element.NONE, DamageQueue.SRC_MELEE, 0.0, 0.0, src)
 		extra -= 1
 
 
@@ -383,26 +388,36 @@ func _resolve_horde(now: float, h: Horde) -> void:
 		var def: EnemyDef = h.types[h.type_idx[e]]
 		var amt: float = dq.amount[k]
 		var element: int = dq.dtype[k]
+		var smite: float = 0.0
 		if dq.src[k] == DamageQueue.SRC_DOT:
 			amt *= table.elem_mult(element, def.nature) # Burning: Fire vs its nature; ignores armor
 		else:
 			amt *= DamageTable.armor_factor(def.armor) # % armor (D25); the type was applied at the push
 			hit_rune(e, def, element, dq.status_amt[k], dq.status_s[k], h)
 			if element == RuneDef.Element.HOLY: # Smite: extra Holy damage, through no armor
-				amt += dq.status_amt[k] * table.elem_mult(element, def.nature)
-		h.hp[e] -= amt
+				smite = dq.status_amt[k] * table.elem_mult(element, def.nature)
+		var hp_before: float = h.hp[e]
+		h.hp[e] -= amt + smite
 		if dq.src[k] != DamageQueue.SRC_DOT:
 			h.hit_t[e] = now # DoT ticks don't flash (burning has its own look)
 		var countered: bool = dq.dtype[k] != RuneDef.Element.NONE and def.countered_by.has(dq.dtype[k])
 		if countered and def.regen_per_sec > 0.0:
 			h.regen_block_t[e] = maxf(h.regen_block_t[e], def.regen_suppress_s)
+		var dies: bool = false
 		if h.hp[e] <= 0.0:
 			if not countered and _rises_again(e, def, h):
 				h.collapse(e)
 				collapses += 1
+				if metrics != null:
+					metrics.enemy_stat(h.type_idx[e], SimMetrics.STAT_COLLAPSED)
 			else:
 				h.kill(e)
 				enemies_killed += 1
+				dies = true
+		if metrics != null:
+			metrics.enemy_hit(dq.who[k], h.type_idx[e], amt, hp_before, dies)
+			if smite > 0.0:
+				metrics.enemy_hit(SimMetrics.who(SimMetrics.K_SMITE), h.type_idx[e], smite, hp_before - amt, false)
 	dq.clear()
 
 
@@ -441,8 +456,12 @@ func _resolve_units(now: float, w: Warband) -> void:
 			w.hit_t[i] = now
 			continue
 		var u: UnitDef = w.types[w.type_idx[i]]
-		w.hp[i] -= dq.amount[k] * DamageTable.armor_factor(u.armor) * (config.brace_damage_taken if _braced(w, i) else 1.0)
+		var hp_before: float = w.hp[i]
+		var amt: float = dq.amount[k] * DamageTable.armor_factor(u.armor) * (config.brace_damage_taken if _braced(w, i) else 1.0)
+		w.hp[i] -= amt
 		w.hit_t[i] = now
+		if metrics != null:
+			metrics.unit_hit(dq.who[k], w.type_idx[i], amt, hp_before, w.hp[i] <= 0.0)
 		if w.hp[i] <= 0.0:
 			w.kill(i)
 			if w.types[w.type_idx[i]].is_hero:
@@ -505,10 +524,11 @@ func _towers(tick: int, h: Horde, f: Fortress) -> void:
 			continue
 		var aim: Vector2 = h.pos[best] + h.vel[best] * (sqrt(pick_d2[tier]) / def.projectile_speed)
 		var dmg: float = def.damage * dmg_mult
+		var src: int = metrics.tower_key(def) if metrics != null else 0
 		if rune != null:
-			projectiles.fire(p, aim, def.projectile_speed, dmg, rune.element, rune.status_dps, rune.status_duration_s, best, h.ids[best], def.attack_type)
+			projectiles.fire(p, aim, def.projectile_speed, dmg, rune.element, rune.status_dps, rune.status_duration_s, best, h.ids[best], def.attack_type, src)
 		else:
-			projectiles.fire(p, aim, def.projectile_speed, dmg, RuneDef.Element.NONE, 0.0, 0.0, best, h.ids[best], def.attack_type)
+			projectiles.fire(p, aim, def.projectile_speed, dmg, RuneDef.Element.NONE, 0.0, 0.0, best, h.ids[best], def.attack_type, src)
 		h.incoming[best] += dmg * _vs_enemy(def.attack_type, h, best)
 		f.tower_shots += 1
 		f.spot_next_tick[s] = tick + _period(def.shots_per_sec * _volley_mult())
@@ -518,7 +538,9 @@ func _towers(tick: int, h: Horde, f: Fortress) -> void:
 ## rate. All of a tick's hits land together; the ring may fall.
 ## A rock hurts at most this many soldiers (a packed reserve doesn't all go down to one stone).
 const ROCK_MAX_VICTIMS: int = 5
-## At most this many enemies inside a courtyard batter its gate per tick (the rest crowd behind).
+## At most this many enemies inside a courtyard batter its gate at a time (the rest crowd behind).
+## Counted over everyone at the gate, ready to swing or not: a cap on swings per tick let dozens
+## batter it each second (found by the bot metrics, 2026-12-18).
 const GATE_CROWD: int = 5
 
 
@@ -529,7 +551,7 @@ func _enemy_wall_hits(tick: int, w: Warband, h: Horde, f: Fortress) -> void:
 	var total: float = 0.0
 	var at_gate: int = 0
 	for e in h.count:
-		if h.ustate[e] != Horde.UState.ALIVE or tick < h.next_attack_tick[e]:
+		if h.ustate[e] != Horde.UState.ALIVE:
 			continue
 		var t: int = h.target_idx[e]
 		if t >= 0 and t < w.count and w.ids[t] == h.target_id[e] and w.ustate[t] == Warband.UState.ALIVE:
@@ -542,13 +564,15 @@ func _enemy_wall_hits(tick: int, w: Warband, h: Horde, f: Fortress) -> void:
 			if h.pos[e].distance_to(gate_inside) > h.radius[e] + def.attack_range + 0.6:
 				continue # inside, but not at the gate yet
 			at_gate += 1
-			if at_gate > GATE_CROWD:
-				continue # only so many reach the gate at once; the rest wait their turn
+			if at_gate > GATE_CROWD or tick < h.next_attack_tick[e]:
+				continue # only so many reach the gate at once (the rest wait their turn); or between swings
+		elif tick < h.next_attack_tick[e]:
+			continue # between swings
 		elif def.siege == EnemyDef.Siege.TOWER:
 			continue # a siege tower is a bridge, not a battering ram
 		elif def.siege == EnemyDef.Siege.CATAPULT:
 			if h.pos[e].y + h.radius[e] + def.attack_range >= wz:
-				_throw_rock(tick, h.pos[e], def, f)
+				_throw_rock(tick, h.pos[e], def, f, SimMetrics.who(SimMetrics.K_ROCK, h.type_idx[e]))
 				h.next_attack_tick[e] = tick + _period(def.attacks_per_sec * pace(h, e))
 			continue
 		elif def.siege == EnemyDef.Siege.RAM and absf(h.pos[e].x) > Fortress.GATE_HALF + h.radius[e]:
@@ -557,7 +581,10 @@ func _enemy_wall_hits(tick: int, w: Warband, h: Horde, f: Fortress) -> void:
 			continue # climbers climb; they don't batter
 		elif h.pos[e].y + h.radius[e] + def.attack_range < wz:
 			continue # not at the wall yet
-		total += def.damage * table.mult(def.attack_type, DamageTable.Armor.FORTIFIED) # walls are stone
+		var blow: float = def.damage * table.mult(def.attack_type, DamageTable.Armor.FORTIFIED) # walls are stone
+		total += blow
+		if metrics != null:
+			metrics.wall_hit(SimMetrics.who(SimMetrics.K_ENEMY, h.type_idx[e]), blow)
 		h.next_attack_tick[e] = tick + _period(def.attacks_per_sec * pace(h, e))
 	total += _land_rocks(tick, w, f)
 	wall_hits_this_tick = total
@@ -565,7 +592,7 @@ func _enemy_wall_hits(tick: int, w: Warband, h: Horde, f: Fortress) -> void:
 
 
 ## A rock at the wall walk in front of the catapult (a little to either side), landing after its flight.
-func _throw_rock(tick: int, from: Vector2, def: EnemyDef, f: Fortress) -> void:
+func _throw_rock(tick: int, from: Vector2, def: EnemyDef, f: Fortress, src: int) -> void:
 	var to := Vector2(from.x + (_rng.randf() - 0.5) * 4.0, f.standing_z() + Fortress.WALL_DEPTH * 0.5)
 	var flight: float = from.distance_to(to) / config.rock_speed
 	rock_from.append(from)
@@ -574,6 +601,7 @@ func _throw_rock(tick: int, from: Vector2, def: EnemyDef, f: Fortress) -> void:
 	rock_land.append(tick + maxi(1, roundi(flight / GameSim.DT)))
 	rock_ring.append(f.ring)
 	rock_dmg.append(def.damage * table.mult(def.attack_type, DamageTable.Armor.FORTIFIED))
+	rock_who.append(src)
 	rocks_fired += 1
 
 
@@ -589,6 +617,8 @@ func _land_rocks(tick: int, w: Warband, f: Fortress) -> float:
 		rocks_landed += 1
 		if rock_ring[k] == f.ring:
 			wall += rock_dmg[k]
+			if metrics != null:
+				metrics.wall_hit(rock_who[k], rock_dmg[k])
 		var r2: float = config.rock_splash_m * config.rock_splash_m
 		var hurt: int = 0
 		for i in w.count:
@@ -596,7 +626,7 @@ func _land_rocks(tick: int, w: Warband, f: Fortress) -> float:
 				break
 			if w.ustate[i] == Warband.UState.ALIVE and not w.types[w.type_idx[i]].is_hero \
 					and (w.pos[i] - rock_to[k]).length_squared() <= r2:
-				unit_dq.push(i, w.ids[i], config.rock_splash_damage)
+				unit_dq.push(i, w.ids[i], config.rock_splash_damage, RuneDef.Element.NONE, DamageQueue.SRC_PROJECTILE, 0.0, 0.0, rock_who[k])
 				rock_casualties += 1
 				hurt += 1
 		rock_from.remove_at(k)
@@ -605,6 +635,7 @@ func _land_rocks(tick: int, w: Warband, f: Fortress) -> float:
 		rock_land.remove_at(k)
 		rock_ring.remove_at(k)
 		rock_dmg.remove_at(k)
+		rock_who.remove_at(k)
 	return wall
 
 
@@ -643,7 +674,7 @@ func _hero_gun(tick: int, w: Warband, h: Horde) -> void:
 			dir = (aim - w.pos[i]).normalized()
 		projectiles.fire_bolt(w.pos[i] + dir * (u.radius + 0.1), dir,
 			reach,
-			u.gun_speed, float(u.gun_damage) * hero_damage_mult, u.gun_attack_type)
+			u.gun_speed, float(u.gun_damage) * hero_damage_mult, u.gun_attack_type, SimMetrics.who(SimMetrics.K_HERO_GUN))
 		_next_gun_tick = tick + maxi(1, roundi(GameSim.TICK_RATE / u.gun_shots_per_sec))
 		return
 
@@ -687,9 +718,9 @@ func _charge(w: Warband, h: Horde) -> void:
 			var rune: RuneDef = _runes[u.role]
 			var dmg: float = u.damage * config.charge_damage_mult * _vs_enemy(u.attack_type, h, best)
 			if rune != null:
-				horde_dq.push(best, h.ids[best], dmg, rune.element, DamageQueue.SRC_ABILITY, rune.status_dps, rune.status_duration_s)
+				horde_dq.push(best, h.ids[best], dmg, rune.element, DamageQueue.SRC_ABILITY, rune.status_dps, rune.status_duration_s, SimMetrics.who(SimMetrics.K_CHARGE, w.type_idx[i]))
 			else:
-				horde_dq.push(best, h.ids[best], dmg, RuneDef.Element.NONE, DamageQueue.SRC_ABILITY)
+				horde_dq.push(best, h.ids[best], dmg, RuneDef.Element.NONE, DamageQueue.SRC_ABILITY, 0.0, 0.0, SimMetrics.who(SimMetrics.K_CHARGE, w.type_idx[i]))
 
 
 func hash_bytes() -> PackedByteArray:
@@ -794,9 +825,9 @@ func _unit_volleys(tick: int, w: Warband, h: Horde) -> void:
 				lob_misses += 1
 				var ang: float = _rng.randf() * TAU
 				aim += Vector2(cos(ang), sin(ang)) * (2.0 + 1.5 * _rng.randf())
-			projectiles.fire_lob(p, aim, u.projectile_speed, u.damage, element, b_dps, b_s, best, h.ids[best], u.attack_type)
+			projectiles.fire_lob(p, aim, u.projectile_speed, u.damage, element, b_dps, b_s, best, h.ids[best], u.attack_type, SimMetrics.who(SimMetrics.K_UNIT, w.type_idx[i]))
 		else:
-			projectiles.fire(p, aim, u.projectile_speed, u.damage, element, b_dps, b_s, best, h.ids[best], u.attack_type)
+			projectiles.fire(p, aim, u.projectile_speed, u.damage, element, b_dps, b_s, best, h.ids[best], u.attack_type, SimMetrics.who(SimMetrics.K_UNIT, w.type_idx[i]))
 		h.incoming[best] += u.damage * _vs_enemy(u.attack_type, h, best)
 		w.target_idx[i] = best # for the debug overlay; ranged units don't hold targets
 		w.target_id[i] = h.ids[best]
@@ -882,12 +913,14 @@ func _tick_statuses(h: Horde) -> void:
 				var heal: float = minf(def.regen_per_sec * GameSim.DT, def.max_hp - h.hp[e])
 				h.hp[e] += heal
 				hp_regenerated += heal
+				if metrics != null:
+					metrics.enemy_stat(h.type_idx[e], SimMetrics.STAT_HEALED, heal)
 		if h.burn_t[e] <= 0.0:
 			continue
 		if h.ustate[e] != Horde.UState.ALIVE:
 			h.burn_t[e] = 0.0
 			continue
-		horde_dq.push(e, h.ids[e], h.burn_dps[e] * GameSim.DT, RuneDef.Element.FIRE, DamageQueue.SRC_DOT)
+		horde_dq.push(e, h.ids[e], h.burn_dps[e] * GameSim.DT, RuneDef.Element.FIRE, DamageQueue.SRC_DOT, 0.0, 0.0, SimMetrics.who(SimMetrics.K_BURN))
 		h.burn_t[e] -= GameSim.DT
 		if h.burn_t[e] <= 0.0:
 			h.burn_t[e] = 0.0

@@ -8,17 +8,20 @@ extends RefCounted
 const RARE_CAP: int = 256
 
 var rare: Array[Dictionary] = []
+## Every event ever pushed, never drained (balance metrics: SimMetrics.timeline shares it).
+var history: Array[Dictionary] = []
 ## Events lost because nobody drained the queue (a headless loop that never drains, or a bug).
 var dropped: int = 0
 
 
 func push(kind: StringName, tick: int, data: Dictionary = {}) -> void:
-	if rare.size() >= RARE_CAP:
-		dropped += 1
-		return
 	var e: Dictionary = data.duplicate()
 	e["kind"] = kind
 	e["tick"] = tick
+	history.append(e)
+	if rare.size() >= RARE_CAP:
+		dropped += 1
+		return
 	rare.append(e)
 
 

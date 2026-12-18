@@ -192,3 +192,24 @@ Entries before 2026-12-17 were reconstructed from commit history and the plan.
   table, chill durations, slower march and swings, Smite through armor). Bots unchanged from phase 1
   (Fire Arrows bots still lose at wave 3). No Frost or Holy card yet: phase 4.
 - **Next:** phase 3 (targets, splash, acquisition range per unit).
+
+## 2026-12-18: Balance metrics, bot runner, gate fix, Frost and Holy cards (G25, G26)
+- **Ask:** "Your tests should take the data regarding difficulty (still losing by wave 3) to
+  rebalance the game. We can look into every variable. We should log all damage and any other
+  metrics that can help us make sense and balance things."
+- **What:**
+  - `SimMetrics` (core): damage dealt / taken / to walls by source x target x wave, kills, deaths,
+    regen, reassembly, spawns, peaks, abilities, snapshots, the event timeline. Every damage
+    packet and projectile carries `who`.
+  - `tools/bot_runner.gd`: five bot policies (smart counter-picks, uses Brace / Volley / Charge,
+    retreats at 30); writes JSON per run, CSV tables and report.md to `metrics/<tag>/`
+    (git-ignored); `--tweak` changes data for one batch.
+  - Bug found by the metrics: the gate crowd cap counted swings per tick, so dozens battered the
+    gate each second. Now 5 at a time. (My first fix broke an if/elif chain and stalled waves; the
+    runner's timeouts caught it; fixed, with a test.)
+  - Frost Arrows and Blessed Blades cards pulled forward from D25 phase 4: without Holy nothing
+    could stop skeletons rising.
+- **Results:** 235 tests. Baseline after fixes (6 seeds x 5 bots): 0/30 wins; 15 of 24 runs die in
+  wave 3, 8 in wave 4. By the end of wave 3 the vanguard and the garrison are gone; the inner rings
+  then fall to a handful of enemies.
+- **Next:** a one-lever sensitivity sweep, then tuning rounds.

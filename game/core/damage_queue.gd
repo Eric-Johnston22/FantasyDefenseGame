@@ -20,6 +20,8 @@ var src := PackedByteArray()
 ## seconds; Frost = Chilled for status_s seconds; Holy = Smite, status_amt extra Holy damage.
 var status_amt := PackedFloat32Array()
 var status_s := PackedFloat32Array()
+## Who dealt it (SimMetrics.who: kind << 16 | index), for the metrics only.
+var who := PackedInt32Array()
 ## Packets lost because the queue was full (raise CAPACITY if this is ever non-zero).
 var overflow: int = 0
 
@@ -32,10 +34,11 @@ func _init() -> void:
 	src.resize(CAPACITY)
 	status_amt.resize(CAPACITY)
 	status_s.resize(CAPACITY)
+	who.resize(CAPACITY)
 
 
 func push(t: int, t_id: int, amt: float, d_type: int = RuneDef.Element.NONE, source: int = SRC_MELEE,
-		p_status_amt: float = 0.0, p_status_s: float = 0.0) -> void:
+		p_status_amt: float = 0.0, p_status_s: float = 0.0, p_who: int = 0) -> void:
 	if count >= CAPACITY:
 		overflow += 1
 		return
@@ -46,6 +49,7 @@ func push(t: int, t_id: int, amt: float, d_type: int = RuneDef.Element.NONE, sou
 	src[count] = source
 	status_amt[count] = p_status_amt
 	status_s[count] = p_status_s
+	who[count] = p_who
 	count += 1
 
 

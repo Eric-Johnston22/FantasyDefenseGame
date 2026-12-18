@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Resource" path="res://data/runes/holy.tres" id="1_cn3c3"]
+[ext_resource type="Script" path="res://data/defs/card_def.gd" id="2_ww7x5"]
+
+[resource]
+script = ExtResource("2_ww7x5")
+id = &"blessed_blades"
+title = "Blessed Blades"
+description = "Militia and knights smite: +3 Holy per hit, x2.5 on the undead, and skeletons they strike stay dead."
+effect = 3
+rune = ExtResource("1_cn3c3")
+weight = 8

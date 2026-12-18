@@ -42,6 +42,8 @@ var gates: GateTrack
 var horde: Horde
 var encounters: EncounterTrack
 var combat: CombatSystem
+## Balance metrics (G25): damage by source and target, wall damage, waves. Never read by the sim.
+var metrics: SimMetrics
 ## Siege only (null in a runner run).
 var fortress: Fortress
 var director: WaveDirector
@@ -101,6 +103,9 @@ func _init(seed_value: int, run_def: RunDef = null) -> void:
 	horde = Horde.new(EncounterTrack.collect_enemy_types(run), config)
 	encounters = EncounterTrack.new(run)
 	combat = CombatSystem.new(config, combat_rng)
+	metrics = SimMetrics.new(warband.types, horde.types)
+	metrics.timeline = events.history
+	combat.metrics = metrics
 	if run != null and run.is_siege():
 		_start_siege(seed_value)
 	_spawn_encounters()
@@ -153,6 +158,8 @@ func step(cmd: InputCommand) -> void:
 		if vanguard != Vanguard.HOLDING: # Brace and Charge are the vanguard's; Volley stays
 			combat.charge_requested = false
 			combat.brace_requested = false
+		metrics.wave = director.wave
+		_meter_abilities()
 		if ability_request == InputCommand.ABILITY_RETREAT:
 			_sound_retreat()
 		_siege_step(cmd)
@@ -248,6 +255,8 @@ func _siege_step(cmd: InputCommand) -> void:
 	horde.step(DT, warband, anchor)
 
 	# 4-9. Combat, with towers and the wall.
+	if tick % 15 == 0:
+		_meter_peaks()
 	var charges_before: int = combat.charges
 	combat.step(tick, elapsed(), warband, horde, anchor, runes_by_role, f)
 	if combat.charges != charges_before:
@@ -259,19 +268,23 @@ func _siege_step(cmd: InputCommand) -> void:
 	_track_vanguard()
 	if combat.ring_fell:
 		events.push(&"ring_fell", tick, {"ring": f.ring - 1})
+		snapshot("ring_fell")
 		if f.fallen():
 			d.phase = WaveDirector.Phase.LOST
 			events.push(&"siege_lost", tick, {"wave": d.wave})
+			snapshot("lost")
 			return
 	_abandon_engines(d)
 	if d.wave_cleared(horde):
 		events.push(&"wave_cleared", tick, {"wave": d.wave})
+		snapshot("wave_cleared")
 		if vanguard == Vanguard.HOLDING:
 			_gain_glory()
 		d.wave += 1
 		if d.wave >= d.wave_count():
 			d.phase = WaveDirector.Phase.WON
 			events.push(&"siege_won", tick)
+			snapshot("won")
 		else:
 			d.phase = WaveDirector.Phase.BUILD
 			d.t = 0.0
@@ -330,6 +343,7 @@ func _sound_retreat() -> void:
 	combat.brace_t = 0.0
 	combat.charge_lunge = 0.0
 	events.push(&"retreat", tick, {"n": warband.field_count()})
+	snapshot("retreat")
 	if d.phase == WaveDirector.Phase.BUILD: # soldier cards leave the offer
 		d.deal(card_rng, fortress.free_spots(), false)
 		events.push(&"card_offer", tick, {"wave": d.wave})
@@ -398,6 +412,8 @@ func _begin_wave() -> void:
 	for k in director.barracks_type.size():
 		warband.add_units(director.barracks_type[k], director.barracks_amount[k], Vector2(0.0, anchor_z + 6.0))
 	events.push(&"wave_started", tick, {"wave": director.wave})
+	metrics.wave = director.wave
+	snapshot("wave_started")
 
 
 ## Once every part of the wave is in and nothing but siege engines is left of it, their crews flee:
@@ -437,13 +453,75 @@ func _spawn_part(k: int) -> void:
 	EncounterTrack.spawn_block(types, front, grp, horde, spawn_rng, config.lane_half_width)
 	# Engines lead the horde: rams make for the gate, siege towers for the left or right section.
 	var side: float = 0.0
+	for t in types:
+		metrics.enemy_stat(t, SimMetrics.STAT_SPAWNED)
 	for t in engines:
+		metrics.enemy_stat(t, SimMetrics.STAT_SPAWNED)
 		var x: float = 0.0
 		if horde.types[t].siege == EnemyDef.Siege.TOWER:
 			side = (1.0 if spawn_rng.randf() < 0.5 else -1.0) if side == 0.0 else -side
 			x = side * config.wall_slot_x
 		horde.spawn(t, front + Vector2(x, 3.0), grp)
 	horde.group_awake[grp] = 1
+
+
+# --- Metrics (G25) ---------------------------------------------------------------------------------
+
+## A picture of the run now, for the balance metrics.
+func snapshot(label: String) -> void:
+	var f := fortress
+	var alive: Dictionary = {}
+	for i in warband.count:
+		if warband.ustate[i] == Warband.UState.ALIVE:
+			var k := "%s:%s" % [warband.types[warband.type_idx[i]].id, Warband.Post.keys()[warband.post[i]]]
+			alive[k] = int(alive.get(k, 0)) + 1
+	var enemies: int = 0
+	for e in horde.count:
+		if horde.ustate[e] == Horde.UState.ALIVE:
+			enemies += 1
+	var towers: Array = []
+	for s in f.spot_pos.size():
+		if f.spot_tower[s] != null:
+			towers.append("%s@%d%s" % [f.spot_tower[s].id, f.spot_ring[s], "" if f.spot_alive(s) else "(fallen)"])
+	var runes: Array = []
+	for r in runes_by_role:
+		runes.append(String(r.id) if r != null else "")
+	metrics.snapshots.append({
+		"label": label, "tick": tick, "wave": director.wave + 1, "ring": f.ring,
+		"ring_hp": Array(f.hp).map(func(v: float) -> float: return snappedf(v, 0.1)),
+		"vanguard": Vanguard.keys()[vanguard], "glory": glory, "units": alive, "enemies_alive": enemies,
+		"towers": towers, "runes": runes, "climbed": horde.climbed, "bridged": horde.bridged,
+		"killed": combat.enemies_killed, "lost": combat.units_lost,
+	})
+
+
+func _meter_peaks() -> void:
+	if director.phase != WaveDirector.Phase.FIGHT:
+		return
+	var alive: int = 0
+	var inside: int = 0
+	var z1: float = fortress.standing_z() + Fortress.WALL_DEPTH
+	for e in horde.count:
+		if horde.ustate[e] == Horde.UState.ALIVE:
+			alive += 1
+			if horde.pos[e].y > z1:
+				inside += 1
+	metrics.peak(alive, inside)
+
+
+func _meter_abilities() -> void:
+	match ability_request:
+		InputCommand.ABILITY_CHARGE:
+			if combat.charge_requested:
+				metrics.ability(&"charge")
+		InputCommand.ABILITY_BRACE:
+			if combat.brace_requested and combat.brace_cooldown <= 0.0:
+				metrics.ability(&"brace")
+		InputCommand.ABILITY_VOLLEY:
+			if combat.volley_requested and combat.volley_cooldown <= 0.0:
+				metrics.ability(&"volley")
+		InputCommand.ABILITY_RETREAT:
+			metrics.ability(&"retreat")
 
 
 ## Timeline position between the previous and current tick (gate positions on screen).

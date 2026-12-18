@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Resource" path="res://data/runes/frost.tres" id="1_5ejt8"]
+[ext_resource type="Script" path="res://data/defs/card_def.gd" id="2_3mh8v"]
+
+[resource]
+script = ExtResource("2_3mh8v")
+id = &"frost_arrows"
+title = "Frost Arrows"
+description = "Archers and towers chill what they hit: 40% slower for 3 s (kobolds 6 s). Replaces Fire Arrows."
+effect = 3
+rune = ExtResource("1_5ejt8")
+weight = 8

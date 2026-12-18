@@ -71,7 +71,7 @@ func test_siege_run_validates() -> void:
 	assert_true(run.is_siege())
 	assert_eq(run.validate(), PackedStringArray())
 	assert_eq(run.waves.size(), 6)
-	assert_eq(run.card_pool.size(), 8)
+	assert_eq(run.card_pool.size(), 10)
 
 
 # --- Fortress ------------------------------------------------------------------------------------
@@ -762,6 +762,23 @@ func test_enemies_that_get_inside_batter_the_gate() -> void:
 	assert_lt(sim.fortress.hp[0], hp0, "nobody guards the gate: they open it from inside")
 
 
+## Bot metrics (2026-12-18): the cap was on swings per tick, so a crowd hit the gate dozens of
+## times a second. Now at most GATE_CROWD batter it at a time.
+func test_only_a_few_batter_the_gate_at_a_time() -> void:
+	var sim := GameSim.new(5, run)
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0, 99)))
+	_clear_soldiers(sim)
+	var hp0: float = sim.fortress.hp[0]
+	_goblins(sim, 40, Vector2(-1.0, _z1(sim) + 0.6))
+	for i in int(6.0 / DT):
+		sim.step(_cmd(sim, 0, InputCommand.READY if sim.director.phase == WaveDirector.Phase.PREP else InputCommand.NO_BUILD))
+	var goblin: EnemyDef = load("res://data/enemies/goblin.tres")
+	var blow: float = goblin.damage * sim.combat.table.mult(goblin.attack_type, DamageTable.Armor.FORTIFIED)
+	var most: float = CombatSystem.GATE_CROWD * goblin.attacks_per_sec * blow * 6.0
+	assert_gt(hp0 - sim.fortress.hp[0], 0.0, "the gate is battered")
+	assert_lt(hp0 - sim.fortress.hp[0], most * 1.4, "but only by about %d at a time (uncapped: ~8x this)" % CombatSystem.GATE_CROWD)
+
+
 # --- Abilities -----------------------------------------------------------------------------------
 
 func test_brace_is_a_timed_tap_with_a_cooldown() -> void:
@@ -873,6 +890,7 @@ func test_enemies_with_no_army_in_reach_hit_the_wall_and_it_falls_back_to_the_ne
 	var types := PackedInt32Array()
 	for i in 12:
 		types.append(gi)
+	_force_offer(sim, &"masons") # a pick that shoots nobody
 	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
 	var grp: int = sim.director.alloc_group()
 	EncounterTrack.spawn_blob(types, Vector2(cfg.lane_half_width * 2.0 / 3.0, sim.fortress.ring_z[0] - 3.0),

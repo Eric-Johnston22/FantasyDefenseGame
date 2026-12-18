@@ -173,6 +173,27 @@ func _build() -> void:
 	ballista.prefers_armor = (1 << DamageTable.Armor.HEAVY) | (1 << DamageTable.Armor.FORTIFIED)
 	ballista = _tower("ballista", "Ballista", 34.0, 0.8, 80, 45.0, Color(0.6, 0.48, 0.32), 3.0, ballista)
 
+	# Element runes (D25 phase 4, pulled forward by the balance pass): Holy for the melee (Smite; the
+	# dead stay dead), Frost for the archers and towers (Chilled), a choice against Fire Arrows.
+	var frost := RuneDef.new()
+	frost.id = &"frost"
+	frost.display_name = "Frost Arrows"
+	frost.element = RuneDef.Element.FROST
+	frost.applies_to_role = UnitDef.Role.RANGED
+	frost.status_dps = 0.0
+	frost.status_duration_s = 3.0
+	frost.tint = Color(0.62, 0.85, 1.0)
+	frost = _save(frost, "runes/frost.tres") as RuneDef
+	var holy := RuneDef.new()
+	holy.id = &"holy"
+	holy.display_name = "Blessed Blades"
+	holy.element = RuneDef.Element.HOLY
+	holy.applies_to_role = UnitDef.Role.MELEE
+	holy.status_dps = 3.0 # Smite: +3 Holy per hit (7.5 on the undead)
+	holy.status_duration_s = 0.0
+	holy.tint = Color(1.0, 0.86, 0.4)
+	holy = _save(holy, "runes/holy.tres") as RuneDef
+
 	var cards: Array[CardDef] = []
 	var c := _card("archer_tower", "Archer Tower", "Tower on a wall: 24 m range, fast arrows (Pierce: shreds goblins). Reaches catapults. Falls with its wall.", CardDef.Effect.TOWER, 14)
 	c.tower = archer_tower
@@ -194,6 +215,12 @@ func _build() -> void:
 	c = _card("fire_arrows", "Fire Arrows", "Archers and towers set enemies Burning. Trolls can't regenerate while they burn; siege engines go up like kindling.", CardDef.Effect.RUNE, 8)
 	c.rune = fire
 	cards.append(_save(c, "cards/fire_arrows.tres") as CardDef)
+	c = _card("frost_arrows", "Frost Arrows", "Archers and towers chill what they hit: 40% slower for 3 s (kobolds 6 s). Replaces Fire Arrows.", CardDef.Effect.RUNE, 8)
+	c.rune = frost
+	cards.append(_save(c, "cards/frost_arrows.tres") as CardDef)
+	c = _card("blessed_blades", "Blessed Blades", "Militia and knights smite: +3 Holy per hit, x2.5 on the undead, and skeletons they strike stay dead.", CardDef.Effect.RUNE, 8)
+	c.rune = holy
+	cards.append(_save(c, "cards/blessed_blades.tres") as CardDef)
 	c = _card("masons", "Masons", "Walls +25% max HP; repair the current wall.", CardDef.Effect.MASONS, 8)
 	c.amount = 25
 	cards.append(_save(c, "cards/masons.tres") as CardDef)

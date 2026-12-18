@@ -86,8 +86,8 @@ Status: `todo / doing / done / cut`. Record **Actual h** — it calibrates every
 | G22 | Telegraph decal on a wall section / courtyard (readable over crowds, no overdraw blowout) | shader-artist | 3 | G21 | todo | |
 | G23 | Run flow + HUD: start -> waves -> boss -> results (cause, waves held, Glory, vanguard fate, walls lost) -> Retry | godot-engineer | 5 | G18 | todo | v2 |
 | G24 | Cursed gate flips positive after damage threshold (shootable) | gameplay-programmer | 3 | G14 | done | in G13b (hero bolts shoot it up to 0, then it flips) |
-| G25 | Metrics logger: siege events (picks, retreat wave, breaches, ring falls, engines killed, cause of loss) -> JSONL/CSV per run + spreadsheet template | gameplay-programmer | 4 | G23 | todo | v2 |
-| G26 | Headless bot runner: the ad-hoc balance bots as a tool (draft policies x retreat timing x seeds, one table) | gameplay-programmer | 2 | — | todo | v2: un-cut, cheap now (the bots exist as throwaway scripts) |
+| G25 | Metrics logger: siege events (picks, retreat wave, breaches, ring falls, engines killed, cause of loss) -> JSONL/CSV per run + spreadsheet template | gameplay-programmer | 4 | G23 | done | 2026-12-18: `core/sim_metrics.gd` (damage dealt / taken / to walls by source, target and wave; kills, deaths, regen, reassembly, spawns; peaks; abilities; snapshots at wave start / end, ring falls, retreat; the whole event timeline). Every packet carries `who`. Not in the state hash |
+| G26 | Headless bot runner: the ad-hoc balance bots as a tool (draft policies x retreat timing x seeds, one table) | gameplay-programmer | 2 | — | done | 2026-12-18: `tools/bot_runner.gd` (policies smart / towers / soldiers / fire / first; abilities and retreat; `--tweak` for one-batch data changes) -> `metrics/<tag>/` JSON per run, runs / dealt / taken / walls / enemies CSV, report.md |
 | **E. Validate** | | | | | | |
 | G27 | Self-play tuning: 10 consecutive runs, fix top 3 issues | game-designer | 5 | G23 | todo | |
 | G28 | Playtest round 1: prep, 5–6 sessions, analysis, report | user + production-lead | 10 | G27 | todo | |

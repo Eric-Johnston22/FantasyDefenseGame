@@ -30,6 +30,8 @@ var flight := PackedFloat32Array()    # total flight time at launch (for the pre
 var damage := PackedFloat32Array()
 ## Physical damage type (DamageTable.Attack): the table is applied to whoever the shot strikes.
 var atk := PackedByteArray()
+## Who fired it (SimMetrics.who), for the metrics.
+var who := PackedInt32Array()
 var dtype := PackedByteArray()        # RuneDef.Element
 var status_amt := PackedFloat32Array()
 var status_s := PackedFloat32Array()
@@ -59,6 +61,7 @@ func _init() -> void:
 	flight.resize(CAPACITY)
 	damage.resize(CAPACITY)
 	atk.resize(CAPACITY)
+	who.resize(CAPACITY)
 	dtype.resize(CAPACITY)
 	status_amt.resize(CAPACITY)
 	status_s.resize(CAPACITY)
@@ -68,7 +71,7 @@ func _init() -> void:
 
 
 func fire(from: Vector2, aim: Vector2, speed: float, dmg: float, d_type: int, b_dps: float, b_s: float,
-		t_idx: int, t_id: int, a_type: int = DamageTable.Attack.PIERCE) -> int:
+		t_idx: int, t_id: int, a_type: int = DamageTable.Attack.PIERCE, p_who: int = 0) -> int:
 	if count >= CAPACITY:
 		dropped += 1
 		return -1
@@ -84,6 +87,7 @@ func fire(from: Vector2, aim: Vector2, speed: float, dmg: float, d_type: int, b_
 	ttl[i] = flight[i]
 	damage[i] = dmg
 	atk[i] = a_type
+	who[i] = p_who
 	dtype[i] = d_type
 	status_amt[i] = b_dps
 	status_s[i] = b_s
@@ -96,8 +100,8 @@ func fire(from: Vector2, aim: Vector2, speed: float, dmg: float, d_type: int, b_
 
 ## A hero bolt: straight along `dir` for `reach` metres; hits the first enemy or gate plane.
 func fire_bolt(from: Vector2, dir: Vector2, reach: float, speed: float, dmg: float,
-		a_type: int = DamageTable.Attack.PIERCE) -> int:
-	var i: int = fire(from, from + dir * (reach - OVERSHOOT), speed, dmg, RuneDef.Element.NONE, 0.0, 0.0, -1, -1, a_type)
+		a_type: int = DamageTable.Attack.PIERCE, p_who: int = 0) -> int:
+	var i: int = fire(from, from + dir * (reach - OVERSHOOT), speed, dmg, RuneDef.Element.NONE, 0.0, 0.0, -1, -1, a_type, p_who)
 	if i >= 0:
 		kind[i] = KIND_BOLT
 	return i
@@ -105,8 +109,8 @@ func fire_bolt(from: Vector2, dir: Vector2, reach: float, speed: float, dmg: flo
 
 ## An arrow lobbed over a wall: lands at `aim` and hits the first enemy there, if any.
 func fire_lob(from: Vector2, aim: Vector2, speed: float, dmg: float, d_type: int, b_dps: float, b_s: float,
-		t_idx: int, t_id: int, a_type: int = DamageTable.Attack.PIERCE) -> int:
-	var i: int = fire(from, aim, speed, dmg, d_type, b_dps, b_s, t_idx, t_id, a_type)
+		t_idx: int, t_id: int, a_type: int = DamageTable.Attack.PIERCE, p_who: int = 0) -> int:
+	var i: int = fire(from, aim, speed, dmg, d_type, b_dps, b_s, t_idx, t_id, a_type, p_who)
 	if i >= 0:
 		kind[i] = KIND_LOB
 		flight[i] = (aim - from).length() / speed
@@ -147,7 +151,7 @@ func step(dt: float, h: Horde, grid: SpatialGrid, scratch: PackedInt32Array, dq:
 				for k in m:
 					var e: int = scratch[k]
 					if h.ustate[e] == Horde.UState.ALIVE and (h.pos[e] - land).length() <= h.radius[e] + LOB_RADIUS:
-						dq.push(e, h.ids[e], _dmg_on(i, h, e), dtype[i], DamageQueue.SRC_PROJECTILE, status_amt[i], status_s[i])
+						dq.push(e, h.ids[e], _dmg_on(i, h, e), dtype[i], DamageQueue.SRC_PROJECTILE, status_amt[i], status_s[i], who[i])
 						lob_hits += 1
 						break
 				pos[i] = land
@@ -183,7 +187,7 @@ func step(dt: float, h: Horde, grid: SpatialGrid, scratch: PackedInt32Array, dq:
 			pos[i] = a.lerp(b, best_t)
 			alive = false
 		elif best_e >= 0:
-			dq.push(best_e, h.ids[best_e], _dmg_on(i, h, best_e), dtype[i], DamageQueue.SRC_PROJECTILE, status_amt[i], status_s[i])
+			dq.push(best_e, h.ids[best_e], _dmg_on(i, h, best_e), dtype[i], DamageQueue.SRC_PROJECTILE, status_amt[i], status_s[i], who[i])
 			pos[i] = a.lerp(b, best_t)
 			alive = false # no pierce yet (Piercing Volley boon, G20)
 		if not alive:
@@ -230,6 +234,7 @@ func _swap_remove(i: int) -> void:
 		flight[i] = flight[last]
 		damage[i] = damage[last]
 		atk[i] = atk[last]
+		who[i] = who[last]
 		dtype[i] = dtype[last]
 		status_amt[i] = status_amt[last]
 		status_s[i] = status_s[last]

@@ -21,3 +21,5 @@ Thumbs.db
 # Blender backups
 *.blend1
 *.blend2
+# Bot runner output (tools/bot_runner.gd)
+metrics/
