@@ -36,6 +36,7 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
 | D18 | Art style: pixel art or stylized 3D | Open | 2026-12-16 |
 | D19 | Keep a decision record and a devlog | Decided | 2026-12-17 |
 | D20 | Playtest 3: who stands on the wall, camera, one road, horde size | Decided | 2026-12-17 |
+| D21 | How rams and siege towers work | Trial | 2026-12-17 |
 
 ---
 
@@ -168,3 +169,17 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
   will fill the width depending on the amount of units. There should be a lot more enemy units."
 - **Alternatives:** 3x hordes with walls 2-3x tougher (lost every bot run: about 100 goblins
   in the courtyard batter the gate faster than any wall HP helps).
+
+## D21 How rams and siege towers work
+- **Status:** Trial (D17 step 2). **Date:** 2026-12-17.
+- **Decision:** engines lead the horde and ignore soldiers. Both are roofed (flat armor) and wooden
+  (Burning x15), so the counters are Ballista, knights and Fire Arrows. The **ram** batters only
+  the gate. The **siege tower** docks at a side section and is a one-at-a-time bridge onto the
+  walk for every enemy near it, trolls included. At most 5 enemies batter a gate from inside.
+- **Why:** the user listed "ladders, grappling hook, siege towers, battering ram (on the gate
+  only)..." and said "Start step 2".
+- **Alternatives:** a bridge that takes everyone at once (all three walls fell in one wave); a ram
+  with 900 HP / armor 9 / 30 damage a second (it survived three walls with nothing to stop it).
+- **Open:** holding the vanguard to the end now loses at wave 5 in every bot run, because a
+  wiped-out vanguard adds nothing to the walls. Fine as the vanguard decision, or should soldier
+  cards reinforce the walls once the vanguard is gone? For the difficulty pass after step 3.

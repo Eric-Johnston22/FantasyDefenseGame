@@ -78,12 +78,22 @@ static func _body_height(body: int, r: float) -> float:
 		1: return r * 3.0   # SQUAT
 		2: return r * 5.4   # SPINDLY
 		3: return r * 3.2   # HULK
+		4: return r * 1.3   # RAM
+		5: return r * 2.4   # SIEGE_TOWER (r 1.6: ~3.8 m, over a 2-2.8 m wall)
 	return r * 4.0
 
 
 static func _body_mesh(body: int, r: float) -> PrimitiveMesh:
 	var hgt: float = _body_height(body, r)
 	match body:
+		4: # a long roofed shed on wheels
+			var ram := PrismMesh.new()
+			ram.size = Vector3(r * 1.5, hgt, r * 2.4)
+			return ram
+		5: # a tall square tower
+			var tw := BoxMesh.new()
+			tw.size = Vector3(r * 1.7, hgt, r * 1.7)
+			return tw
 		2: # thin, tall, angular: a skeleton
 			var box := BoxMesh.new()
 			box.size = Vector3(r * 1.4, hgt, r * 0.8)

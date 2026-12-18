@@ -298,8 +298,10 @@ func _restart() -> void:
 		_crowd.lift_fn = func(i: int, p: Vector2) -> float:
 			return 0.0 if sim.warband.types[sim.warband.type_idx[i]].is_hero else _fortress.walk_lift(p.x, p.y)
 		_horde_view.lift_fn = func(i: int, p: Vector2) -> float:
-			if sim.horde.climb_t[i] > 0.0 and not sim.fortress.fallen():
-				return FortressPresenter.wall_height(sim.fortress.ring) * sim.horde.climb_t[i] / sim.config.climb_time_s
+			if sim.horde.climb_t[i] > 0.0 and not sim.fortress.fallen() \
+					and sim.horde.types[sim.horde.type_idx[i]].siege == EnemyDef.Siege.NONE: # a ladder, or a siege tower's bridge
+				var up: float = sim.config.climb_time_s if sim.horde.types[sim.horde.type_idx[i]].climbs else Horde.BRIDGE_TIME
+				return FortressPresenter.wall_height(sim.fortress.ring) * minf(1.0, sim.horde.climb_t[i] / up)
 			return _fortress.walk_lift(p.x, p.y)
 	_arrows.setup(_driver.sim.combat.projectiles)
 	_camera.reset_view()

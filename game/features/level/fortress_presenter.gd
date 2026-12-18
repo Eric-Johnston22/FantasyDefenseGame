@@ -175,8 +175,8 @@ func _update_ladders(f: Fortress) -> void:
 		for e in h.count:
 			if n >= LADDER_CAP:
 				break
-			if h.climb_t[e] <= 0.0 or h.ustate[e] != Horde.UState.ALIVE:
-				continue
+			if h.climb_t[e] <= 0.0 or h.ustate[e] != Horde.UState.ALIVE or not h.types[h.type_idx[e]].climbs:
+				continue # (crossing a siege tower's bridge needs no ladder)
 			var foot := Vector3(h.pos[e].x, wh * 0.5, f.standing_z() - wh * 0.17)
 			mm.set_instance_transform(n, Transform3D(lean, foot))
 			n += 1

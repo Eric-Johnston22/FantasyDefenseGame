@@ -61,6 +61,20 @@ var regen_block_t := PackedFloat32Array()
 var climb_t := PackedFloat32Array()
 ## Enemies that have reached the walk by ladder (stats, tests).
 var climbed: int = 0
+## Enemies that crossed a docked siege tower's bridge onto the walk (all time).
+var bridged: int = 0
+## Docked siege towers this tick: where they stand and how big they are.
+var bridge_pos := PackedVector2Array()
+var bridge_r := PackedFloat32Array()
+var bridge_idx := PackedInt32Array()
+## Enemies this close to the wall (in z) and this close to a docked tower (in x) make for it.
+const BRIDGE_PULL: float = 10.0
+const BRIDGE_REACH_X: float = 7.0
+## Seconds to cross a docked tower's bridge onto the walk (a ladder takes climb_time).
+const BRIDGE_TIME: float = 0.5
+## A bridge takes one enemy at a time: one steps off onto the walk every this many seconds. (The
+## tower keeps this cooldown in its own climb_t: a tower never climbs.)
+const BRIDGE_GAP: float = 0.4
 
 ## Per encounter group: 1 once it has noticed the army.
 var group_awake := PackedByteArray()
@@ -179,6 +193,17 @@ func collapse(i: int) -> void:
 ## Wakes groups the hero has reached, raises bone piles whose time is up, moves awake enemies
 ## toward their targets, removes the dead and the outrun. `w` is read for target positions.
 func step(dt: float, w: Warband, anchor: Vector2) -> void:
+	bridge_pos.clear()
+	bridge_r.clear()
+	bridge_idx.clear()
+	for i in count:
+		if ustate[i] == UState.ALIVE and docked(i):
+			bridge_pos.append(pos[i])
+			bridge_r.append(radius[i])
+			bridge_idx.append(i)
+			climb_t[i] = maxf(0.0, climb_t[i] - dt)
+		elif types[type_idx[i]].siege == EnemyDef.Siege.TOWER:
+			climb_t[i] = 0.0 # rolling: no bridge
 	for i in count:
 		if ustate[i] == UState.ALIVE and group_awake[group[i]] == 0 and anchor.y - pos[i].y < config.enemy_aggro_range:
 			group_awake[group[i]] = 1
@@ -209,7 +234,31 @@ func step(dt: float, w: Warband, anchor: Vector2) -> void:
 			var stop_at: float = 0.0
 			var t: int = target_idx[i]
 			var busy: bool = t >= 0 and t < w.count and w.ids[t] == target_id[i] and w.ustate[t] == Warband.UState.ALIVE
-			if wall_z != INF: # siege: straight on to the wall, unless someone blocks the way
+			var bridge: int = -1
+			if wall_z != INF and def.siege == EnemyDef.Siege.NONE and not busy and (flags[i] & FLAG_FLYING) == 0 \
+					and pos[i].y < wall_z and pos[i].y > wall_z - BRIDGE_PULL:
+				bridge = _bridge_near(pos[i])
+			if wall_z != INF and def.siege != EnemyDef.Siege.NONE: # an engine: up to the wall (a ram: the gate)
+				busy = false
+				goal = Vector2(0.0 if def.siege == EnemyDef.Siege.RAM else pos[i].x, wall_z - radius[i] - 0.05)
+				stop_at = 0.05
+			elif bridge >= 0: # a docked siege tower nearby: up its bridge onto the walk
+				var bp: Vector2 = bridge_pos[bridge]
+				if pos[i].distance_to(bp) <= bridge_r[bridge] + radius[i] + 0.5:
+					var tw: int = bridge_idx[bridge]
+					climb_t[i] = minf(climb_t[i] + dt, BRIDGE_TIME)
+					vel[i] = Vector2.ZERO
+					if climb_t[i] >= BRIDGE_TIME and climb_t[tw] <= 0.0: # the bridge is clear: step off
+						climb_t[tw] = BRIDGE_GAP
+						climb_t[i] = 0.0
+						bridged += 1
+						pos[i] = Vector2(bp.x + clampf(pos[i].x - bp.x, -0.9, 0.9), wall_z + wall_depth * 0.5)
+						prev[i] = pos[i]
+					continue
+				climb_t[i] = 0.0
+				goal = bp
+				stop_at = 0.0
+			elif wall_z != INF: # siege: straight on to the wall, unless someone blocks the way
 				var foot: float = wall_z - radius[i] - def.attack_range * 0.5
 				goal = Vector2(pos[i].x, foot)
 				stop_at = 0.05
@@ -239,6 +288,24 @@ func step(dt: float, w: Warband, anchor: Vector2) -> void:
 		vel[i] = vel[i].move_toward(desired, ACCEL * dt)
 		pos[i] += vel[i] * dt
 	_compact_dead()
+
+
+## A siege tower standing at the foot of the standing wall: its bridge is down.
+func docked(i: int) -> bool:
+	return wall_z != INF and types[type_idx[i]].siege == EnemyDef.Siege.TOWER \
+		and pos[i].y >= wall_z - radius[i] - 0.35 and pos[i].y < wall_z
+
+
+## The docked tower whose bridge enemy at `p` makes for (nearest in x, within reach), or -1.
+func _bridge_near(p: Vector2) -> int:
+	var best: int = -1
+	var best_dx: float = BRIDGE_REACH_X
+	for b in bridge_pos.size():
+		var dx: float = absf(bridge_pos[b].x - p.x)
+		if dx < best_dx:
+			best_dx = dx
+			best = b
+	return best
 
 
 ## Removes every enemy at once (debug jump). Their groups count as gone, not cleared.
@@ -301,5 +368,5 @@ func hash_bytes() -> PackedByteArray:
 	b.append_array(target_id.slice(0, count).to_byte_array())
 	b.append_array(next_attack_tick.slice(0, count).to_byte_array())
 	b.append_array(climb_t.slice(0, count).to_byte_array())
-	b.append_array(PackedInt32Array([climbed]).to_byte_array())
+	b.append_array(PackedInt32Array([climbed, bridged]).to_byte_array())
 	return b

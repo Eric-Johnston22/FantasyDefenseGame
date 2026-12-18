@@ -9,6 +9,8 @@ extends RefCounted
 ## lands enemy hits on the wall, GameSim builds and reads the result.
 
 ## Thickness of a wall (z), metres; its front face is at ring_z.
+## Half the width of the gate in the middle of each wall (rams batter it; nothing else is special).
+const GATE_HALF: float = 1.6
 const WALL_DEPTH: float = 1.4
 
 var config: RunConfig

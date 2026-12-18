@@ -400,15 +400,27 @@ func _begin_wave() -> void:
 func _spawn_part(k: int) -> void:
 	var part: EncounterDef = director.current_wave().parts[k]
 	var types := PackedInt32Array()
+	var engines := PackedInt32Array()
 	for g in part.groups:
 		var t: int = horde.type_index(g.enemy)
 		for n in g.count:
-			types.append(t)
+			if g.enemy.siege != EnemyDef.Siege.NONE:
+				engines.append(t)
+			else:
+				types.append(t)
 	# One road: every horde comes down the middle, as wide as it is big (EncounterDef.lane_x unused).
 	var front := Vector2(0.0, fortress.standing_z() - config.wave_spawn_ahead)
 	var grp: int = director.alloc_group()
 	director.part_group[k] = grp
 	EncounterTrack.spawn_block(types, front, grp, horde, spawn_rng, config.lane_half_width)
+	# Engines lead the horde: rams make for the gate, siege towers for the left or right section.
+	var side: float = 0.0
+	for t in engines:
+		var x: float = 0.0
+		if horde.types[t].siege == EnemyDef.Siege.TOWER:
+			side = (1.0 if spawn_rng.randf() < 0.5 else -1.0) if side == 0.0 else -side
+			x = side * config.wall_slot_x
+		horde.spawn(t, front + Vector2(x, 3.0), grp)
 	horde.group_awake[grp] = 1
 
 

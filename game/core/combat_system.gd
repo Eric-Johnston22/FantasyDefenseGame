@@ -262,6 +262,8 @@ func _target_enemies(tick: int, w: Warband, h: Horde) -> void:
 		if h.ustate[e] != Horde.UState.ALIVE or h.group_awake[h.group[e]] == 0 or (h.ids[e] + tick) % RETARGET_EVERY != 0:
 			continue
 		var def: EnemyDef = h.types[h.type_idx[e]]
+		if def.siege != EnemyDef.Siege.NONE:
+			continue # engines don't fight soldiers
 		var t: int = h.target_idx[e]
 		if t >= 0 and t < w.count and w.ids[t] == h.target_id[e] and w.ustate[t] == Warband.UState.ALIVE:
 			var keep: float = def.attack_range + h.radius[e] + w.types[w.type_idx[t]].radius + KEEP_SLACK
@@ -339,13 +341,18 @@ func _resolve_horde(now: float, h: Horde) -> void:
 		var e: int = dq.target[k]
 		if e >= h.count or h.ids[e] != dq.target_id[k] or h.ustate[e] != Horde.UState.ALIVE:
 			continue # stale, or already dead this tick: overkill is dropped
-		h.hp[e] -= dq.amount[k]
+		var def: EnemyDef = h.types[h.type_idx[e]]
+		var amt: float = dq.amount[k]
+		if dq.src[k] == DamageQueue.SRC_DOT:
+			amt *= def.burn_mult # wooden engines burn well
+		elif def.armor > 0:
+			amt = maxf(amt - def.armor, amt * 0.1) # a roof: arrows and militia barely scratch it
+		h.hp[e] -= amt
 		if dq.src[k] != DamageQueue.SRC_DOT:
 			h.hit_t[e] = now # DoT ticks don't flash (burning has its own look)
 		if dq.burn_dps[k] > 0.0: # Burning: refresh, strongest wins (no stacking)
 			h.burn_t[e] = maxf(h.burn_t[e], dq.burn_s[k])
 			h.burn_dps[e] = maxf(h.burn_dps[e], dq.burn_dps[k])
-		var def: EnemyDef = h.types[h.type_idx[e]]
 		var countered: bool = dq.dtype[k] != RuneDef.Element.NONE and def.countered_by.has(dq.dtype[k])
 		if countered and def.regen_per_sec > 0.0:
 			h.regen_block_t[e] = maxf(h.regen_block_t[e], def.regen_suppress_s)
@@ -446,11 +453,16 @@ func _towers(tick: int, h: Horde, f: Fortress) -> void:
 
 ## Siege: an enemy at the standing ring that no soldier is holding up hits the wall at its attack
 ## rate. All of a tick's hits land together; the ring may fall.
+## At most this many enemies inside a courtyard batter its gate per tick (the rest crowd behind).
+const GATE_CROWD: int = 5
+
+
 func _enemy_wall_hits(tick: int, w: Warband, h: Horde, f: Fortress) -> void:
 	if f.fallen():
 		return
 	var wz: float = f.standing_z()
 	var total: float = 0.0
+	var at_gate: int = 0
 	for e in h.count:
 		if h.ustate[e] != Horde.UState.ALIVE or tick < h.next_attack_tick[e]:
 			continue
@@ -464,6 +476,13 @@ func _enemy_wall_hits(tick: int, w: Warband, h: Horde, f: Fortress) -> void:
 		if zone == Z_COURT:
 			if h.pos[e].distance_to(gate_inside) > h.radius[e] + def.attack_range + 0.6:
 				continue # inside, but not at the gate yet
+			at_gate += 1
+			if at_gate > GATE_CROWD:
+				continue # only so many reach the gate at once; the rest wait their turn
+		elif def.siege == EnemyDef.Siege.TOWER:
+			continue # a siege tower is a bridge, not a battering ram
+		elif def.siege == EnemyDef.Siege.RAM and absf(h.pos[e].x) > Fortress.GATE_HALF + h.radius[e]:
+			continue # the ram only breaks gates
 		elif def.climbs and (h.flags[e] & Horde.FLAG_FLYING) == 0:
 			continue # climbers climb; they don't batter
 		elif h.pos[e].y + h.radius[e] + def.attack_range < wz:

@@ -5,7 +5,11 @@ extends Resource
 
 enum Trait { NONE = 0, FLYING = 1, REGEN = 2, REASSEMBLE = 4, SHIELD_FRONT = 8, CONVERTS = 16 }
 ## SQUAT short and round (goblin), SPINDLY thin and tall (skeleton), HULK wide shoulders (troll).
-enum Body { CAPSULE, SQUAT, SPINDLY, HULK }
+enum Body { CAPSULE, SQUAT, SPINDLY, HULK, RAM, SIEGE_TOWER }
+## Siege engines (D17 step 2): a RAM pushes to the gate and batters only the gate; a TOWER rolls up
+## to a wall section and docks, a bridge onto the walk for every enemy near it. Engines never fight
+## soldiers (soldiers can hit them) and are never stopped by one, only pushed.
+enum Siege { NONE, RAM, TOWER }
 
 @export var id: StringName = &""
 @export var display_name: String = ""
@@ -37,6 +41,14 @@ enum Body { CAPSULE, SQUAT, SPINDLY, HULK }
 
 ## Siege: carries a ladder. At the wall it climbs onto the walk instead of battering the wall.
 @export var climbs: bool = false
+
+@export_group("Siege engine")
+@export var siege: Siege = Siege.NONE
+## Flat damage blocked per hit (not Burning); at least 10% of every hit gets through. A roofed ram
+## shrugs off arrows and militia; ballista bolts and knights hurt.
+@export_range(0, 999) var armor: int = 0
+## Burning deals this many times its damage (wooden engines burn well: Fire Arrows counter them).
+@export_range(0.0, 50.0, 0.5) var burn_mult: float = 1.0
 
 @export_group("Visuals")
 @export var tint: Color = Color(1.0, 0.3, 0.25)

@@ -101,7 +101,7 @@ func update(tick: int, f: Fortress, w: Warband, h: Horde) -> void:
 				continue
 			var p: Vector2 = h.pos[e]
 			var s: int = section_of(p.x)
-			if h.climb_t[e] > 0.0:
+			if h.climb_t[e] > 0.0 or h.docked(e):
 				hot[s] = 1
 			elif p.y >= z0 and p.y <= z1:
 				hot[s] = 1

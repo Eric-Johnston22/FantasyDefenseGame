@@ -7,7 +7,7 @@
 script = ExtResource("2_nc8sb")
 id = &"fire_arrows"
 title = "Fire Arrows"
-description = "Archers and towers set enemies Burning. Stops regen and reassembly."
+description = "Archers and towers set enemies Burning. Stops regen and reassembly; siege engines burn down."
 effect = 3
 rune = ExtResource("1_0eg1j")
 weight = 8

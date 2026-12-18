@@ -83,6 +83,35 @@ func _build() -> void:
 	var goblin := load(OUT + "enemies/goblin.tres") as EnemyDef
 	var skeleton := load(OUT + "enemies/skeleton.tres") as EnemyDef
 	var troll := load(OUT + "enemies/troll.tres") as EnemyDef
+	# Siege engines (D17 step 2): roofed (armor 6-9: arrows and militia chip them), wooden (Burning x15).
+	var ram := EnemyDef.new()
+	ram.id = &"battering_ram"
+	ram.display_name = "Battering Ram"
+	ram.max_hp = 700
+	ram.damage = 40
+	ram.attacks_per_sec = 0.5
+	ram.attack_range = 0.6
+	ram.speed = 1.6
+	ram.radius = 1.2
+	ram.siege = EnemyDef.Siege.RAM
+	ram.armor = 6
+	ram.burn_mult = 15.0
+	ram.tint = Color(0.62, 0.34, 0.22)
+	ram.body = EnemyDef.Body.RAM
+	ram = _save(ram, "enemies/battering_ram.tres") as EnemyDef
+	var siege_tower := EnemyDef.new()
+	siege_tower.id = &"siege_tower"
+	siege_tower.display_name = "Siege Tower"
+	siege_tower.max_hp = 1200
+	siege_tower.damage = 0
+	siege_tower.speed = 1.4
+	siege_tower.radius = 1.6
+	siege_tower.siege = EnemyDef.Siege.TOWER
+	siege_tower.armor = 9
+	siege_tower.burn_mult = 15.0
+	siege_tower.tint = Color(0.56, 0.36, 0.26)
+	siege_tower.body = EnemyDef.Body.SIEGE_TOWER
+	siege_tower = _save(siege_tower, "enemies/siege_tower.tres") as EnemyDef
 
 	var archer_tower := _tower("archer_tower", "Archer Tower", 24.0, 4.0, 10, 32.0, Color(0.55, 0.62, 0.75), 4.5)
 	var ballista := _tower("ballista", "Ballista", 34.0, 0.8, 80, 45.0, Color(0.6, 0.48, 0.32), 3.0)
@@ -91,7 +120,7 @@ func _build() -> void:
 	var c := _card("archer_tower", "Archer Tower", "Tower on a wall: 24 m range, fast arrows. Falls with its wall.", CardDef.Effect.TOWER, 14)
 	c.tower = archer_tower
 	cards.append(_save(c, "cards/archer_tower.tres") as CardDef)
-	c = _card("ballista", "Ballista", "Ballista on a wall: long range, heavy bolts. Kills trolls.", CardDef.Effect.TOWER)
+	c = _card("ballista", "Ballista", "Ballista on a wall: long range, heavy bolts. Kills trolls and siege engines.", CardDef.Effect.TOWER)
 	c.tower = ballista
 	cards.append(_save(c, "cards/ballista.tres") as CardDef)
 	c = _card("militia_muster", "Militia Muster", "+50 Militia now.", CardDef.Effect.ADD_UNITS, 12)
@@ -105,7 +134,7 @@ func _build() -> void:
 	c = _card("knights_hall", "Knights' Hall", "Every 3 Militia become 1 Knight.", CardDef.Effect.PROMOTE, 8)
 	c.unit = militia
 	cards.append(_save(c, "cards/knights_hall.tres") as CardDef)
-	c = _card("fire_arrows", "Fire Arrows", "Archers and towers set enemies Burning. Stops regen and reassembly.", CardDef.Effect.RUNE, 8)
+	c = _card("fire_arrows", "Fire Arrows", "Archers and towers set enemies Burning. Stops regen and reassembly; siege engines burn down.", CardDef.Effect.RUNE, 8)
 	c.rune = fire
 	cards.append(_save(c, "cards/fire_arrows.tres") as CardDef)
 	c = _card("masons", "Masons", "Walls +25% max HP; repair the current wall.", CardDef.Effect.MASONS, 8)
@@ -122,10 +151,10 @@ func _build() -> void:
 	var waves: Array[WaveDef] = [
 		_wave([_part(0, 0, [[goblin, 100]])] as Array[EncounterDef]),
 		_wave([_part(0, 0, [[goblin, 75]]), _part(0, 4, [[goblin, 75]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[skeleton, 50]]), _part(0, 6, [[goblin, 80]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[troll, 4]]), _part(0, 3, [[goblin, 130]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[skeleton, 45]]), _part(0, 5, [[skeleton, 45]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[troll, 5]]), _part(0, 4, [[goblin, 110]]), _part(0, 8, [[goblin, 110]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[ram, 1], [skeleton, 50]]), _part(0, 6, [[goblin, 80]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[siege_tower, 1], [troll, 4]]), _part(0, 3, [[goblin, 130]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[ram, 1], [siege_tower, 1], [skeleton, 45]]), _part(0, 5, [[skeleton, 45]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[ram, 1], [siege_tower, 2], [troll, 5]]), _part(0, 4, [[goblin, 110]]), _part(0, 8, [[goblin, 110]])] as Array[EncounterDef]),
 	]
 
 	var run := RunDef.new()

@@ -523,6 +523,89 @@ func test_archers_drop_into_the_courtyard_when_their_section_is_scaled() -> void
 				assert_gt(w.post_pos[i].y, _z1(sim), "the other sections' melee stay below")
 
 
+func _engine(sim: GameSim, id: String, at: Vector2) -> int:
+	var t: int = sim.horde.type_index(load("res://data/enemies/%s.tres" % id))
+	var grp: int = sim.director.alloc_group()
+	var e: int = sim.horde.spawn(t, at, grp)
+	sim.horde.group_awake[grp] = 1
+	return e
+
+
+func _keep_fighting(sim: GameSim, seconds: float) -> void:
+	for i in int(seconds / DT):
+		sim.step(_cmd(sim, 0, InputCommand.READY if sim.director.phase == WaveDirector.Phase.PREP else InputCommand.NO_BUILD))
+
+
+func test_the_ram_breaks_only_the_gate() -> void:
+	var sim := GameSim.new(5, run)
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0, 99)))
+	_clear_soldiers(sim)
+	var hp0: float = sim.fortress.hp[0]
+	var ram := _engine(sim, "battering_ram", Vector2(5.0, _z0(sim) - 8.0))
+	_keep_fighting(sim, 8.0)
+	assert_almost_eq(sim.horde.pos[ram].x, 0.0, 0.5, "it rolls to the gate")
+	assert_lt(sim.fortress.hp[0], hp0 - 50.0, "and batters it")
+	var sim2 := GameSim.new(5, run) # a ram pinned off the gate does nothing to the wall
+	sim2.step(_cmd(sim2, 0, InputCommand.build_value(0, 99)))
+	_clear_soldiers(sim2)
+	var r2 := _engine(sim2, "battering_ram", Vector2(6.0, _z0(sim2) - 1.3))
+	for i in int(4.0 / DT):
+		_pin(sim2, r2, Vector2(6.0, _z0(sim2) - 1.3))
+		sim2.step(_cmd(sim2, 0, InputCommand.READY if sim2.director.phase == WaveDirector.Phase.PREP else InputCommand.NO_BUILD))
+	assert_eq(sim2.fortress.hp[0], hp0, "away from the gate a ram is just a shed")
+
+
+func test_engines_shrug_off_arrows_and_burn_well() -> void:
+	var sim := GameSim.new(5, run)
+	var ram := _engine(sim, "battering_ram", Vector2(0.0, -40.0))
+	var def: EnemyDef = sim.horde.types[sim.horde.type_idx[ram]]
+	var hp0: float = sim.horde.hp[ram]
+	var c := sim.combat
+	c.horde_dq.push(ram, sim.horde.ids[ram], 6.0, RuneDef.Element.NONE, DamageQueue.SRC_PROJECTILE) # an arrow
+	c._resolve_horde(0.0, sim.horde)
+	assert_almost_eq(hp0 - sim.horde.hp[ram], maxf(6.0 - def.armor, 0.6), 0.01, "an arrow barely scratches it")
+	hp0 = sim.horde.hp[ram]
+	c.horde_dq.push(ram, sim.horde.ids[ram], 80.0, RuneDef.Element.NONE, DamageQueue.SRC_PROJECTILE) # a bolt
+	c._resolve_horde(0.0, sim.horde)
+	assert_almost_eq(hp0 - sim.horde.hp[ram], 80.0 - def.armor, 0.01, "a ballista bolt goes through")
+	hp0 = sim.horde.hp[ram]
+	c.horde_dq.push(ram, sim.horde.ids[ram], 2.0, RuneDef.Element.FIRE, DamageQueue.SRC_DOT) # Burning
+	c._resolve_horde(0.0, sim.horde)
+	assert_almost_eq(hp0 - sim.horde.hp[ram], 2.0 * def.burn_mult, 0.01, "wood burns")
+
+
+func test_a_docked_siege_tower_is_a_bridge_for_everyone() -> void:
+	var sim := GameSim.new(5, run) # stays in the draft: only these enemies
+	_clear_soldiers(sim)
+	var hp0: float = sim.fortress.hp[0]
+	var tw := _engine(sim, "siege_tower", Vector2(-6.0, _z0(sim) - 6.0))
+	for i in int(5.0 / DT):
+		sim.step(_cmd(sim))
+	assert_true(sim.horde.docked(tw), "it rolls up to the wall and docks")
+	assert_eq(sim.defense.scaled[0], 1, "its section counts as scaled")
+	# Trolls can't climb ladders; up the tower they go.
+	var grp: int = sim.director.alloc_group()
+	var troll: int = sim.horde.type_index(load("res://data/enemies/troll.tres"))
+	for k in 3:
+		sim.horde.spawn(troll, Vector2(-6.0 + k * 1.8 - 1.8, _z0(sim) - 7.0), grp)
+	sim.horde.group_awake[grp] = 1
+	for i in int(6.0 / DT):
+		sim.step(_cmd(sim))
+	assert_eq(sim.horde.bridged, 3, "over its bridge, one at a time")
+	assert_eq(sim.horde.climbed, 0)
+	assert_eq(sim.fortress.hp[0] < hp0, true, "then into the courtyard and at the gate")
+
+
+func test_a_siege_tower_never_batters_the_wall() -> void:
+	var sim := GameSim.new(5, run)
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0, 99)))
+	_clear_soldiers(sim)
+	var hp0: float = sim.fortress.hp[0]
+	_engine(sim, "siege_tower", Vector2(6.0, _z0(sim) - 4.0))
+	_keep_fighting(sim, 6.0)
+	assert_eq(sim.fortress.hp[0], hp0)
+
+
 func _lone_courtyard_archer(sim: GameSim) -> void:
 	_clear_soldiers(sim)
 	var t: int = sim.warband.type_index(load("res://data/units/archer.tres"))
@@ -748,13 +831,17 @@ func test_a_full_siege_can_be_won() -> void:
 	var waves := [0]
 	var end: int = int(600.0 / DT)
 	while sim.tick < end and sim.director.phase < WaveDirector.Phase.WON:
-		sim.step(_cmd(sim, 0, smart_order(sim)))
+		var c := _cmd(sim, 0, smart_order(sim))
+		# and sounds the retreat before the siege engines come in force (wave 4)
+		if sim.director.wave >= 2 and sim.director.phase == WaveDirector.Phase.BUILD and sim.vanguard == GameSim.Vanguard.HOLDING:
+			c.ability_id = InputCommand.ABILITY_RETREAT
+		sim.step(c)
 		for e in sim.events.drain():
 			if e["kind"] == &"wave_cleared":
 				waves[0] += 1
 			if e["kind"] == &"siege_won":
 				won[0] = true
-	assert_true(won[0], "seed 5 with a sensible draft holds the keep (reached wave %d)" % (waves[0] + 1))
+	assert_true(won[0], "seed 5 with a sensible draft and retreat holds the keep (reached wave %d)" % (waves[0] + 1))
 	assert_eq(waves[0], 6)
 
 

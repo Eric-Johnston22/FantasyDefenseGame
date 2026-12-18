@@ -76,9 +76,23 @@ enemies only fight inside one zone.
   section needs (enemies on its walk beyond what its company holds) + (enemies inside behind it),
   largest remainder first. It goes up onto the walk if the company is outnumbered, otherwise it
   meets them in the courtyard.
-- Bots, 6 seeds, with the v3 hordes: soldiers first 5/6, towers first 0/6, towers + retreat
-  after wave 2: 6/6, first card 1/6. Strategy matters now; the difficulty pass comes after steps
-  2 (ram on the gate, siege towers) and 3 (catapults, ogres, grappling hooks).
+- Up to 5 enemies inside a courtyard batter its gate at once (`GATE_CROWD`); the rest wait.
+
+## Siege engines (decided 2026-12-17, D21, G13j, step 2 of 3)
+Engines lead their horde, never fight soldiers and are never stopped by one (only pushed).
+They are **roofed** (flat armor per hit, at least 10% gets through: arrows and militia chip them,
+ballista bolts and knights hurt) and **wooden** (Burning does 15x: Fire Arrows burn them down).
+- **Battering Ram** (700 HP, armor 6): rolls to the **gate** and batters it, 40 every 2 s. A ram
+  away from the gate does nothing. The vanguard can hold it off; at the gate, Ballista or fire.
+- **Siege Tower** (1200 HP, armor 9): rolls to the left or right section and **docks** at the foot
+  of the wall. Its section counts as scaled while it stands. Every enemy within 10 m of the wall
+  and 7 m of it (in x) makes for it and crosses its **bridge** onto the walk, trolls included:
+  one at a time, one every 0.4 s. Kill it to close the bridge.
+- Waves: 3 brings a ram, 4 a siege tower, 5 both, 6 a ram and two towers.
+- Bots, 6 seeds: holding the vanguard until it falls loses at wave 5 (soldiers first 0/6, towers
+  first 0/6, fire + soldiers 1/6, first card 0/6); **sounding the retreat in time wins** (towers +
+  retreat after wave 2: 6/6, soldiers + retreat after wave 3: 5/6). The vanguard decision now
+  decides the run; the difficulty pass comes after step 3 (catapults, ogres, grappling hooks).
 
 ## Autochess combat (decided 2026-12-17, D14)
 The fight runs itself; the player's skill is the **setup** and the **timing**.
@@ -151,6 +165,6 @@ middle; later parts arrive behind the first.
 ## Next (not in v1)
 - **Siege engines (D17 steps 2-3):** battering ram (gate only), siege towers (a wide bridge onto
   the walk), then catapults (hit walls from range), ogres, grappling hooks. Each one needs its
-  counter in the card pool. Ladders are in (step 1).
+  counter in the card pool. Ladders (step 1), rams and siege towers (step 2) are in.
 - Tower upgrades (pick the same card again), traps (spike pit, burning oil), wall repair between
   waves, Meteor, boss wave (Troll Chieftain), meta unlocks of card types and keep styles.

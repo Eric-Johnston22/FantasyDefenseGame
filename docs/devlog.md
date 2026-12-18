@@ -94,3 +94,18 @@ Entries before 2026-12-17 were reconstructed from commit history and the plan.
   every run, whatever the wall HP; with v3: soldiers 5/6, towers 0/6, towers + retreat after
   wave 2: 6/6, first card 1/6.
 - **Next:** playtest, then step 2 (ram on the gate, siege towers).
+
+## 2026-12-17: Wall defence step 2, rams and siege towers (D21)
+- **What:** `EnemyDef.siege` (RAM / TOWER), `armor`, `burn_mult`; engines spawn at the front of
+  their horde (towers on the left or right section). Rams roll to the gate and batter only it.
+  Siege towers dock (`Horde.docked`); nearby enemies cross their bridge onto the walk one every
+  0.4 s (`Horde.bridged`); their section counts as scaled. A gate takes hits from at most 5
+  enemies inside. Drawn as a wedge (ram) and a tall block (tower); Ballista and Fire Arrows card
+  texts name the engines.
+- **Tuning:** first cut lost every bot run by wave 4-5. A bridge taking everyone at once let a
+  whole horde onto the walk, so it now takes one at a time. A 900 HP ram with armor 9 survived
+  three walls, so it is now 700 HP, armor 6, 40 dmg / 2 s.
+- **Results:** 216 tests (4 new; the full-siege test now retreats after wave 3). Bots: holding the
+  vanguard to the end 0-1/6, retreating after wave 2-3 5-6/6.
+- **Open:** should soldier cards reinforce the walls once the vanguard is gone (D21)?
+- **Next:** playtest, then step 3 (catapults, ogres, grappling hooks), then the difficulty pass.
