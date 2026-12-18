@@ -13,8 +13,8 @@ so there is no persistent base to sell timers against.
 ## Layout (portrait, top = where waves come from)
 
 ```
-   spawn  30 m ahead of the standing wall (just past the top edge)
-   |               |       road: one 18 m lane; waves come in on its left / centre / right
+   spawn  30 m ahead of the standing wall (off the top edge)
+   |               |       road: one 18 m lane; every horde comes down the middle, as wide as it is big
    |     army      |       army line: right in front of the standing wall
  ==[t]===[G t]===[t]==   OUTER WALL  ring 0   800 HP   slots: left, gatehouse, right
  ==[t]===[G t]===[t]==   INNER WALL  ring 1  1000 HP  (16 m behind)
@@ -55,8 +55,11 @@ before the real siege of the walls?
 Each wall is three **sections** (left, gate, right: thirds of the road). The wall is real ground:
 **zones** field (outside), walk (on the wall, 1.4 m deep) and courtyard (behind it); soldiers and
 enemies only fight inside one zone.
-- **Companies:** every section starts with 3 melee on the walk and 2 archers (`company_melee`,
-  `company_archers`); the **courtyard reserve** (4, `courtyard_reserve`) stands behind the gate.
+- **Companies:** every section starts with 6 melee and 4 archers (`company_melee`,
+  `company_archers`); the **courtyard reserve** (10, `courtyard_reserve`) stands behind the gate.
+  **Archers hold the walk; the melee wait at the foot of the wall inside** and only go up onto
+  the walk while their section is scaled (playtest 2026-12-17: "ONLY soldiers on the wall if the
+  walls have been scaled").
   All are real soldiers (`Warband.Post` WALL / ARCHER / RESERVE), killed like anyone else. When a
   wall falls the survivors fall back with the line to the next one.
 - **Ladders:** goblins and skeletons (`EnemyDef.climbs`) climb at the foot of the wall for 1.5 s
@@ -73,9 +76,9 @@ enemies only fight inside one zone.
   section needs (enemies on its walk beyond what its company holds) + (enemies inside behind it),
   largest remainder first. It goes up onto the walk if the company is outnumbered, otherwise it
   meets them in the courtyard.
-- Bots, 6 seeds: every strategy wins 5-6/6 (too easy: walk archers shred the open approach, and
-  climbers die on the walk). Difficulty waits for steps 2 (ram on the gate, siege towers) and 3
-  (catapults, ogres, grappling hooks).
+- Bots, 6 seeds, with the v3 hordes: soldiers first 5/6, towers first 0/6, towers + retreat
+  after wave 2: 6/6, first card 1/6. Strategy matters now; the difficulty pass comes after steps
+  2 (ram on the gate, siege towers) and 3 (catapults, ogres, grappling hooks).
 
 ## Autochess combat (decided 2026-12-17, D14)
 The fight runs itself; the player's skill is the **setup** and the **timing**.
@@ -96,14 +99,17 @@ The fight runs itself; the player's skill is the **setup** and the **timing**.
   When a ring falls, the army falls back to the next one. **Lose = the keep falls.** Army 0 is
   not an instant loss any more: nothing blocks, so the walls go down fast (replaces D7).
 - **Win = survive every wave.**
+- **Camera (playtest 2026-12-17):** only the standing wall, 6 m of its courtyard (bottom) and the
+  field in front (`siege_view_ahead_m` 20 m at least; a road this wide gives more). Hordes walk in
+  from off the top. The next wall back is off screen; the keep shows once it is the standing wall.
 
 ## Enemies want the wall, not you
-- Every wave marches straight down its lane to the wall and hits it (damage = its attack), at
+- Every horde marches straight down the road to the wall and hits it (damage = its attack), at
   1.35x its EnemyDef speed (`march_speed_mult`): wave 1 is about 8 s from card to cleared.
-- An enemy only fights your soldiers when one is **blocking** it (within 4 m). The army is a
-  blocker, as in lane-blocker tower defense: steering the line into a wave's lane is the
-  decision, and flankers in the other lanes are what towers are for.
-- Waves come in all three lanes now (`EncounterDef.lane_x` is live again: -1 / 0 / 1).
+- An enemy only fights your soldiers when one is **blocking** it (within 4 m).
+- **One road (playtest 2026-12-17):** every horde spawns in the middle of the road as a block about
+  3 across for each 1 deep, so a small horde is narrow and a big one fills the road and gets deeper
+  (`EncounterTrack.spawn_block`). `EncounterDef.lane_x` is unused in the siege.
 
 ## Wave loop
 `BUILD` (draft: pick 1 of 3 cards, place it) -> 2 s -> `FIGHT` (wave spawns, parts staggered by
@@ -125,20 +131,22 @@ Starting army: 24 Militia + 8 Archers (the hero is on the keep).
 
 Build cards are placed by tapping a glowing spot; if the tap misses, the nearest free spot is used.
 
-## Waves v1 (greybox, tune in play)
-Playtest 1 (2026-12-16): "hordes should be bigger; they move a little slow or spawn too far back".
-v2 hordes are 1.5x v1 (2x lost every bot run), walls doubled, cards and towers scaled up.
-Bot check (6 seeds, no steering, a fixed draft rule): soldiers first wins 6/6, towers first 5/6,
-Masons first 2/6, the first card offered 2/6. Retune after the next playtest.
+## Waves v3 (greybox, tune in play)
+Playtest 1 (2026-12-16): "hordes should be bigger"; v2 was 1.5x v1. Playtest 3 (2026-12-17):
+"There should be a lot more enemy units": v3 is about 2.2x v2. The player's side grew to match:
+vanguard 60 Militia + 20 Archers (was 24 + 8), Militia Muster +50 (was +24), Archer Company +24
+(was +12), wall companies 6 + 4 and reserve 10. 3x hordes lost every bot run by wave 3; 120
+reassembling skeletons in wave 5 was a wall nobody passed, so it is 90. Each part comes down the
+middle; later parts arrive behind the first.
 
-| # | Parts (lane, delay) |
+| # | Parts (delay) |
 |---|---|
-| 1 | 45 goblins (M) |
-| 2 | 33 goblins (L), 33 goblins (R, +4 s) |
-| 3 | 27 skeletons (M), 27 goblins (L, +6 s) |
-| 4 | 2 trolls (M), 45 goblins (R, +3 s) |
-| 5 | 24 skeletons (L), 24 skeletons (R, +4 s) |
-| 6 | 3 trolls (M), 45 goblins (L, +4 s), 45 goblins (R, +8 s) |
+| 1 | 100 goblins |
+| 2 | 75 goblins, 75 goblins (+4 s) |
+| 3 | 50 skeletons, 80 goblins (+6 s) |
+| 4 | 4 trolls, 130 goblins (+3 s) |
+| 5 | 45 skeletons, 45 skeletons (+5 s) |
+| 6 | 5 trolls, 110 goblins (+4 s), 110 goblins (+8 s) |
 
 ## Next (not in v1)
 - **Siege engines (D17 steps 2-3):** battering ram (gate only), siege towers (a wide bridge onto

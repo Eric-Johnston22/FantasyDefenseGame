@@ -57,12 +57,16 @@ static func solve(front: float, back: float, aspect_w_over_h: float, pitch: floa
 	else:
 		f = span * bb / (a + bb)
 		d = f * a
-	var b: float = span - f
-	# The lane must fit the width at the rearmost framed point (the widest view is further away,
-	# so the nearest point that must show the full lane is the back one).
+	# The lane must fit the width at the bottom edge (the nearest framed point, where the view is
+	# narrowest). If that pushes the camera back, the bottom edge stays on the rearmost framed point
+	# and the extra view goes ahead (more road in front, where the enemies come from).
 	var depth_needed: float = lane_half / tan(deg_to_rad(hfov_deg) * 0.5)
-	d = maxf(d, depth_needed + b * c)
-	return Vector2(d, -(front - f))
+	if a > 0.0 and c < bb:
+		d = maxf(d, depth_needed / (1.0 - c / bb))
+	else:
+		d = maxf(d, depth_needed + (span - f) * c)
+		return Vector2(d, -(front - f))
+	return Vector2(d, back - d / bb)
 
 
 ## `front_m`: metres of road ahead of the anchor to keep on screen (RunConfig.view_ahead_m).

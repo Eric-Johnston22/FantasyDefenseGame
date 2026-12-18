@@ -234,12 +234,12 @@ func _on_frame_advanced(_steps: int) -> void:
 	var frame_half: float = sim.config.lane_half_width
 	var front_m: float = sim.config.view_ahead_m
 	if sim.fortress != null:
-		# Siege: frame from the wall behind the standing one (bottom) to where the waves appear (top
-		# edge). The keep and the hero on it come into view once you fall back to the inner wall.
+		# Siege: frame the standing wall's courtyard (bottom) and the field the vanguard holds (top);
+		# hordes march in from off the top edge. The keep comes into view once it is the standing wall.
 		var f := sim.fortress
-		keep_z = f.ring_z[mini(f.ring + 1, f.ring_z.size() - 1)] + Fortress.WALL_DEPTH + 0.5 - p.z
-		front_m = p.z - (f.standing_z() - sim.config.wave_spawn_ahead) - 3.0
-		frame_half += 1.5
+		keep_z = f.standing_z() + Fortress.WALL_DEPTH + sim.config.siege_view_behind_m - p.z
+		front_m = p.z - (f.standing_z() - sim.config.siege_view_ahead_m)
+		frame_half += 0.3 # the road's edges; the walls' corner towers may crop
 		_fortress.update_view(get_process_delta_time())
 		_update_draft(sim)
 	# Frame the army and the wall behind it (the wall's front face; its depth may crop).
@@ -480,7 +480,7 @@ func _wave_preview(sim: GameSim) -> String:
 	var parts := PackedStringArray()
 	for p in w.parts:
 		for g in p.groups:
-			parts.append("%d %s (%s)" % [g.count, g.enemy.display_name, ["left", "centre", "right"][clampi(roundi(p.lane_x) + 1, 0, 2)]])
+			parts.append("%d %s" % [g.count, g.enemy.display_name])
 	return "Next: " + ", ".join(parts)
 
 

@@ -35,7 +35,7 @@
 [sub_resource type="Resource" id="Resource_7amx4"]
 script = ExtResource("28_yipqy")
 enemy = ExtResource("29_w7231")
-count = 45
+count = 100
 
 [sub_resource type="Resource" id="Resource_5jv0h"]
 script = ExtResource("27_kydki")
@@ -48,22 +48,20 @@ parts = Array[ExtResource("27_kydki")]([SubResource("Resource_5jv0h")])
 [sub_resource type="Resource" id="Resource_05edl"]
 script = ExtResource("28_yipqy")
 enemy = ExtResource("29_w7231")
-count = 33
+count = 75
 
 [sub_resource type="Resource" id="Resource_aq1to"]
 script = ExtResource("27_kydki")
 groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_05edl")])
-lane_x = -1.0
 
 [sub_resource type="Resource" id="Resource_fu1eh"]
 script = ExtResource("28_yipqy")
 enemy = ExtResource("29_w7231")
-count = 33
+count = 75
 
 [sub_resource type="Resource" id="Resource_urarv"]
 script = ExtResource("27_kydki")
 groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_fu1eh")])
-lane_x = 1.0
 delay_s = 4.0
 
 [sub_resource type="Resource" id="Resource_ossly"]
@@ -73,7 +71,7 @@ parts = Array[ExtResource("27_kydki")]([SubResource("Resource_aq1to"), SubResour
 [sub_resource type="Resource" id="Resource_uy528"]
 script = ExtResource("28_yipqy")
 enemy = ExtResource("30_h5mk0")
-count = 27
+count = 50
 
 [sub_resource type="Resource" id="Resource_1ipqp"]
 script = ExtResource("27_kydki")
@@ -82,12 +80,11 @@ groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_uy528")])
 [sub_resource type="Resource" id="Resource_77iet"]
 script = ExtResource("28_yipqy")
 enemy = ExtResource("29_w7231")
-count = 27
+count = 80
 
 [sub_resource type="Resource" id="Resource_fwljs"]
 script = ExtResource("27_kydki")
 groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_77iet")])
-lane_x = -1.0
 delay_s = 6.0
 
 [sub_resource type="Resource" id="Resource_sdxa5"]
@@ -97,7 +94,7 @@ parts = Array[ExtResource("27_kydki")]([SubResource("Resource_1ipqp"), SubResour
 [sub_resource type="Resource" id="Resource_ahp5h"]
 script = ExtResource("28_yipqy")
 enemy = ExtResource("31_qi855")
-count = 2
+count = 4
 
 [sub_resource type="Resource" id="Resource_kccvw"]
 script = ExtResource("27_kydki")
@@ -106,12 +103,11 @@ groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_ahp5h")])
 [sub_resource type="Resource" id="Resource_rpd51"]
 script = ExtResource("28_yipqy")
 enemy = ExtResource("29_w7231")
-count = 45
+count = 130
 
 [sub_resource type="Resource" id="Resource_5luqd"]
 script = ExtResource("27_kydki")
 groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_rpd51")])
-lane_x = 1.0
 delay_s = 3.0
 
 [sub_resource type="Resource" id="Resource_757k8"]
@@ -121,23 +117,21 @@ parts = Array[ExtResource("27_kydki")]([SubResource("Resource_kccvw"), SubResour
 [sub_resource type="Resource" id="Resource_p70ao"]
 script = ExtResource("28_yipqy")
 enemy = ExtResource("30_h5mk0")
-count = 24
+count = 45
 
 [sub_resource type="Resource" id="Resource_5eaaq"]
 script = ExtResource("27_kydki")
 groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_p70ao")])
-lane_x = -1.0
 
 [sub_resource type="Resource" id="Resource_0bk56"]
 script = ExtResource("28_yipqy")
 enemy = ExtResource("30_h5mk0")
-count = 24
+count = 45
 
 [sub_resource type="Resource" id="Resource_m6m2e"]
 script = ExtResource("27_kydki")
 groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_0bk56")])
-lane_x = 1.0
-delay_s = 4.0
+delay_s = 5.0
 
 [sub_resource type="Resource" id="Resource_6pthu"]
 script = ExtResource("26_ln8ed")
@@ -146,7 +140,7 @@ parts = Array[ExtResource("27_kydki")]([SubResource("Resource_5eaaq"), SubResour
 [sub_resource type="Resource" id="Resource_dx24e"]
 script = ExtResource("28_yipqy")
 enemy = ExtResource("31_qi855")
-count = 3
+count = 5
 
 [sub_resource type="Resource" id="Resource_8x4bf"]
 script = ExtResource("27_kydki")
@@ -155,23 +149,21 @@ groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_dx24e")])
 [sub_resource type="Resource" id="Resource_mnj2v"]
 script = ExtResource("28_yipqy")
 enemy = ExtResource("29_w7231")
-count = 45
+count = 110
 
 [sub_resource type="Resource" id="Resource_it7jn"]
 script = ExtResource("27_kydki")
 groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_mnj2v")])
-lane_x = -1.0
 delay_s = 4.0
 
 [sub_resource type="Resource" id="Resource_i0ir6"]
 script = ExtResource("28_yipqy")
 enemy = ExtResource("29_w7231")
-count = 45
+count = 110
 
 [sub_resource type="Resource" id="Resource_1fy6l"]
 script = ExtResource("27_kydki")
 groups = Array[ExtResource("28_yipqy")]([SubResource("Resource_i0ir6")])
-lane_x = 1.0
 delay_s = 8.0
 
 [sub_resource type="Resource" id="Resource_ql41l"]
@@ -185,8 +177,8 @@ config = ExtResource("18_85mcp")
 hero = ExtResource("19_4r4vq")
 hero_ability = ExtResource("20_ffhnj")
 starting_units = Dictionary[ExtResource("23_kjmg3"), int]({
-ExtResource("24_mowga"): 24,
-ExtResource("25_pdqnb"): 8
+ExtResource("24_mowga"): 60,
+ExtResource("25_pdqnb"): 20
 })
 boss = ExtResource("8_e71e1")
 boon_pool = Array[ExtResource("1_3dgtc")]([ExtResource("2_80o5c"), ExtResource("3_4istb"), ExtResource("4_si8ae"), ExtResource("5_b5ly4"), ExtResource("6_pwvpl"), ExtResource("7_efqw3")])

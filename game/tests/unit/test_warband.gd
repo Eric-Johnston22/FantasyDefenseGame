@@ -140,11 +140,12 @@ func test_promote_three_to_one() -> void:
 
 
 func test_capacity_overflow_goes_to_reserve_and_refills() -> void:
-	wb.add_units(M, 400, _anchor())
+	var n0: int = wb.army_count()
+	wb.add_units(M, Warband.CAPACITY + 100, _anchor())
 	assert_eq(wb.count, Warband.CAPACITY)
-	assert_eq(wb.army_count(), 414, "reserves count toward the army")
+	assert_eq(wb.army_count(), n0 + Warband.CAPACITY + 100, "reserves count toward the army")
 	wb.remove_units(50, M) # reserves go first
-	assert_eq(wb.army_count(), 364)
+	assert_eq(wb.army_count(), n0 + Warband.CAPACITY + 50)
 	assert_eq(wb.count, Warband.CAPACITY)
 
 

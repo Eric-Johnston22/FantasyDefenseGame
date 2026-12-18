@@ -178,9 +178,10 @@ func _place(w: Warband, z0: float, z1: float) -> void:
 		if w.ustate[i] != Warband.UState.ALIVE:
 			continue
 		match w.post[i]:
-			Warband.Post.WALL:
+			Warband.Post.WALL: # up on the walk only while the section is scaled; else at its foot inside
 				var s: int = w.post_sec[i]
-				w.post_pos[i] = Vector2(_spread(section_span(s), melee_k[s], melee_n[s]), z0 + d * 0.3)
+				w.post_pos[i] = Vector2(_spread(section_span(s), melee_k[s], melee_n[s]),
+					z0 + d * 0.3 if scaled[s] != 0 else z1 + 0.9)
 				melee_k[s] += 1
 			Warband.Post.ARCHER:
 				var s: int = w.post_sec[i]
@@ -198,9 +199,10 @@ func _place(w: Warband, z0: float, z1: float) -> void:
 				r += 1
 				var k: int = reserve_k[slot]
 				reserve_k[slot] += 1
-				if slot == GATE: # a block behind the gate, 6 wide
-					w.post_pos[i] = Vector2((float(k % 6) - 2.5) * config.formation_spacing,
-						z1 + 1.8 + float(k / 6) * config.formation_spacing)
+				if slot == GATE: # a block behind the gate, wider as it grows (6 to 16 across)
+					var cols: int = clampi(ceili(sqrt(float(assigned[GATE]) * 2.0)), 6, 16)
+					w.post_pos[i] = Vector2((float(k % cols) - (cols - 1) * 0.5) * config.formation_spacing,
+						z1 + 2.4 + float(k / cols) * config.formation_spacing)
 				else:
 					var span: Vector2 = section_span(slot)
 					var x: float = _spread(span, k, maxi(1, assigned[slot]))

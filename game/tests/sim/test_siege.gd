@@ -249,7 +249,10 @@ func _width_of(sim: GameSim, t: int) -> float:
 func test_the_line_widens_as_the_army_grows_until_it_fills_the_road() -> void:
 	var sim := GameSim.new(5, run)
 	var militia := sim.warband.type_index(load("res://data/units/militia.tres"))
-	var n0: int = sim.run.starting_units[load("res://data/units/militia.tres") as UnitDef]
+	var n0: int = 12 # a small vanguard of militia
+	sim.warband.remove_units(1000, militia, true)
+	sim.warband.add_units(militia, n0, Vector2(0.0, sim.anchor_z))
+	sim.step(_cmd(sim))
 	var w0: float = _width_of(sim, militia)
 	var d0: float = sim.warband.formation_depth
 	assert_almost_eq(w0, (ceilf(n0 / float(cfg.siege_line_rows)) - 1.0) * cfg.formation_spacing, 0.5,
@@ -259,10 +262,16 @@ func test_the_line_widens_as_the_army_grows_until_it_fills_the_road() -> void:
 	var w1: float = _width_of(sim, militia)
 	assert_gt(w1, w0 + 3.0, "twice the militia: a much wider line")
 	assert_lt(w1, cfg.lane_half_width * 2.0, "never wider than the road")
-	sim.warband.add_units(militia, 4 * n0, Vector2(0.0, sim.anchor_z))
+	sim.warband.add_units(militia, 6 * n0, Vector2(0.0, sim.anchor_z))
 	sim.step(_cmd(sim))
-	assert_almost_eq(_width_of(sim, militia), w1, 1.0, "full width: it grows deeper instead")
-	assert_gt(sim.warband.formation_depth, d0 + 2.0)
+	var w2: float = _width_of(sim, militia)
+	var d2: float = sim.warband.formation_depth
+	assert_gt(w2, w1, "wider still, up to the road's width")
+	sim.warband.add_units(militia, 6 * n0, Vector2(0.0, sim.anchor_z))
+	sim.step(_cmd(sim))
+	assert_almost_eq(_width_of(sim, militia), w2, 1.0, "full width: it grows deeper instead")
+	assert_gt(sim.warband.formation_depth, d2 + 2.0)
+	assert_gt(d2, d0)
 
 
 func test_steering_does_nothing_in_a_siege() -> void:
@@ -433,6 +442,33 @@ func _goblins(sim: GameSim, n: int, at: Vector2, awake: bool = true) -> void:
 	sim.horde.group_awake[grp] = 1 if awake else 0
 
 
+func _block_extent(n: int) -> Vector2: # (width, mean x) of a fresh horde of n goblins
+	var h := Horde.new([load("res://data/enemies/goblin.tres")] as Array[EnemyDef], cfg)
+	var types := PackedInt32Array()
+	types.resize(n)
+	EncounterTrack.spawn_block(types, Vector2(0.0, -30.0), 0, h, SeededRng.new(1), cfg.lane_half_width)
+	var lo: float = INF
+	var hi: float = -INF
+	var mean: float = 0.0
+	for i in h.count:
+		lo = minf(lo, h.pos[i].x)
+		hi = maxf(hi, h.pos[i].x)
+		mean += h.pos[i].x / h.count
+	return Vector2(hi - lo, mean)
+
+
+func test_hordes_come_down_the_middle_as_wide_as_they_are_big() -> void:
+	var small := _block_extent(12)
+	var big := _block_extent(120)
+	var huge := _block_extent(400)
+	assert_almost_eq(small.y, 0.0, 0.5, "centred on the road")
+	assert_almost_eq(big.y, 0.0, 0.5)
+	assert_lt(small.x, 8.0, "a small horde is narrow")
+	assert_gt(big.x, small.x + 6.0, "a big one spreads out")
+	assert_lt(huge.x, cfg.lane_half_width * 2.0 + 0.01, "never wider than the road")
+	assert_gt(huge.x, cfg.lane_half_width * 2.0 - 3.0, "a huge one fills it")
+
+
 func test_every_section_starts_with_a_company_and_the_reserve_guards_the_gate() -> void:
 	var sim := GameSim.new(5, run)
 	var w := sim.warband
@@ -443,7 +479,10 @@ func test_every_section_starts_with_a_company_and_the_reserve_guards_the_gate() 
 		if w.post[i] == Warband.Post.WALL or w.post[i] == Warband.Post.ARCHER:
 			var span: Vector2 = sim.defense.section_span(w.post_sec[i])
 			assert_between(w.post_pos[i].x, span.x, span.y, "in its section")
-			assert_between(w.post_pos[i].y, _z0(sim), _z1(sim), "on the walk (nobody climbs yet)")
+		if w.post[i] == Warband.Post.ARCHER:
+			assert_between(w.post_pos[i].y, _z0(sim), _z1(sim), "archers on the walk (nobody climbs yet)")
+		elif w.post[i] == Warband.Post.WALL:
+			assert_gt(w.post_pos[i].y, _z1(sim), "melee wait in the courtyard until the wall is scaled")
 		elif w.post[i] == Warband.Post.RESERVE:
 			assert_gt(w.post_pos[i].y, _z1(sim), "in the courtyard")
 			assert_lt(absf(w.post_pos[i].x), 3.0, "behind the gate")
@@ -477,6 +516,11 @@ func test_archers_drop_into_the_courtyard_when_their_section_is_scaled() -> void
 				assert_gt(w.post_pos[i].y, _z1(sim), "scaled: archers in the courtyard")
 			else:
 				assert_lt(w.post_pos[i].y, _z1(sim), "the other sections keep their archers on the walk")
+		elif w.ustate[i] == Warband.UState.ALIVE and w.post[i] == Warband.Post.WALL:
+			if w.post_sec[i] == 0:
+				assert_lt(w.post_pos[i].y, _z1(sim), "scaled: the melee go up onto the walk")
+			else:
+				assert_gt(w.post_pos[i].y, _z1(sim), "the other sections' melee stay below")
 
 
 func _lone_courtyard_archer(sim: GameSim) -> void:

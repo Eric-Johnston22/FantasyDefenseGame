@@ -7,7 +7,7 @@ extends RefCounted
 
 enum UState { ALIVE, DYING }
 
-const CAPACITY: int = 300   # simulated units; the rest wait in `reserve` and march in as reinforcements
+const CAPACITY: int = 500   # simulated units; the rest wait in `reserve` and march in as reinforcements
 const DIE_TIME: float = 0.35
 const BAND_COUNT: int = 3   # UnitDef.Row.FRONT, MID, BACK
 

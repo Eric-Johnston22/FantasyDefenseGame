@@ -60,6 +60,10 @@ extends Resource
 @export_range(0.0, 10.0, 0.1, "suffix:m") var army_wall_gap: float = 1.5
 ## Waves appear this far in front of the standing wall (just past the top of the screen).
 @export_range(10.0, 200.0, 1.0, "suffix:m") var wave_spawn_ahead: float = 30.0
+## Siege camera: how much of the field in front of the standing wall, and of its courtyard behind
+## it, stays on screen (playtest 2026-12-17: "only see the first courtyard + wall").
+@export_range(5.0, 60.0, 0.5, "suffix:m") var siege_view_ahead_m: float = 20.0
+@export_range(0.0, 16.0, 0.5, "suffix:m") var siege_view_behind_m: float = 6.0
 ## Enemies march this much faster in a siege than their EnemyDef speed (they have no army to
 ## catch up with, only a wall to reach).
 @export_range(0.5, 3.0, 0.05) var march_speed_mult: float = 1.35
@@ -94,9 +98,9 @@ extends Resource
 ## Every wall has three sections (left, gate, right), each held by a company: melee on the wall walk
 ## and archers. The courtyard reserve guards the gate and plugs breaches. Sound the Retreat adds the
 ## vanguard's survivors to them (archers to the companies, the rest to the reserve).
-@export_range(0, 30) var company_melee: int = 3
-@export_range(0, 30) var company_archers: int = 2
-@export_range(0, 60) var courtyard_reserve: int = 4
+@export_range(0, 30) var company_melee: int = 6
+@export_range(0, 30) var company_archers: int = 4
+@export_range(0, 60) var courtyard_reserve: int = 10
 ## Seconds a climbing enemy needs to get up a ladder onto the wall walk.
 @export_range(0.5, 10.0, 0.1, "suffix:s") var climb_time_s: float = 1.5
 ## A section counts as scaled while anyone climbs it or stands on its walk, and this long after.

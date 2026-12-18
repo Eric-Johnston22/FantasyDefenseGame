@@ -404,12 +404,11 @@ func _spawn_part(k: int) -> void:
 		var t: int = horde.type_index(g.enemy)
 		for n in g.count:
 			types.append(t)
-	# One wide road: a part comes in on its left / centre / right third.
-	var third: float = config.lane_half_width * 2.0 / 3.0
-	var centre := Vector2(roundf(part.lane_x) * third, fortress.standing_z() - config.wave_spawn_ahead)
+	# One road: every horde comes down the middle, as wide as it is big (EncounterDef.lane_x unused).
+	var front := Vector2(0.0, fortress.standing_z() - config.wave_spawn_ahead)
 	var grp: int = director.alloc_group()
 	director.part_group[k] = grp
-	EncounterTrack.spawn_blob(types, centre, grp, horde, spawn_rng, config.lane_half_width)
+	EncounterTrack.spawn_block(types, front, grp, horde, spawn_rng, config.lane_half_width)
 	horde.group_awake[grp] = 1
 
 

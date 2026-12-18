@@ -94,13 +94,13 @@ func _build() -> void:
 	c = _card("ballista", "Ballista", "Ballista on a wall: long range, heavy bolts. Kills trolls.", CardDef.Effect.TOWER)
 	c.tower = ballista
 	cards.append(_save(c, "cards/ballista.tres") as CardDef)
-	c = _card("militia_muster", "Militia Muster", "+24 Militia now.", CardDef.Effect.ADD_UNITS, 12)
+	c = _card("militia_muster", "Militia Muster", "+50 Militia now.", CardDef.Effect.ADD_UNITS, 12)
 	c.unit = militia
-	c.amount = 24
+	c.amount = 50
 	cards.append(_save(c, "cards/militia_muster.tres") as CardDef)
-	c = _card("archer_company", "Archer Company", "+12 Archers now.", CardDef.Effect.ADD_UNITS)
+	c = _card("archer_company", "Archer Company", "+24 Archers now.", CardDef.Effect.ADD_UNITS)
 	c.unit = archer
-	c.amount = 12
+	c.amount = 24
 	cards.append(_save(c, "cards/archer_company.tres") as CardDef)
 	c = _card("knights_hall", "Knights' Hall", "Every 3 Militia become 1 Knight.", CardDef.Effect.PROMOTE, 8)
 	c.unit = militia
@@ -117,14 +117,15 @@ func _build() -> void:
 	c.amount = 8
 	cards.append(_save(c, "cards/barracks.tres") as CardDef)
 
-	# Big hordes: a siege is a crowd game too (playtest 2026-12-16: "hordes should be bigger").
+	# Big hordes: a siege is a crowd game (playtests 2026-12-16 and -17: "a lot more enemy units").
+	# All come down the middle of the one road, as wide as they are big (lane is unused).
 	var waves: Array[WaveDef] = [
-		_wave([_part(0, 0, [[goblin, 45]])] as Array[EncounterDef]),
-		_wave([_part(-1, 0, [[goblin, 33]]), _part(1, 4, [[goblin, 33]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[skeleton, 27]]), _part(-1, 6, [[goblin, 27]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[troll, 2]]), _part(1, 3, [[goblin, 45]])] as Array[EncounterDef]),
-		_wave([_part(-1, 0, [[skeleton, 24]]), _part(1, 4, [[skeleton, 24]])] as Array[EncounterDef]),
-		_wave([_part(0, 0, [[troll, 3]]), _part(-1, 4, [[goblin, 45]]), _part(1, 8, [[goblin, 45]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[goblin, 100]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[goblin, 75]]), _part(0, 4, [[goblin, 75]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[skeleton, 50]]), _part(0, 6, [[goblin, 80]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[troll, 4]]), _part(0, 3, [[goblin, 130]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[skeleton, 45]]), _part(0, 5, [[skeleton, 45]])] as Array[EncounterDef]),
+		_wave([_part(0, 0, [[troll, 5]]), _part(0, 4, [[goblin, 110]]), _part(0, 8, [[goblin, 110]])] as Array[EncounterDef]),
 	]
 
 	var run := RunDef.new()
@@ -132,7 +133,7 @@ func _build() -> void:
 	run.config = base.config
 	run.hero = base.hero
 	run.hero_ability = base.hero_ability
-	var army: Dictionary[UnitDef, int] = {militia: 24, archer: 8}
+	var army: Dictionary[UnitDef, int] = {militia: 60, archer: 20}
 	run.starting_units = army
 	run.boss = base.boss
 	run.boon_pool = base.boon_pool.duplicate()

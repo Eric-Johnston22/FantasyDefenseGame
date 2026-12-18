@@ -108,5 +108,31 @@ static func spawn_blob(types: PackedInt32Array, centre: Vector2, grp: int, h: Ho
 		h.spawn(types[k], p[k], grp)
 
 
+## Siege: a horde comes down the middle of the one road as a mob that is as wide as it is big:
+## about `ASPECT` enemies across for each one deep, until it fills the road, then it gets deeper.
+## `front` is the middle of its front rank; the rest stand behind it (toward -z).
+const BLOCK_ASPECT: float = 3.0
+
+
+static func spawn_block(types: PackedInt32Array, front: Vector2, grp: int, h: Horde, rng: SeededRng, lane_half: float) -> void:
+	var n: int = types.size()
+	if n == 0:
+		return
+	var max_r: float = 0.0
+	for t in types:
+		max_r = maxf(max_r, h.types[t].radius)
+	var s: float = 2.0 * max_r * SPACING_PAD
+	var max_cols: int = maxi(1, int(floorf((2.0 * lane_half - 2.0 * max_r) / s)) + 1)
+	var cols: int = clampi(ceili(sqrt(float(n) * BLOCK_ASPECT)), 1, max_cols)
+	for k in n:
+		var row: int = k / cols
+		var in_row: int = mini(cols, n - row * cols)
+		var x: float = (float(k % cols) - (in_row - 1) * 0.5) * s
+		var jitter := Vector2(rng.randf() - 0.5, rng.randf() - 0.5) * s * 0.45
+		var p := front + Vector2(x, -float(row) * s) + jitter
+		p.x = clampf(p.x, -lane_half + max_r, lane_half - max_r)
+		h.spawn(types[k], p, grp)
+
+
 func hash_bytes() -> PackedByteArray:
 	return PackedInt32Array([next]).to_byte_array()

@@ -9,7 +9,7 @@ extends Node3D
 ##   x bob phase, y hit stamp = fmod(t, 64) + 1 or 0, z death stamp (dying variant, later), w movement).
 
 ## Most instances drawn per type; extra units still exist in the sim (HUD shows the true count).
-const RENDER_CAP: int = 150
+const RENDER_CAP: int = 700
 const STRIDE: int = 20
 const SHADER := preload("res://shaders/crowd_unit.gdshader")
 ## Speed at which the run animation is at full strength, m/s.

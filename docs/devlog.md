@@ -80,3 +80,17 @@ Entries before 2026-12-17 were reconstructed from commit history and the plan.
   engines (steps 2-3).
 - **Also:** started this decision record and devlog (D19).
 - **Next:** step 2, battering ram (gate only) and siege towers.
+
+## 2026-12-17: Playtest 3 fixes (D20)
+- **Feedback:** melee on the wall only when it is scaled; the camera was too far from the fight;
+  hordes still came in on lanes; "a lot more enemy units".
+- **What:** melee wait in the courtyard and climb up only while their section is scaled; the camera
+  shows the standing wall, its courtyard and the field (the solver now pins the bottom edge to the
+  courtyard when the road's width pushes it back, so the spare view goes ahead); hordes spawn as a
+  centred block that widens with its size (`EncounterTrack.spawn_block`); hordes about 2.2x, the
+  vanguard 60 + 20, soldier cards doubled, companies 6 + 4, reserve 10, and the gate reserve
+  stands as a block up to 16 wide; capacities raised (Horde 1200, Warband 500, render caps).
+- **Results:** 212 tests (1 new). Worst sim tick 2 ms with about 180 enemies. Bots: 3x hordes lost
+  every run, whatever the wall HP; with v3: soldiers 5/6, towers 0/6, towers + retreat after
+  wave 2: 6/6, first card 1/6.
+- **Next:** playtest, then step 2 (ram on the gate, siege towers).

@@ -22,7 +22,7 @@ const SPOT := Color(0.42, 0.38, 0.3)
 const SPOT_GLOW := Color(1.0, 0.85, 0.35)
 const SHAKE_TIME: float = 0.12
 const LADDER := Color(0.5, 0.36, 0.2)
-const LADDER_CAP: int = 64
+const LADDER_CAP: int = 200
 
 var placing: bool = false
 

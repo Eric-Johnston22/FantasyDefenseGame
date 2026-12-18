@@ -35,6 +35,7 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
 | D17 | How the walls are defended | Trial | 2026-12-17 |
 | D18 | Art style: pixel art or stylized 3D | Open | 2026-12-16 |
 | D19 | Keep a decision record and a devlog | Decided | 2026-12-17 |
+| D20 | Playtest 3: who stands on the wall, camera, one road, horde size | Decided | 2026-12-17 |
 
 ---
 
@@ -150,3 +151,20 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
   breadcrumb for every working step (what changed, why, results, commit).
 - **Why:** "We should keep a doc record of all decisions. also documenting the development process,
   as breadcrumbs through the dev cycle of this project".
+
+## D20 Playtest 3: who stands on the wall, camera, one road, horde size
+- **Status:** Decided. **Date:** 2026-12-17.
+- **Decision:**
+  - Only archers stand on the wall walk until a section is scaled; the melee wait at the foot of
+    the wall inside and go up when ladders do (refines D17).
+  - The siege camera frames only the standing wall, 6 m of its courtyard and the field ahead.
+  - Every horde spawns in the middle of the one road, as wide as it is big (finishes D15: wave
+    parts no longer come in on the left / centre / right third).
+  - Hordes about 2.2x bigger (100 to 220 a wave). The vanguard, soldier cards and wall companies
+    grow to match; the bots now differ by strategy instead of all winning.
+- **Why:** "there should ONLY be soldiers on the wall if the walls have been scaled... We should
+  only see the first courtyard + wall in the camera, it is too far away from the combat. You're
+  still using 'lanes' but it should be one single lane, all enemy hordes spawn in the middle but
+  will fill the width depending on the amount of units. There should be a lot more enemy units."
+- **Alternatives:** 3x hordes with walls 2-3x tougher (lost every bot run: about 100 goblins
+  in the courtyard batter the gate faster than any wall HP helps).

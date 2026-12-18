@@ -10,7 +10,7 @@ extends RefCounted
 ## alive for its encounter group; after the type's reassemble delay it rises at full HP.
 enum UState { ALIVE, DYING, DOWN } # ALIVE, DYING match Warband.UState (presenters rely on ALIVE == 0)
 
-const CAPACITY: int = 400
+const CAPACITY: int = 1200
 const DIE_TIME: float = 0.35
 const ACCEL: float = 25.0
 ## Enemies this far behind the hero have been outrun: they leave the road.

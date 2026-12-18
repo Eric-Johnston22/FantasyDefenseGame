@@ -7,7 +7,7 @@
 script = ExtResource("1_5okqn")
 id = &"archer_company"
 title = "Archer Company"
-description = "+12 Archers now."
+description = "+24 Archers now."
 effect = 1
 unit = ExtResource("2_hwf6i")
-amount = 12
+amount = 24

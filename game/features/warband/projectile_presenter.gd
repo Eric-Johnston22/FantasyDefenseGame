@@ -5,7 +5,7 @@ extends Node3D
 ## bolts fly flat at chest height, gold and thick: the player's own shots must stand out.
 ## Buffer per instance: 12 floats transform (row-major 3x4) + 4 color.
 
-const RENDER_CAP: int = 512
+const RENDER_CAP: int = 1024
 const STRIDE: int = 16
 const LAUNCH_H: float = 1.1  # bow height, m
 const ARC_H: float = 1.2     # extra height at mid-flight

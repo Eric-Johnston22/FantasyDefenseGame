@@ -24,4 +24,4 @@ func test_render_cap() -> void:
 	var p: CrowdPresenter = r[1]
 	var sim: GameSim = r[0]
 	assert_eq(sim.warband.count_of(1), 210)
-	assert_eq(p.drawn_count(1), CrowdPresenter.RENDER_CAP)
+	assert_eq(p.drawn_count(1), mini(210, CrowdPresenter.RENDER_CAP))
