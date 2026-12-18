@@ -146,3 +146,9 @@ Entries before 2026-12-17 were reconstructed from commit history and the plan.
   and swing checks now require the same level (`CombatSystem.same_level`).
 - **Results:** 222 tests (new: the ballista hunts an ogre past goblins and hits it for 158; a
   rampart soldier and a ground ogre a step apart never trade blows, on one level they do).
+
+## 2026-12-18: Stat system proposal (D25, proposed)
+- **Ask:** research Warcraft 3's unit stats as a baseline; then "Draft the proposal".
+- **What:** [stat-system-proposal.md](stat-system-proposal.md): attack x armor table, % armor,
+  every unit and enemy mapped with today's numbers vs proposed, phases to build it, open questions.
+  No code changed.

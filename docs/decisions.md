@@ -40,6 +40,7 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
 | D22 | Kobolds, ogres, catapults; engines abandoned | Trial | 2026-12-17 |
 | D23 | The player is meant to be overwhelmed | Decided | 2026-12-17 |
 | D24 | Ballista hunts big enemies; ramparts and ground are separate levels | Decided | 2026-12-18 |
+| D25 | Unit stat system: attack types x armor types (Warcraft 3 inspired) | Proposed | 2026-12-18 |
 
 ---
 
@@ -231,3 +232,18 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
   target, but a target already locked on was never re-checked, so soldiers in the courtyard kept
   hitting enemies on the walk a step away (and the other way round).
 - **Replaced:** the ballista shot the nearest enemy, with no bonus.
+
+## D25 Unit stat system: attack types x armor types
+- **Status:** Proposed (not built). **Date:** 2026-12-18.
+- **Proposal:** [stat-system-proposal.md](stat-system-proposal.md).
+  - 4 attack types (Normal, Pierce, Siege, Magic) x 5 armor types (Light, Medium, Heavy, Fortified, Hero) in one table.
+  - Armor becomes a % with diminishing returns.
+  - Also: damage ranges, target flags (ground / air / structure), splash with a victim cap, acquisition range per unit.
+  - The table, types and numbers are our own; the idea comes from Warcraft 3.
+- **Why:** "Research the complexities of unit stats in warcraft 3 ... i think we can use that as a
+  great baseline"; then "Draft the proposal". It folds today's one-off rules (`burn_mult`,
+  `wall_mult`, the ballista's x2 from D24, flat armor) into one table and makes the draft about
+  counters.
+- **Open:** the deliberate balance changes, a Mage Tower card, upgrade cards under D23, knights
+  vs trolls (questions at the end of the proposal). If accepted, it supersedes D24's ballista bonus
+  (the targeting stays, through `prefers_armor`).
