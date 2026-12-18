@@ -192,6 +192,7 @@ func test_enemies_switch_to_whoever_blocks_them() -> void:
 	var w: Warband = a[0]
 	var h: Horde = a[1]
 	var c: CombatSystem = a[2]
+	c.hero_gun_on = false # its Pierce bolt one-shots a Light goblin (D25); this is about melee
 	w.spawn(0, Vector2(0.0, 0.0)) # hero
 	w.spawn(1, Vector2(0.0, -3.0)) # soldier standing between hero and goblin
 	h.spawn(0, Vector2(0.0, -4.2), 0)
@@ -209,6 +210,7 @@ func test_hero_can_fall() -> void:
 	var w: Warband = a[0]
 	var h: Horde = a[1]
 	var c: CombatSystem = a[2]
+	c.hero_gun_on = false # its Pierce bolt one-shots a Light goblin (D25)
 	w.spawn(0, Vector2.ZERO)
 	w.hp[0] = 2.0
 	h.spawn(0, Vector2(0.0, -0.7), 0)

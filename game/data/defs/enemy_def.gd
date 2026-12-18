@@ -45,14 +45,17 @@ enum Siege { NONE, RAM, TOWER, CATAPULT }
 ## Siege: throws a grappling hook from a few metres out (RunConfig.hook_reach_m: out of the
 ## courtyard archers' line of fire) and is up it in RunConfig.hook_climb_s. Crafty kobolds.
 @export var hooks: bool = false
-## Damage to walls is this many times `damage` (ogres break walls; their fists are for stone).
-@export_range(0.0, 20.0, 0.5) var wall_mult: float = 1.0
+
+@export_group("Damage types (D25)")
+## Physical damage type of its hits, on soldiers and on walls (Fortified): ogres, rams and
+## catapults are Siege, so they break walls (DamageTable).
+@export var attack_type: DamageTable.Attack = DamageTable.Attack.NORMAL
+@export var armor_type: DamageTable.Armor = DamageTable.Armor.LIGHT
+## % reduction of physical hits with diminishing returns (DamageTable.armor_factor); Burning ignores it.
+@export_range(-20, 100) var armor: int = 0
 
 @export_group("Siege engine")
 @export var siege: Siege = Siege.NONE
-## Flat damage blocked per hit (not Burning); at least 10% of every hit gets through. A roofed ram
-## shrugs off arrows and militia; ballista bolts and knights hurt.
-@export_range(0, 999) var armor: int = 0
 ## Burning deals this many times its damage (wooden engines burn well: Fire Arrows counter them).
 @export_range(0.0, 50.0, 0.5) var burn_mult: float = 1.0
 

@@ -28,8 +28,9 @@ so there is no persistent base to sell timers against.
   middle, right); the keep has 2, its gatehouse is the hero's post. **A wall's towers fall with
   it**, and its empty slots are gone too: build on the outer wall to hold it now, or further back
   to keep them longer (inner towers reach less of the field until the walls in front fall).
-  Archer Tower 24 m, Ballista 34 m range. **The Ballista hunts big enemies** (trolls, ogres,
-  engines, bosses) before anything else in range and hits them for double damage (D24).
+  Archer Tower 24 m, Ballista 34 m range. **The Ballista hunts big enemies** (Heavy: trolls,
+  ogres; Fortified: engines) before anything else in range; its Siege bolts do 150% / 200% to them
+  (D24, D25). Damage types: [stat-system-proposal.md](stat-system-proposal.md).
 - **Walls 16 m apart.** The camera frames the standing wall's field (spawn line at the top) down
   to the wall behind it; the keep and the hero come into view once you fall back to the inner
   wall.

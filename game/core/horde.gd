@@ -30,8 +30,6 @@ var hook_reach: float = 3.5
 var hook_time: float = 0.7
 var gate_inside := Vector2(0.0, INF)
 const FLAG_FLYING: int = 1
-## Big enemies (trolls, ogres, siege engines, bosses): the ballista hunts them and hits them harder (D24).
-const BIG_RADIUS: float = 0.75
 
 var types: Array[EnemyDef] = []
 var config: RunConfig
@@ -295,11 +293,6 @@ func step(dt: float, w: Warband, anchor: Vector2) -> void:
 		vel[i] = vel[i].move_toward(desired, ACCEL * dt)
 		pos[i] += vel[i] * dt
 	_compact_dead()
-
-
-## A big enemy: the ballista's prey (see BIG_RADIUS).
-func is_big(e: int) -> bool:
-	return radius[e] >= BIG_RADIUS
 
 
 ## A siege tower standing at the foot of the standing wall: its bridge is down.

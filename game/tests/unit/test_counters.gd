@@ -55,6 +55,11 @@ func test_troll_regenerates_up_to_max() -> void:
 	assert_eq(h.hp[0], 400.0, "capped at max HP")
 
 
+## A physical hit on a troll, less its armor (D25: % reduction).
+func _through_hide(dmg: float) -> float:
+	return dmg * DamageTable.armor_factor(troll.armor)
+
+
 func test_physical_hits_do_not_stop_regen() -> void:
 	var a := _arena([troll] as Array[EnemyDef])
 	var h: Horde = a[1]
@@ -62,7 +67,7 @@ func test_physical_hits_do_not_stop_regen() -> void:
 	h.hp[0] = 300.0
 	_hit(a, 0, 10.0)
 	_ticks(a, 30)
-	assert_almost_eq(h.hp[0], 310.0, 0.05, "lost 10, healed 20 over 1 s")
+	assert_almost_eq(h.hp[0], 320.0 - _through_hide(10.0), 0.05, "lost 10 less its armor, healed 20 over 1 s")
 
 
 func test_fire_hit_blocks_regen_for_four_seconds() -> void:
@@ -72,7 +77,7 @@ func test_fire_hit_blocks_regen_for_four_seconds() -> void:
 	h.hp[0] = 300.0
 	_hit(a, 0, 10.0, RuneDef.Element.FIRE)
 	_ticks(a, 115) # 3.8 s
-	assert_almost_eq(h.hp[0], 290.0 + 20.0 * DT, 0.01, "one regen tick before the hit landed, then none for 4 s")
+	assert_almost_eq(h.hp[0], 300.0 - _through_hide(10.0) + 20.0 * DT, 0.01, "one regen tick before the hit landed, then none for 4 s")
 	_ticks(a, 60)
 	assert_gt(h.hp[0], 291.0, "regen is back after 4 s")
 
@@ -84,9 +89,9 @@ func test_burning_blocks_regen_while_burning_and_after() -> void:
 	h.hp[0] = 300.0
 	_hit(a, 0, 10.0, RuneDef.Element.FIRE, 2.0) # Burning 4 s at 2/s = 8 more
 	_ticks(a, 225) # 7.5 s: 4 s burning + 3.5 s of the block after the last DoT tick
-	assert_almost_eq(h.hp[0], 282.0 + 20.0 * DT, 0.1, "burned for 8, healed only the tick before the hit")
+	assert_almost_eq(h.hp[0], 292.0 - _through_hide(10.0) + 20.0 * DT, 0.1, "burned for 8 (Burning ignores armor), healed only the tick before the hit")
 	_ticks(a, 60)
-	assert_gt(h.hp[0], 283.5, "regen resumes 4 s after the burn ends")
+	assert_gt(h.hp[0], 293.5 - _through_hide(10.0), "regen resumes 4 s after the burn ends")
 
 
 func test_skeleton_collapses_rises_whole_and_runs_out_of_lives() -> void:

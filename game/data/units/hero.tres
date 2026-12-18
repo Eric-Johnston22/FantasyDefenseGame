@@ -15,4 +15,6 @@ gun_shots_per_sec = 5.0
 gun_damage = 6
 gun_speed = 40.0
 gun_range = 36.0
+armor_type = 4
+armor = 4
 tint = Color(0.95, 0.8, 0.25, 1)

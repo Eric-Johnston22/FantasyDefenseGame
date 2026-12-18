@@ -17,6 +17,15 @@ enum Row { FRONT, MID, BACK }
 @export_range(0.0, 40.0, 0.1, "suffix:m") var attack_range: float = 1.5
 @export_range(0.05, 3.0, 0.05, "suffix:m") var radius: float = 0.3
 @export var can_hit_air: bool = false
+@export_group("Damage types (D25)")
+## Physical damage type of its hits (DamageTable): melee Normal, archers Pierce.
+@export var attack_type: DamageTable.Attack = DamageTable.Attack.NORMAL
+@export var armor_type: DamageTable.Armor = DamageTable.Armor.LIGHT
+## % reduction of physical hits with diminishing returns (DamageTable.armor_factor).
+@export_range(-20, 100) var armor: int = 0
+## The hero's gun bolts.
+@export var gun_attack_type: DamageTable.Attack = DamageTable.Attack.PIERCE
+@export_group("")
 ## Arrow speed for RANGED units (straight-line DIRECT projectiles). Unused by melee.
 @export_range(5.0, 120.0, 1.0, "suffix:m/s") var projectile_speed: float = 24.0
 ## The hero is a unit too, but only ever one, outside the counted army.

@@ -51,7 +51,9 @@ extends Resource
 @export_range(0, 50) var gate_growth_min: int = 5
 
 @export_group("Siege")
-## Ring HP: outer wall, inner wall, keep (docs/siege-design.md).
+## Attack type x armor type (D25). Empty = DamageTable's defaults.
+@export var damage_table: DamageTable
+## Ring HP: outer wall, inner wall, keep (docs/siege-design.md). Walls are Fortified, armor 0.
 @export var ring_hp: PackedInt32Array = PackedInt32Array([800, 1000, 1200])
 ## Distance between rings, metres (each ring is further behind the outer wall at z = 0). The camera
 ## frames the standing wall and the one behind it, so the keep shows once you fall back to it.

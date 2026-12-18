@@ -562,13 +562,19 @@ func test_engines_shrug_off_arrows_and_burn_well() -> void:
 	var def: EnemyDef = sim.horde.types[sim.horde.type_idx[ram]]
 	var hp0: float = sim.horde.hp[ram]
 	var c := sim.combat
-	c.horde_dq.push(ram, sim.horde.ids[ram], 6.0, RuneDef.Element.NONE, DamageQueue.SRC_PROJECTILE) # an arrow
+	var through: float = DamageTable.armor_factor(def.armor)
+	assert_eq(def.armor_type, DamageTable.Armor.FORTIFIED)
+	var arrow: float = 5.0 * c.table.mult(DamageTable.Attack.PIERCE, def.armor_type) # pushed after the table
+	c.horde_dq.push(ram, sim.horde.ids[ram], arrow, RuneDef.Element.NONE, DamageQueue.SRC_PROJECTILE)
 	c._resolve_horde(0.0, sim.horde)
-	assert_almost_eq(hp0 - sim.horde.hp[ram], maxf(6.0 - def.armor, 0.6), 0.01, "an arrow barely scratches it")
+	assert_almost_eq(hp0 - sim.horde.hp[ram], arrow * through, 0.01)
+	assert_lt(hp0 - sim.horde.hp[ram], 1.0, "an arrow barely scratches it")
 	hp0 = sim.horde.hp[ram]
-	c.horde_dq.push(ram, sim.horde.ids[ram], 80.0, RuneDef.Element.NONE, DamageQueue.SRC_PROJECTILE) # a bolt
+	var bolt: float = 80.0 * c.table.mult(DamageTable.Attack.SIEGE, def.armor_type)
+	c.horde_dq.push(ram, sim.horde.ids[ram], bolt, RuneDef.Element.NONE, DamageQueue.SRC_PROJECTILE)
 	c._resolve_horde(0.0, sim.horde)
-	assert_almost_eq(hp0 - sim.horde.hp[ram], 80.0 - def.armor, 0.01, "a ballista bolt goes through")
+	assert_almost_eq(hp0 - sim.horde.hp[ram], bolt * through, 0.01)
+	assert_gt(hp0 - sim.horde.hp[ram], 120.0, "a ballista bolt breaks it")
 	hp0 = sim.horde.hp[ram]
 	c.horde_dq.push(ram, sim.horde.ids[ram], 2.0, RuneDef.Element.FIRE, DamageQueue.SRC_DOT) # Burning
 	c._resolve_horde(0.0, sim.horde)
@@ -659,9 +665,11 @@ func test_ogres_break_walls() -> void:
 	var hp0: float = sim.fortress.hp[0]
 	for i in int(4.5 / DT):
 		sim.step(_cmd(sim))
-	assert_gt(def.wall_mult, 1.0)
-	assert_almost_eq(hp0 - sim.fortress.hp[0], def.damage * def.wall_mult * 3.0, def.damage * def.wall_mult * 1.01,
-		"blows that hit the wall many times harder than its fists hit a soldier")
+	var tbl := sim.combat.table
+	var blow: float = def.damage * tbl.mult(def.attack_type, DamageTable.Armor.FORTIFIED)
+	assert_eq(blow, 4.0 * def.damage * tbl.mult(def.attack_type, DamageTable.Armor.LIGHT),
+		"Siege fists hit stone 4x as hard as a militiaman (D25)")
+	assert_almost_eq(hp0 - sim.fortress.hp[0], blow * 3.0, blow * 1.01, "three blows on the wall")
 
 
 func test_catapults_stand_off_and_rocks_land_on_the_walk() -> void:
@@ -954,13 +962,14 @@ func test_a_siege_with_draft_picks_replays_bit_for_bit() -> void:
 	assert_eq(again.director.picked, sim.director.picked)
 
 
-# --- Ballista and levels (D24) ---------------------------------------------------------------------
+# --- Ballista and levels (D24, D25) ----------------------------------------------------------------
 
-func test_the_ballista_hunts_big_enemies_and_hits_them_twice_as_hard() -> void:
+func test_the_ballista_hunts_big_enemies_with_siege_bolts() -> void:
 	var sim := GameSim.new(5, run) # stays in the draft: only these enemies
 	_clear_soldiers(sim)
 	var ballista: TowerDef = load("res://data/towers/ballista.tres")
-	assert_true(ballista.prefers_big)
+	assert_eq(ballista.attack_type, DamageTable.Attack.SIEGE)
+	assert_ne(ballista.prefers_armor & (1 << DamageTable.Armor.HEAVY), 0)
 	var spot: int = sim.fortress.build(1, ballista)
 	var p: Vector2 = sim.fortress.spot_pos[spot]
 	var grp: int = sim.director.alloc_group()
@@ -979,8 +988,8 @@ func test_the_ballista_hunts_big_enemies_and_hits_them_twice_as_hard() -> void:
 		_pin(sim, ogre, p + Vector2(6.0, -25.0))
 		sim.step(_cmd(sim))
 	assert_eq(sim.fortress.tower_shots, 1, "its first bolt went to the ogre")
-	assert_almost_eq(hp0 - sim.horde.hp[ogre], ballista.damage * ballista.big_damage_mult - def.armor, 0.01,
-		"double damage against a big enemy (less its armour)")
+	assert_almost_eq(hp0 - sim.horde.hp[ogre], ballista.damage * 1.5 * DamageTable.armor_factor(def.armor), 0.01,
+		"Siege vs Heavy: 150%, less 15% for its armor 3")
 	for e in goblins:
 		assert_eq(sim.horde.ustate[e], Horde.UState.ALIVE, "the goblins were left alone")
 

@@ -10,10 +10,11 @@ extends Resource
 @export_range(0, 9999) var damage: int = 6
 @export_range(5.0, 120.0, 1.0, "suffix:m/s") var projectile_speed: float = 30.0
 @export var can_hit_air: bool = true
-## Hunts big enemies (Horde.is_big: trolls, ogres, siege engines) before anything else in range (D24).
-@export var prefers_big: bool = false
-## Damage multiplier against big enemies.
-@export_range(1.0, 10.0, 0.25) var big_damage_mult: float = 1.0
+## Physical damage type of its shots (DamageTable).
+@export var attack_type: DamageTable.Attack = DamageTable.Attack.PIERCE
+## Hunts enemies of these armor types before anything else in range (the ballista: Heavy and
+## Fortified, D24/D25).
+@export_flags("Light", "Medium", "Heavy", "Fortified", "Hero") var prefers_armor: int = 0
 @export_group("Visuals")
 @export var tint: Color = Color(0.6, 0.62, 0.7)
 @export_range(1.0, 12.0, 0.1, "suffix:m") var height: float = 4.0

@@ -19,6 +19,8 @@ const KIND_LOB: int = 2
 ## A lobbed arrow strikes the first enemy within this of where it lands (it comes down steep).
 const LOB_RADIUS: float = 0.6
 
+## Attack x armor rules (CombatSystem sets it from the run config).
+var table := DamageTable.new()
 var count: int = 0
 var pos := PackedVector2Array()
 var prev := PackedVector2Array()
@@ -26,8 +28,8 @@ var vel := PackedVector2Array()
 var ttl := PackedFloat32Array()       # seconds left
 var flight := PackedFloat32Array()    # total flight time at launch (for the presenter's arc)
 var damage := PackedFloat32Array()
-## Damage multiplier when the shot strikes a big enemy (Horde.is_big): the ballista's bonus (D24).
-var big_mult := PackedFloat32Array()
+## Physical damage type (DamageTable.Attack): the table is applied to whoever the shot strikes.
+var atk := PackedByteArray()
 var dtype := PackedByteArray()        # RuneDef.Element
 var burn_dps := PackedFloat32Array()
 var burn_s := PackedFloat32Array()
@@ -56,7 +58,7 @@ func _init() -> void:
 	ttl.resize(CAPACITY)
 	flight.resize(CAPACITY)
 	damage.resize(CAPACITY)
-	big_mult.resize(CAPACITY)
+	atk.resize(CAPACITY)
 	dtype.resize(CAPACITY)
 	burn_dps.resize(CAPACITY)
 	burn_s.resize(CAPACITY)
@@ -66,7 +68,7 @@ func _init() -> void:
 
 
 func fire(from: Vector2, aim: Vector2, speed: float, dmg: float, d_type: int, b_dps: float, b_s: float,
-		t_idx: int, t_id: int) -> int:
+		t_idx: int, t_id: int, a_type: int = DamageTable.Attack.PIERCE) -> int:
 	if count >= CAPACITY:
 		dropped += 1
 		return -1
@@ -81,7 +83,7 @@ func fire(from: Vector2, aim: Vector2, speed: float, dmg: float, d_type: int, b_
 	flight[i] = (dist + OVERSHOOT) / speed
 	ttl[i] = flight[i]
 	damage[i] = dmg
-	big_mult[i] = 1.0
+	atk[i] = a_type
 	dtype[i] = d_type
 	burn_dps[i] = b_dps
 	burn_s[i] = b_s
@@ -93,8 +95,9 @@ func fire(from: Vector2, aim: Vector2, speed: float, dmg: float, d_type: int, b_
 
 
 ## A hero bolt: straight along `dir` for `reach` metres; hits the first enemy or gate plane.
-func fire_bolt(from: Vector2, dir: Vector2, reach: float, speed: float, dmg: float) -> int:
-	var i: int = fire(from, from + dir * (reach - OVERSHOOT), speed, dmg, RuneDef.Element.NONE, 0.0, 0.0, -1, -1)
+func fire_bolt(from: Vector2, dir: Vector2, reach: float, speed: float, dmg: float,
+		a_type: int = DamageTable.Attack.PIERCE) -> int:
+	var i: int = fire(from, from + dir * (reach - OVERSHOOT), speed, dmg, RuneDef.Element.NONE, 0.0, 0.0, -1, -1, a_type)
 	if i >= 0:
 		kind[i] = KIND_BOLT
 	return i
@@ -102,8 +105,8 @@ func fire_bolt(from: Vector2, dir: Vector2, reach: float, speed: float, dmg: flo
 
 ## An arrow lobbed over a wall: lands at `aim` and hits the first enemy there, if any.
 func fire_lob(from: Vector2, aim: Vector2, speed: float, dmg: float, d_type: int, b_dps: float, b_s: float,
-		t_idx: int, t_id: int) -> int:
-	var i: int = fire(from, aim, speed, dmg, d_type, b_dps, b_s, t_idx, t_id)
+		t_idx: int, t_id: int, a_type: int = DamageTable.Attack.PIERCE) -> int:
+	var i: int = fire(from, aim, speed, dmg, d_type, b_dps, b_s, t_idx, t_id, a_type)
 	if i >= 0:
 		kind[i] = KIND_LOB
 		flight[i] = (aim - from).length() / speed
@@ -206,9 +209,10 @@ static func segment_circle_t(a: Vector2, b: Vector2, c: Vector2, r: float) -> fl
 	return hit_t if hit_t <= 1.0 else -1.0
 
 
-## Damage shot i deals to enemy e (its big-target bonus applies only if it strikes a big one).
+## Damage shot i deals to enemy e: its attack type against e's armor type (armor value is applied
+## when the packet resolves).
 func _dmg_on(i: int, h: Horde, e: int) -> float:
-	return damage[i] * big_mult[i] if h.is_big(e) else damage[i]
+	return damage[i] * table.mult(atk[i], h.types[h.type_idx[e]].armor_type)
 
 
 ## Drops every arrow in flight (debug jump).
@@ -225,7 +229,7 @@ func _swap_remove(i: int) -> void:
 		ttl[i] = ttl[last]
 		flight[i] = flight[last]
 		damage[i] = damage[last]
-		big_mult[i] = big_mult[last]
+		atk[i] = atk[last]
 		dtype[i] = dtype[last]
 		burn_dps[i] = burn_dps[last]
 		burn_s[i] = burn_s[last]
@@ -241,7 +245,7 @@ func hash_bytes() -> PackedByteArray:
 	b.append_array(pos.slice(0, count).to_byte_array())
 	b.append_array(vel.slice(0, count).to_byte_array())
 	b.append_array(ttl.slice(0, count).to_byte_array())
-	b.append_array(big_mult.slice(0, count).to_byte_array())
+	b.append_array(atk.slice(0, count))
 	b.append_array(target_id.slice(0, count).to_byte_array())
 	b.append_array(kind.slice(0, count))
 	return b

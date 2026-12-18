@@ -122,7 +122,8 @@ func test_fire_rune_burns_and_refreshes_without_stacking() -> void:
 	assert_eq(h.burn_dps[0], fire.status_dps)
 	assert_eq(c.projectiles.count, 0)
 	var hp_after_hit: float = h.hp[0]
-	assert_almost_eq(hp_after_hit, 100.0 - 6.0 - fire.status_dps * h.burn_t[0] * 0.0 - (fire.status_duration_s - h.burn_t[0]) * fire.status_dps, 0.2,
+	var arrow: float = archer.damage * DamageTable.new().mult(archer.attack_type, goblin.armor_type) # Pierce vs Light (D25)
+	assert_almost_eq(hp_after_hit, 100.0 - arrow - fire.status_dps * h.burn_t[0] * 0.0 - (fire.status_duration_s - h.burn_t[0]) * fire.status_dps, 0.2,
 			"hit + burn ticks so far")
 	_ticks(a, 30, runes, 20) # second arrow refreshes, doesn't stack
 	assert_lte(h.burn_t[0], fire.status_duration_s)

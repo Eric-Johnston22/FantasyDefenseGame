@@ -164,3 +164,18 @@ Entries before 2026-12-17 were reconstructed from commit history and the plan.
 - **Ask:** "this entire game should follow high fantasy / low fantasy tropes. A little grimdark is
   cool too ;)"; the element tropes of D25 accepted ("Sounds great").
 - **What:** "Tone and setting" in the game brief, a line in CLAUDE.md, decision D26. No code changed.
+
+## 2026-12-18: Stat system phase 1: attack x armor types (D25)
+- **Ask:** "start phase 1" (after the repo went to GitHub).
+- **What:** `DamageTable` (Normal / Pierce / Siege x Light / Medium / Heavy / Fortified / Hero;
+  armor = 0.06a / (1 + 0.06a)). The table is applied when a hit is pushed (melee, Charge, arrows,
+  lobs, towers, hero bolts, enemy swings, cleave, wall blows, rocks); armor when it resolves, on
+  enemies and now soldiers too (knights 3, hero 4). Data re-based as proposed: archers 5 Pierce;
+  ogre Siege 60; ram 20 and catapult 25 Siege; engines Fortified 4 / 6; skeleton Medium 1, troll
+  Heavy 2, boss Hero 5. Retired `wall_mult`, `prefers_big`, `big_damage_mult`, `Horde.is_big` and
+  flat armor.
+- **Results:** 227 tests (new `test_damage_table.gd`: every matchup in the proposal). Bots before
+  / after, 6 seeds each: everything still loses, by wave 3 (soldiers + early retreat now reach wave
+  3-4 instead of 3-5: arrows on wave 3's skeletons are weaker). The hero's Pierce bolt now
+  one-shots a goblin (9 on 8 HP).
+- **Next:** phase 2, elements (Fire / Ice / Holy x natures).

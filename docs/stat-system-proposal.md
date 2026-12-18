@@ -1,6 +1,6 @@
 # Unit stat system: proposal (D25, proposed 2026-12-18, rev 2)
 
-Status: **proposal, not built.** The idea is inspired by Warcraft 3's attack and armor types; the table, the types and the numbers are our own, sized for crowds on a phone. Decisions it would make are logged as D25 in [decisions.md](decisions.md). Once the open questions at the end are answered, it becomes a plan.
+Status: **accepted; phase 1 built 2026-12-18** (physical types, the armor table, % armor, data re-based: `data/defs/damage_table.gd`). Phases 2-6 to come. Rock splash is still flat 25 until phase 3 (soldier armor now applies to it). The idea is inspired by Warcraft 3's attack and armor types; the table, the types and the numbers are our own, sized for crowds on a phone. Decisions it would make are logged as D25 in [decisions.md](decisions.md). Once the open questions at the end are answered, it becomes a plan.
 
 **Rev 2:** the elements **Ice, Fire and Holy** replace the generic "Magic" attack type, each with fantasy-trope strengths and weaknesses. Elements care about what a creature *is* (its nature), not what it wears (its armor).
 

@@ -84,18 +84,21 @@ func _build() -> void:
 	var goblin := load(OUT + "enemies/goblin.tres") as EnemyDef
 	var skeleton := load(OUT + "enemies/skeleton.tres") as EnemyDef
 	var troll := load(OUT + "enemies/troll.tres") as EnemyDef
-	# Siege engines (D17 step 2): roofed (armor 6-9: arrows and militia chip them), wooden (Burning x15).
+	# Siege engines (D17 step 2): Fortified (D25: arrows barely scratch them, the ballista breaks them),
+	# wooden (Burning x15). Rams and catapults are Siege: x2 against the stone walls.
 	var ram := EnemyDef.new()
 	ram.id = &"battering_ram"
 	ram.display_name = "Battering Ram"
 	ram.max_hp = 700
-	ram.damage = 40
+	ram.damage = 20 # x2 vs the gate (Siege vs Fortified)
 	ram.attacks_per_sec = 0.5
 	ram.attack_range = 0.6
 	ram.speed = 1.6
 	ram.radius = 1.2
 	ram.siege = EnemyDef.Siege.RAM
-	ram.armor = 6
+	ram.attack_type = DamageTable.Attack.SIEGE
+	ram.armor_type = DamageTable.Armor.FORTIFIED
+	ram.armor = 4
 	ram.burn_mult = 15.0
 	ram.tint = Color(0.62, 0.34, 0.22)
 	ram.body = EnemyDef.Body.RAM
@@ -108,7 +111,8 @@ func _build() -> void:
 	siege_tower.speed = 1.4
 	siege_tower.radius = 1.6
 	siege_tower.siege = EnemyDef.Siege.TOWER
-	siege_tower.armor = 9
+	siege_tower.armor_type = DamageTable.Armor.FORTIFIED
+	siege_tower.armor = 6
 	siege_tower.burn_mult = 15.0
 	siege_tower.tint = Color(0.56, 0.36, 0.26)
 	siege_tower.body = EnemyDef.Body.SIEGE_TOWER
@@ -117,13 +121,15 @@ func _build() -> void:
 	catapult.id = &"catapult"
 	catapult.display_name = "Catapult"
 	catapult.max_hp = 500
-	catapult.damage = 50
+	catapult.damage = 25 # x2 vs walls (Siege vs Fortified)
 	catapult.attacks_per_sec = 0.25
 	catapult.attack_range = 22.0
 	catapult.speed = 1.5
 	catapult.radius = 1.1
 	catapult.siege = EnemyDef.Siege.CATAPULT
-	catapult.armor = 6
+	catapult.attack_type = DamageTable.Attack.SIEGE
+	catapult.armor_type = DamageTable.Armor.FORTIFIED
+	catapult.armor = 4
 	catapult.burn_mult = 15.0
 	catapult.tint = Color(0.6, 0.4, 0.28)
 	catapult.body = EnemyDef.Body.CATAPULT
@@ -141,34 +147,35 @@ func _build() -> void:
 	kobold.tint = Color(0.88, 0.55, 0.18)
 	kobold.body = EnemyDef.Body.CAPSULE
 	kobold = _save(kobold, "enemies/kobold.tres") as EnemyDef
-	# Ogres: big, slow wall-breakers (4x against stone); they fight whoever blocks them.
+	# Ogres: big, slow wall-breakers; their fists are Siege (D25): x2 on stone, x1.5 on plate, x0.5 on cloth.
 	var ogre := EnemyDef.new()
 	ogre.id = &"ogre"
 	ogre.display_name = "Ogre"
 	ogre.max_hp = 500
-	ogre.damage = 30
+	ogre.damage = 60
 	ogre.attacks_per_sec = 0.5
 	ogre.attack_range = 1.4
 	ogre.speed = 1.8
 	ogre.radius = 0.95
-	ogre.armor = 2
-	ogre.wall_mult = 4.0
+	ogre.attack_type = DamageTable.Attack.SIEGE
+	ogre.armor_type = DamageTable.Armor.HEAVY
+	ogre.armor = 3
 	ogre.tint = Color(0.5, 0.56, 0.3)
 	ogre.body = EnemyDef.Body.HULK
 	ogre = _save(ogre, "enemies/ogre.tres") as EnemyDef
 
 	var archer_tower := _tower("archer_tower", "Archer Tower", 24.0, 4.0, 10, 32.0, Color(0.55, 0.62, 0.75), 4.5)
-	# The ballista hunts big enemies (trolls, ogres, engines) first and hits them for double (D24).
+	# The ballista hunts big enemies first (D24): Siege bolts vs Heavy (trolls, ogres) and Fortified (engines) (D25).
 	var ballista := TowerDef.new()
-	ballista.prefers_big = true
-	ballista.big_damage_mult = 2.0
+	ballista.attack_type = DamageTable.Attack.SIEGE
+	ballista.prefers_armor = (1 << DamageTable.Armor.HEAVY) | (1 << DamageTable.Armor.FORTIFIED)
 	ballista = _tower("ballista", "Ballista", 34.0, 0.8, 80, 45.0, Color(0.6, 0.48, 0.32), 3.0, ballista)
 
 	var cards: Array[CardDef] = []
-	var c := _card("archer_tower", "Archer Tower", "Tower on a wall: 24 m range, fast arrows. Reaches catapults. Falls with its wall.", CardDef.Effect.TOWER, 14)
+	var c := _card("archer_tower", "Archer Tower", "Tower on a wall: 24 m range, fast arrows (Pierce: shreds goblins). Reaches catapults. Falls with its wall.", CardDef.Effect.TOWER, 14)
 	c.tower = archer_tower
 	cards.append(_save(c, "cards/archer_tower.tres") as CardDef)
-	c = _card("ballista", "Ballista", "Ballista on a wall: long range, heavy bolts. Hunts trolls, ogres and siege engines first, for double damage.", CardDef.Effect.TOWER)
+	c = _card("ballista", "Ballista", "Ballista on a wall: long range, Siege bolts. Hunts trolls, ogres and siege engines first; wasted on small fry.", CardDef.Effect.TOWER)
 	c.tower = ballista
 	cards.append(_save(c, "cards/ballista.tres") as CardDef)
 	c = _card("militia_muster", "Militia Muster", "+50 Militia now.", CardDef.Effect.ADD_UNITS, 12)

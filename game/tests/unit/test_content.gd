@@ -59,7 +59,8 @@ func test_unit_stats_match_tuning_table() -> void:
 	var a := _unit(&"archer")
 	var k := m.promotes_to
 	assert_eq([m.max_hp, m.damage, m.attack_range, m.row], [20, 4, 1.5, UnitDef.Row.FRONT])
-	assert_eq([a.max_hp, a.damage, a.attack_range, a.row, a.role], [10, 6, 12.0, UnitDef.Row.MID, UnitDef.Role.RANGED])
+	assert_eq([a.max_hp, a.damage, a.attack_range, a.row, a.role], [10, 5, 12.0, UnitDef.Row.MID, UnitDef.Role.RANGED])
+	assert_eq(a.attack_type, DamageTable.Attack.PIERCE, "re-based to 5 for Pierce: 7.5 on a Light goblin (D25)")
 	assert_eq([k.id, k.max_hp, k.damage], [&"knight", 90, 14])
 	assert_eq(m.promote_ratio, 3)
 	assert_eq([run.hero.max_hp, run.hero.damage, run.hero.attack_range], [300, 20, 3.0])

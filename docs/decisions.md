@@ -40,7 +40,7 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
 | D22 | Kobolds, ogres, catapults; engines abandoned | Trial | 2026-12-17 |
 | D23 | The player is meant to be overwhelmed | Decided | 2026-12-17 |
 | D24 | Ballista hunts big enemies; ramparts and ground are separate levels | Decided | 2026-12-18 |
-| D25 | Unit stat system: attack x armor types; elements Ice, Fire, Holy x natures | Proposed (element tropes accepted) | 2026-12-18 |
+| D25 | Unit stat system: attack x armor types; elements Ice, Fire, Holy x natures | Accepted; phase 1 built | 2026-12-18 |
 | D26 | Tone: classic high/low fantasy tropes, a little grimdark | Decided | 2026-12-18 |
 
 ---
@@ -253,6 +253,10 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
   - **Holy** smites the undead and stops skeletons reassembling (a job taken from Fire).
   - The Mage Tower idea is dropped for element cards: Frost Arrows, Blessed Blades, and optionally a Frost Tower and a Shrine.
 - **Element tropes accepted (2026-12-18):** "Sounds great."
+- **Accepted, phase 1 built (2026-12-18):** "start phase 1". The physical table, % armor and the
+  re-based numbers went in as proposed, including the deliberate changes (arrows weak against
+  skeletons, knights armored but crushed by ogres, crowds batter the gate at half strength). This
+  supersedes D24's ballista x2: the ballista is Siege and hunts Heavy and Fortified armor.
 - **Open:** which element cards, the deliberate balance changes, upgrade
   cards under D23, knights vs trolls (questions at the end of the proposal). If accepted, it supersedes D24's ballista bonus
   (the targeting stays, through `prefers_armor`).

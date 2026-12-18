@@ -17,5 +17,7 @@ countered_by = Array[int]([1])
 is_boss = true
 regen_per_sec = 65.0
 regen_suppress_s = 4.0
+armor_type = 4
+armor = 5
 tint = Color(0.4, 0.26, 0.52, 1)
 body = 3
