@@ -18,7 +18,13 @@ Living docs. Short on purpose. Process source: `.claude/skills/game-production/`
 | Engine | Godot 4.8 stable, Mobile renderer. Blender not installed (not needed until the vertical slice) |
 | Version control | None yet. First greybox task (G01) |
 
-## Open decisions (user)
+## Decisions
+
+**All decisions, open and made, live in [../decisions.md](../decisions.md)** (D1 onward, with why
+and what each replaced). The dev-cycle breadcrumbs are in [../devlog.md](../devlog.md). The table
+below is the old copy, kept until it is pruned; add new decisions only to decisions.md.
+
+### Open decisions (user), old copy
 
 | # | Decision | Needed by | Default if no answer |
 |---|---|---|---|

@@ -261,10 +261,13 @@ func _on_frame_advanced(_steps: int) -> void:
 			_phase_text(sim.director.phase), "   ".join(walls)]
 	else:
 		head = "seg %d/%d" % [sim.gates.segment_at(sim.distance) + 1, sim.gates.segment_start.size() - 1]
+	var army: String = "ARMY %d" % wb.army_count()
 	if sim.director != null:
 		head += "\n" + _vanguard_text(sim)
-	_label.text = "%s\n%s %d%s%s   Militia %d  Archers %d  Knights %d   enemies %d" % [
-		head, "VANGUARD" if sim.director != null else "ARMY", wb.army_count(), "   FIRE ARROWS" if fire != null else "", "   HERO DOWN" if cb.hero_dead else "",
+		army = "VANGUARD %d   WALLS %d  reserve %d" % [wb.field_count(), wb.posted_count(Warband.Post.WALL)
+			+ wb.posted_count(Warband.Post.ARCHER), wb.posted_count(Warband.Post.RESERVE)]
+	_label.text = "%s\n%s%s%s   Militia %d  Archers %d  Knights %d   enemies %d" % [
+		head, army, "   FIRE ARROWS" if fire != null else "", "   HERO DOWN" if cb.hero_dead else "",
 		wb.count_of(_type(&"militia")), wb.count_of(_type(&"archer")), wb.count_of(_type(&"knight")),
 		sim.horde.alive_count()]
 
@@ -275,7 +278,7 @@ func _vanguard_text(sim: GameSim) -> String:
 	var glory: String = "GLORY %d" % sim.glory + ("  (next: %s at %d)" % [nxt[1], nxt[0]] if not nxt.is_empty() else "")
 	match sim.vanguard:
 		GameSim.Vanguard.RETREATING: return glory + "   RETREATING"
-		GameSim.Vanguard.GARRISONED: return glory + "   garrison %d on the wall" % sim.garrisoned
+		GameSim.Vanguard.GARRISONED: return glory + "   %d joined the walls" % sim.garrisoned
 		GameSim.Vanguard.LOST: return glory + "   vanguard lost"
 	return glory + "   orders %d/%d" % [sim.orders_left(), sim.config.vanguard_orders]
 
@@ -288,6 +291,16 @@ func _restart() -> void:
 			if _driver.sim.warband.types[t].is_hero:
 				_crowd.set_lift(t, FortressPresenter.keep_wall_height())
 	_horde_view.setup(_driver.sim.horde, Horde.DIE_TIME)
+	_crowd.lift_fn = Callable()
+	_horde_view.lift_fn = Callable()
+	if _driver.sim.fortress != null: # siege: figures on the wall walk stand on it; climbers climb
+		var sim := _driver.sim
+		_crowd.lift_fn = func(i: int, p: Vector2) -> float:
+			return 0.0 if sim.warband.types[sim.warband.type_idx[i]].is_hero else _fortress.walk_lift(p.x, p.y)
+		_horde_view.lift_fn = func(i: int, p: Vector2) -> float:
+			if sim.horde.climb_t[i] > 0.0 and not sim.fortress.fallen():
+				return FortressPresenter.wall_height(sim.fortress.ring) * sim.horde.climb_t[i] / sim.config.climb_time_s
+			return _fortress.walk_lift(p.x, p.y)
 	_arrows.setup(_driver.sim.combat.projectiles)
 	_camera.reset_view()
 	_gates.setup(_driver.sim)
@@ -368,7 +381,7 @@ func _show_events(events: Array[Dictionary]) -> void:
 				_popup.add_theme_color_override("font_color", Color(1.0, 0.7, 0.5))
 				_flash_popup()
 			&"garrisoned":
-				_popup.text = "%d soldiers garrison the wall\nArchers man the walls, the rest shore them up" % int(e["n"])
+				_popup.text = "%d soldiers join the walls\nArchers to the companies, the rest to the reserve" % int(e["n"])
 				_popup.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0))
 				_flash_popup()
 			&"vanguard_lost":

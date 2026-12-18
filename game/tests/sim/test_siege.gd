@@ -239,7 +239,8 @@ func _width_of(sim: GameSim, t: int) -> float:
 	var lo: float = INF
 	var hi: float = -INF
 	for i in sim.warband.count:
-		if sim.warband.ustate[i] == Warband.UState.ALIVE and sim.warband.type_idx[i] == t:
+		if sim.warband.ustate[i] == Warband.UState.ALIVE and sim.warband.type_idx[i] == t \
+				and sim.warband.post[i] == Warband.Post.FIELD:
 			lo = minf(lo, sim.warband.slot[i].x)
 			hi = maxf(hi, sim.warband.slot[i].x)
 	return hi - lo
@@ -248,7 +249,7 @@ func _width_of(sim: GameSim, t: int) -> float:
 func test_the_line_widens_as_the_army_grows_until_it_fills_the_road() -> void:
 	var sim := GameSim.new(5, run)
 	var militia := sim.warband.type_index(load("res://data/units/militia.tres"))
-	var n0: int = sim.warband.count_of(militia)
+	var n0: int = sim.run.starting_units[load("res://data/units/militia.tres") as UnitDef]
 	var w0: float = _width_of(sim, militia)
 	var d0: float = sim.warband.formation_depth
 	assert_almost_eq(w0, (ceilf(n0 / float(cfg.siege_line_rows)) - 1.0) * cfg.formation_spacing, 0.5,
@@ -279,7 +280,7 @@ func test_the_back_rank_stands_just_in_front_of_the_wall() -> void:
 	var w := sim.warband
 	var back: float = -INF
 	for i in w.count:
-		if w.ustate[i] == Warband.UState.ALIVE and not w.types[w.type_idx[i]].is_hero:
+		if w.ustate[i] == Warband.UState.ALIVE and not w.types[w.type_idx[i]].is_hero and w.post[i] == Warband.Post.FIELD:
 			back = maxf(back, w.pos[i].y)
 	assert_lt(back, sim.fortress.standing_z())
 	assert_gt(back, sim.fortress.standing_z() - cfg.army_wall_gap - 1.5)
@@ -339,7 +340,7 @@ func test_holding_a_wave_earns_glory_and_its_bonus() -> void:
 func test_no_glory_once_the_vanguard_has_fallen() -> void:
 	var sim := GameSim.new(5, run)
 	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
-	sim.warband.remove_units(1000)
+	sim.warband.remove_units(1000, -1, true)
 	for i in 20:
 		sim.step(_cmd(sim))
 	assert_eq(sim.vanguard, GameSim.Vanguard.LOST)
@@ -348,26 +349,27 @@ func test_no_glory_once_the_vanguard_has_fallen() -> void:
 	assert_eq(sim.glory, 0)
 
 
-func test_the_retreat_garrisons_the_wall_and_ends_brace_and_charge() -> void:
+func test_the_retreat_joins_the_wall_defence_and_ends_brace_and_charge() -> void:
 	var sim := GameSim.new(5, run)
 	_force_offer(sim, &"archer_tower")
 	sim.step(_cmd(sim, 0, InputCommand.build_value(0, 1))) # outer gatehouse
-	var n: int = sim.warband.army_count()
-	var archer_t: int = sim.warband.type_index(load("res://data/units/archer.tres"))
-	var militia_t: int = sim.warband.type_index(load("res://data/units/militia.tres"))
-	var archers: int = sim.warband.count_of(archer_t)
-	var militia: int = sim.warband.count_of(militia_t)
-	var hp0: float = sim.fortress.hp[0]
+	var w := sim.warband
+	var n: int = w.field_count()
+	var archer_t: int = w.type_index(load("res://data/units/archer.tres"))
+	var field_archers: int = 0
+	for i in w.count:
+		if w.ustate[i] == Warband.UState.ALIVE and w.post[i] == Warband.Post.FIELD and w.type_idx[i] == archer_t:
+			field_archers += 1
+	var archers0: int = w.posted_count(Warband.Post.ARCHER)
+	var reserve0: int = w.posted_count(Warband.Post.RESERVE)
 	sim.step(InputCommand.make(sim.tick, 0, InputCommand.ABILITY_RETREAT))
 	assert_eq(sim.vanguard, GameSim.Vanguard.RETREATING)
 	_run_until(sim, func() -> bool: return sim.vanguard != GameSim.Vanguard.RETREATING, 20.0, true)
 	assert_eq(sim.vanguard, GameSim.Vanguard.GARRISONED)
-	assert_eq(sim.warband.army_count(), 0, "everyone is off the field")
+	assert_eq(w.field_count(), 0, "everyone is off the field")
 	assert_eq(sim.garrisoned, n, "nobody was in a fight: all of them made it")
-	assert_eq(sim.fortress.garrison[0], n)
-	assert_eq(sim.fortress.archers_on_wall(), archers, "archers man the wall walk")
-	assert_almost_eq(sim.fortress.hp[0], hp0 + militia * sim.warband.types[militia_t].max_hp * cfg.garrison_hp_per_unit_hp, 0.01,
-		"the militia shore the wall up")
+	assert_eq(w.posted_count(Warband.Post.ARCHER), archers0 + field_archers, "archers join the companies")
+	assert_eq(w.posted_count(Warband.Post.RESERVE), reserve0 + n - field_archers, "the rest join the reserve")
 	assert_true(sim.warband.hero_alive(), "the hero stays on the keep")
 	sim.step(InputCommand.make(sim.tick, 0, InputCommand.ABILITY_BRACE))
 	sim.step(InputCommand.make(sim.tick, 0, InputCommand.ABILITY_CHARGE))
@@ -375,9 +377,6 @@ func test_the_retreat_garrisons_the_wall_and_ends_brace_and_charge() -> void:
 	assert_eq(sim.combat.charges, 0, "so does Charge")
 	sim.step(InputCommand.make(sim.tick, 0, InputCommand.ABILITY_VOLLEY))
 	assert_eq(sim.combat.volleys, 1, "Volley stays: towers")
-	_run_until(sim, func() -> bool: return sim.director.phase == WaveDirector.Phase.FIGHT, 5.0)
-	_run_until(sim, func() -> bool: return sim.fortress.garrison_shots > 0, 30.0)
-	assert_gt(sim.fortress.garrison_shots, 0, "the garrison shoots from the wall when the horde comes")
 
 
 func test_retreat_in_the_draft_takes_soldier_cards_off_the_offer() -> void:
@@ -397,6 +396,156 @@ func test_a_retreat_happens_once() -> void:
 	for i in 60:
 		sim.step(_cmd(sim))
 	assert_eq(sim.garrisoned, g)
+
+
+# --- Wall defence (G13i) -------------------------------------------------------------------------
+
+func _z0(sim: GameSim) -> float:
+	return sim.fortress.standing_z()
+
+
+func _z1(sim: GameSim) -> float:
+	return sim.fortress.standing_z() + Fortress.WALL_DEPTH
+
+
+## Holds enemy `e` at `at` (test targets that don't walk).
+func _pin(sim: GameSim, e: int, at: Vector2) -> void:
+	sim.horde.pos[e] = at
+	sim.horde.prev[e] = at
+	sim.horde.vel[e] = Vector2.ZERO
+
+
+## Only the hero is left (the vanguard and the defenders are gone).
+func _clear_soldiers(sim: GameSim) -> void:
+	var w := sim.warband
+	for i in w.count:
+		if not w.types[w.type_idx[i]].is_hero:
+			w.kill(i)
+	for i in 30:
+		sim.step(_cmd(sim))
+
+
+func _goblins(sim: GameSim, n: int, at: Vector2, awake: bool = true) -> void:
+	var grp: int = sim.director.alloc_group()
+	var t: int = sim.horde.type_index(load("res://data/enemies/goblin.tres"))
+	for k in n:
+		sim.horde.spawn(t, at + Vector2(0.5 * (k % 4), 0.5 * (k / 4)), grp)
+	sim.horde.group_awake[grp] = 1 if awake else 0
+
+
+func test_every_section_starts_with_a_company_and_the_reserve_guards_the_gate() -> void:
+	var sim := GameSim.new(5, run)
+	var w := sim.warband
+	assert_eq(w.posted_count(Warband.Post.WALL), 3 * cfg.company_melee)
+	assert_eq(w.posted_count(Warband.Post.ARCHER), 3 * cfg.company_archers)
+	assert_eq(w.posted_count(Warband.Post.RESERVE), cfg.courtyard_reserve)
+	for i in w.count:
+		if w.post[i] == Warband.Post.WALL or w.post[i] == Warband.Post.ARCHER:
+			var span: Vector2 = sim.defense.section_span(w.post_sec[i])
+			assert_between(w.post_pos[i].x, span.x, span.y, "in its section")
+			assert_between(w.post_pos[i].y, _z0(sim), _z1(sim), "on the walk (nobody climbs yet)")
+		elif w.post[i] == Warband.Post.RESERVE:
+			assert_gt(w.post_pos[i].y, _z1(sim), "in the courtyard")
+			assert_lt(absf(w.post_pos[i].x), 3.0, "behind the gate")
+	assert_eq(sim.defense.assigned[WallDefense.GATE], cfg.courtyard_reserve)
+
+
+func test_climbers_scale_the_wall_instead_of_battering_it() -> void:
+	var sim := GameSim.new(5, run)
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
+	_clear_soldiers(sim)
+	var hp0: float = sim.fortress.hp[0]
+	_goblins(sim, 4, Vector2(-6.0, _z0(sim) - 1.5))
+	var end: int = sim.tick + int((cfg.climb_time_s + 1.5) / DT)
+	while sim.tick < end and sim.horde.climbed == 0:
+		sim.step(_cmd(sim, 0, InputCommand.READY if sim.director.phase == WaveDirector.Phase.PREP else InputCommand.NO_BUILD))
+	assert_gt(sim.horde.climbed, 0, "up the ladders")
+	assert_eq(sim.defense.scaled[0], 1, "the left section is being scaled")
+	assert_eq(sim.fortress.hp[0], hp0, "climbers don't batter the wall")
+
+
+func test_archers_drop_into_the_courtyard_when_their_section_is_scaled() -> void:
+	var sim := GameSim.new(5, run)
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0)))
+	_goblins(sim, 6, Vector2(-6.0, _z0(sim) - 1.0))
+	for i in int(1.0 / DT):
+		sim.step(_cmd(sim))
+	var w := sim.warband
+	for i in w.count:
+		if w.ustate[i] == Warband.UState.ALIVE and w.post[i] == Warband.Post.ARCHER:
+			if w.post_sec[i] == 0:
+				assert_gt(w.post_pos[i].y, _z1(sim), "scaled: archers in the courtyard")
+			else:
+				assert_lt(w.post_pos[i].y, _z1(sim), "the other sections keep their archers on the walk")
+
+
+func _lone_courtyard_archer(sim: GameSim) -> void:
+	_clear_soldiers(sim)
+	var t: int = sim.warband.type_index(load("res://data/units/archer.tres"))
+	sim.warband.spawn_posted(t, Vector2(0.0, _z1(sim) + 1.8), Warband.Post.RESERVE)
+
+
+func test_courtyard_archers_cannot_reach_the_foot_of_the_wall() -> void:
+	var sim := GameSim.new(5, run) # stays in the draft: no towers, no wave
+	_lone_courtyard_archer(sim)
+	var at := Vector2(0.0, _z0(sim) - cfg.indirect_dead_zone + 1.5)
+	_goblins(sim, 1, at, false)
+	for i in int(3.0 / DT):
+		_pin(sim, 0, at)
+		sim.step(_cmd(sim))
+	assert_eq(sim.combat.lobs, 0, "inside the dead zone: out of the line of fire")
+	assert_eq(sim.combat.projectiles.fired, 0)
+
+
+func test_courtyard_archers_lob_over_the_wall_and_sometimes_miss() -> void:
+	var sim := GameSim.new(5, run) # stays in the draft: no towers, no wave
+	_lone_courtyard_archer(sim)
+	var at := Vector2(0.0, _z0(sim) - cfg.indirect_dead_zone - 4.0)
+	_goblins(sim, 1, at, false)
+	for i in int(40.0 / DT):
+		sim.horde.hp[0] = 1e6 # a target that never dies, and never moves
+		_pin(sim, 0, at)
+		sim.step(_cmd(sim))
+	var c := sim.combat
+	assert_gt(c.lobs, 20, "indirect fire over the wall")
+	var miss_rate: float = float(c.lob_misses) / c.lobs
+	assert_between(miss_rate, (1.0 - cfg.indirect_hit_chance) - 0.2, (1.0 - cfg.indirect_hit_chance) + 0.2)
+	assert_lt(c.projectiles.lob_hits, c.lobs, "not every arrow lands on it")
+	assert_gt(c.projectiles.lob_hits, 0)
+
+
+func test_the_reserve_plugs_the_breaches() -> void:
+	var sim := GameSim.new(5, run) # stays in the draft: no wave
+	var w := sim.warband
+	for i in w.count: # the left and right companies are gone
+		if w.post[i] == Warband.Post.WALL and w.post_sec[i] != 1:
+			w.kill(i)
+	for i in 20:
+		sim.step(_cmd(sim))
+	_goblins(sim, 4, Vector2(-7.0, _z0(sim) + 0.7))
+	_goblins(sim, 4, Vector2(5.0, _z0(sim) + 0.7))
+	var spots: PackedVector2Array = sim.horde.pos.slice(0, 8)
+	for i in int(1.0 / DT):
+		for e in 8:
+			_pin(sim, e, spots[e]) # they stand on the walk, and don't go down
+			sim.horde.hp[e] = 1e6
+		sim.step(_cmd(sim))
+	var d := sim.defense
+	assert_gt(d.assigned[0], 0, "some go left")
+	assert_gt(d.assigned[2], 0, "some go right")
+	assert_eq(d.assigned[1], 0, "the gate company holds its own walk")
+	assert_gt(d.breach_calls, 0)
+
+
+func test_enemies_that_get_inside_batter_the_gate() -> void:
+	var sim := GameSim.new(5, run)
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0, 99)))
+	_clear_soldiers(sim)
+	var hp0: float = sim.fortress.hp[0]
+	_goblins(sim, 4, Vector2(-5.0, _z1(sim) + 2.0))
+	for i in int(6.0 / DT):
+		sim.step(_cmd(sim, 0, InputCommand.READY if sim.director.phase == WaveDirector.Phase.PREP else InputCommand.NO_BUILD))
+	assert_lt(sim.fortress.hp[0], hp0, "nobody guards the gate: they open it from inside")
 
 
 # --- Abilities -----------------------------------------------------------------------------------
@@ -535,6 +684,9 @@ func test_losing_the_keep_ends_the_siege() -> void:
 	sim.fortress.damage(1e6)
 	sim.fortress.damage(1e6)
 	sim.fortress.hp[2] = 1.0
+	for i in sim.warband.count: # nobody left to hold the gate
+		if not sim.warband.types[sim.warband.type_idx[i]].is_hero:
+			sim.warband.kill(i)
 	_run_until(sim, func() -> bool: return sim.director.phase == WaveDirector.Phase.LOST, 60.0)
 	assert_eq(sim.director.phase, WaveDirector.Phase.LOST)
 	var t: int = sim.tick

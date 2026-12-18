@@ -43,14 +43,39 @@ before the real siege of the walls?
   damage), 3 (walls +20% HP), 5 (the hero is empowered: 2x damage). HUD: "GLORY 2 (next: walls
   +20% at 3)   orders 1/3".
 - **Sound the Retreat** (once; tap twice, key G): the vanguard stops fighting and walks back
-  through the gate. Each soldier who gets behind the standing wall **garrisons** it: archers shoot
-  from the wall walk (their range + 4 m), the rest shore the wall up (+0.75 x their max HP: a
-  Knight counts about 4 Militia). The garrison stands on the wall walk and falls with the wall.
+  through the gate. Each soldier who gets behind the standing wall **joins the wall's defence**
+  (D17): archers go to the company with the fewest archers, everyone else to the courtyard reserve.
 - Once the vanguard is gone (retreated or wiped out) the siege is towers, walls and, at the keep,
   the hero. **Brace and Charge are the vanguard's** and go dark; Volley stays (towers, garrison).
 - Bots, 6 seeds, no abilities: soldiers first 2/6 (vanguard holds to wave 5), towers first 4/6,
   retreat after wave 2: 3/6, after wave 3: 1/6, after wave 4: 4/6, first card 0/6. No strategy
   dominates; the difficulty pass comes after the wall-defence redesign.
+
+## Wall defence (decided 2026-12-17, D17, G13i, step 1 of 3)
+Each wall is three **sections** (left, gate, right: thirds of the road). The wall is real ground:
+**zones** field (outside), walk (on the wall, 1.4 m deep) and courtyard (behind it); soldiers and
+enemies only fight inside one zone.
+- **Companies:** every section starts with 3 melee on the walk and 2 archers (`company_melee`,
+  `company_archers`); the **courtyard reserve** (4, `courtyard_reserve`) stands behind the gate.
+  All are real soldiers (`Warband.Post` WALL / ARCHER / RESERVE), killed like anyone else. When a
+  wall falls the survivors fall back with the line to the next one.
+- **Ladders:** goblins and skeletons (`EnemyDef.climbs`) climb at the foot of the wall for 1.5 s
+  (`climb_time_s`), step onto the walk, fight whoever holds it, then drop into the courtyard and
+  make for the gate, which they open from inside (they damage the wall there). Climbers don't
+  batter the wall from outside; everyone else does.
+- **Scaled sections:** while anyone climbs or stands on a section's walk (and for 2 s after,
+  `scaled_hold_s`) its archers drop into the courtyard and its melee hold the walk.
+- **Archers:** on the walk they shoot straight (range + 4 m). In the courtyard they shoot direct at
+  enemies inside, or **lob over the wall**: range + 10 m, 60% land on target (a miss lands 2-3.5 m
+  off and hits whoever is there), and **nothing closer than 5 m to the wall's foot** (the dead zone:
+  the wall is in the way). Lobs fly a high arc.
+- **Reserve:** guards the gate by default. Every 0.5 s it is split across the **breaches**: each
+  section needs (enemies on its walk beyond what its company holds) + (enemies inside behind it),
+  largest remainder first. It goes up onto the walk if the company is outnumbered, otherwise it
+  meets them in the courtyard.
+- Bots, 6 seeds: every strategy wins 5-6/6 (too easy: walk archers shred the open approach, and
+  climbers die on the walk). Difficulty waits for steps 2 (ram on the gate, siege towers) and 3
+  (catapults, ogres, grappling hooks).
 
 ## Autochess combat (decided 2026-12-17, D14)
 The fight runs itself; the player's skill is the **setup** and the **timing**.
@@ -116,8 +141,8 @@ Masons first 2/6, the first card offered 2/6. Retune after the next playtest.
 | 6 | 3 trolls (M), 45 goblins (L, +4 s), 45 goblins (R, +8 s) |
 
 ## Next (not in v1)
-- **Siege engines (D):** rams (huge wall damage, knights / Charge stop them), ladders (skip the
-  wall unless archers or Charge knock them down), siege towers (Fire), catapults (hit walls from
-  range, the hero has to shoot them). Each one needs its counter in the card pool.
+- **Siege engines (D17 steps 2-3):** battering ram (gate only), siege towers (a wide bridge onto
+  the walk), then catapults (hit walls from range), ogres, grappling hooks. Each one needs its
+  counter in the card pool. Ladders are in (step 1).
 - Tower upgrades (pick the same card again), traps (spike pit, burning oil), wall repair between
   waves, Meteor, boss wave (Troll Chieftain), meta unlocks of card types and keep styles.

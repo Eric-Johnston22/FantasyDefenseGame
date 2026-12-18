@@ -1,0 +1,152 @@
+# Decision record
+
+Every design, production and tech decision for this project, open or made, in one place. Newest
+IDs at the bottom. A decision is never deleted: when it changes, mark it **Superseded by Dn** and
+add the new one. The "why" keeps the user's own words where they gave them.
+
+**How to add one:** next free ID; date; status (Open / Default applies / Decided / Trial /
+Superseded / Parked); the question; the decision; why; alternatives weighed; what it changed
+(docs, commits). Log the step in [devlog.md](devlog.md) too.
+
+Status key: **Decided** (in force), **Trial** (in force, to be confirmed by playtests),
+**Superseded** (replaced, kept for history), **Parked** (belongs to a mode we set aside),
+**Open** (needs the user; the default applies meanwhile).
+
+## Index
+
+| ID | Question | Status | Date |
+|---|---|---|---|
+| D1 | Hours per week | Default applies: 12 h | 2026-12-13 |
+| D2 | Project goals v1 | Default applies: draft stands | 2026-12-13 |
+| D3 | Android test phone | Open (deferred to M3) | 2026-12-13 |
+| D4 | When the boon comes (runner) | Parked | 2026-12-13 |
+| D5 | Troll Chieftain's role | Default applies: greybox-only | 2026-12-13 |
+| D6 | Lanes in the runner | Parked (runner) | 2026-12-13 |
+| D7 | Loss condition (runner) | Superseded by D13 | 2026-12-13 |
+| D8 | Playtester thank-you budget | Default applies: thanks + credit | 2026-12-13 |
+| D9 | Remote git host | Decided: local repo only | 2026-12-13 |
+| D10 | "Commercially OK", launch scope | Open (by M3) | 2026-12-13 |
+| D11 | Runner or defense | Superseded by D13 | 2026-12-13 |
+| D12 | What the player does besides steering | Superseded by D13/D14 (Brace, Charge kept) | 2026-12-14 |
+| D13 | Core loop: gates or a siege | Trial | 2026-12-16 |
+| D14 | How hands-on the siege fight is | Trial (lanes part superseded by D15) | 2026-12-17 |
+| D15 | Lanes in the siege | Decided | 2026-12-17 |
+| D16 | Towers on walls; the vanguard | Decided | 2026-12-17 |
+| D17 | How the walls are defended | Trial | 2026-12-17 |
+| D18 | Art style: pixel art or stylized 3D | Open | 2026-12-16 |
+| D19 | Keep a decision record and a devlog | Decided | 2026-12-17 |
+
+---
+
+## D1 Hours per week
+- **Status:** Default applies (12 h/week). **Date:** 2026-12-13.
+- **Decision:** plan on 12 h/week of the user's own time (~10 focus h); rescale milestones if it changes.
+
+## D2 Project goals v1
+- **Status:** Default applies (draft stands). See `production/project-goals.md`.
+
+## D3 Android test phone
+- **Status:** Open. Device spike deferred to M3; risk R1 stays red until a mid-range phone is tested.
+
+## D4 Boon timing (runner)
+- **Status:** Parked with the runner (D13). Default was: boon after segment 2.
+
+## D5 Troll Chieftain
+- **Status:** Default applies: greybox-only, not a realm-1 mini-boss.
+
+## D6 Lanes in the runner
+- **Status:** Parked (runner). **Decided 2026-12-13:** 3 lanes (gates left and right, horde in the middle).
+
+## D7 Loss condition (runner)
+- **Status:** Superseded by D13 (siege: lose = the keep falls). Was: army = 0 loses; hero death alone doesn't.
+
+## D8 Playtester thank-you budget
+- **Status:** Default applies: thanks and credit only.
+
+## D9 Remote git host
+- **Status:** Decided: local repository only, no pushes.
+
+## D10 "Commercially OK" and launch scope
+- **Status:** Open, needed by M3 (Tier 1 vs lean launch).
+
+## D11 Runner or defense
+- **Status:** Superseded by D13. **Date:** 2026-12-13 (first self-playtest).
+- **Decision:** defense. The army holds a line in front of its keep and only shifts sideways; gates
+  slide in down the side lanes, waves march down the middle. No clash brake, nothing to outrun.
+- **Commit:** 6a0939c.
+
+## D12 What the player does besides steering
+- **Status:** Superseded by D13/D14; Brace and Charge live on as siege abilities. **Date:** 2026-12-14.
+- **Decision:** the hero is the gun (auto-fire down its lane), gates grow when the hero shoots them,
+  melee Brace (hold) / Charge (tap) buttons.
+- **Commit:** 619bebc.
+
+## D13 Core loop: gates or a siege
+- **Status:** Trial. **Date:** 2026-12-16.
+- **Question:** the runner/defense hybrid wasn't fun enough; what is the core loop?
+- **Decision:** a siege roguelite. Waves come at a keep with three wall rings (fall back when one
+  breaks; lose = the keep falls); between waves draft 1 of 3 cards (towers, soldiers, runes,
+  masons). Gates are parked; the runner run stays in the repo.
+- **Why:** the user picked the recommended options: "I love your recs. Let's try it. we can always
+  change it later. A+C+D".
+- **Alternatives:** keep tuning the gate runner; a lane-blocker defense without the draft.
+- **Docs/commits:** `siege-design.md`; dd1b023, playtest follow-up 82f18b5 ("Enemy hordes should be
+  bigger... have the hero unit at the final tier").
+
+## D14 How hands-on the siege fight is
+- **Status:** Trial; its lane squads were superseded by D15. **Date:** 2026-12-17.
+- **Decision:** autochess. The fight runs itself; the player taps Brace / Volley / Charge on
+  cooldowns. The hero holds fire until the horde breaks through to the keep.
+- **Why:** "The hero shouldnt auto fire until the horde has broken through to the final keep...
+  let's have this be kind of an autochess type combat, with a few abilities that are activated".
+- **Commit:** abff245.
+
+## D15 Lanes in the siege
+- **Status:** Decided. **Date:** 2026-12-17.
+- **Decision:** one wide road, no lanes or squads. The army's line widens with its size until it
+  fills the road, then deepens.
+- **Why:** "We should do away with multiple lanes. One large one. The bigger your army is the more
+  it spreads out to fill the width of the lane."
+- **Commit:** 444ceb2.
+
+## D16 Towers on the walls; the vanguard
+- **Status:** Decided. **Date:** 2026-12-17.
+- **Decision:** towers stand on the walls (left, gatehouse, right; they fall with their wall); walls
+  16 m apart. The army outside the outer wall is the **vanguard**: 3 reinforcement orders per run,
+  Glory for each wave it holds (bonuses at 1/3/5), and a one-time Sound the Retreat.
+- **Why:** "the defensive upgrades like ballista etc. should have to be placed on the walls...
+  the vanguard units have a big restriction (as if you are meant to lose the vanguard)"; agreed
+  "retreat and glory thresholds sound good".
+- **Alternatives:** Glory as a spendable currency (not chosen: thresholds read more clearly).
+- **Commits:** 557d34b (walls), 135b043 (vanguard).
+
+## D17 How the walls are defended
+- **Status:** Trial (step 1 of 3 built). **Date:** 2026-12-17.
+- **Decision:** every wall has three sections, each with a company (melee on the walk, archers).
+  While nobody scales a section its archers shoot from the walk; when ladders go up they drop into
+  the courtyard and shoot indirect (longer reach, 60% on target, a 5 m dead zone at the wall's
+  foot) while the melee hold the walk. Climbers that get over head for the gate from inside. The
+  courtyard reserve guards the gate and splits across breaches by how many come through each. The
+  retreat now sends the vanguard's archers to the companies and the rest to the reserve (replaces
+  D16's abstract garrison).
+- **Why:** "when the walls are being scaled, the archers retreat to the courtyard and the soldiers
+  defend the walls... indirect fire would mean an area close to the walls would be out of the line
+  of fire"; "Soldiers within the courtyard will be default guard the gate... plug the gaps
+  automatically."
+- **Next steps (agreed order):** 2) battering ram (gate only) and siege towers; 3) catapults,
+  ogres, grappling hooks, then the difficulty pass.
+- **Known issue:** too easy now (bots win 5-6/6); tuning waits for the siege engines.
+
+## D18 Art style: pixel art or stylized 3D
+- **Status:** Open. **Date:** 2026-12-16.
+- **Research so far:** no rigorous survey exists. Stylized art dominates mobile; 3D and 2D are
+  roughly even among 2024's top new games; cartoon dominates US casual top-grossing; some pixel hits
+  exist. Developers caution against pixel art by default.
+- **Recommendation:** don't decide yet; later a cheap "pixelated 3D" look spike, plus an ad or poll test.
+
+## D19 Keep a decision record and a devlog
+- **Status:** Decided. **Date:** 2026-12-17.
+- **Decision:** this file is the single record of decisions; [devlog.md](devlog.md) leaves a dated
+  breadcrumb for every working step (what changed, why, results, commit).
+- **Why:** "We should keep a doc record of all decisions. also documenting the development process,
+  as breadcrumbs through the dev cycle of this project".

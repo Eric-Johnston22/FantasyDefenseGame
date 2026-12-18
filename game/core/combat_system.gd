@@ -77,6 +77,21 @@ var hero_aims: bool = false
 var charge_requested: bool = false
 ## Siege: the vanguard is withdrawing (Sound the Retreat): nobody steps out of the line to fight.
 var retreating: bool = false
+## Siege wall zones (WallDefense): the standing wall's walk is z0..z1; in front is the field, behind
+## it the courtyard. Melee, contacts and targeting only happen within one zone; archers in the
+## courtyard shoot over the wall (indirect). INF = runner: everything is field.
+const Z_FIELD: int = 2
+const Z_WALL: int = 4
+const Z_COURT: int = 8
+const Z_ALL: int = Z_FIELD | Z_WALL | Z_COURT
+var wall_z0: float = INF
+var wall_z1: float = INF
+var gate_inside := Vector2(0.0, INF)
+var _hflags := PackedByteArray()
+var _uflags := PackedByteArray()
+## Stats: indirect shots, and how many were thrown wide on purpose (misses).
+var lobs: int = 0
+var lob_misses: int = 0
 ## Siege Glory bonuses.
 var tower_damage_mult: float = 1.0
 var hero_damage_mult: float = 1.0
@@ -111,8 +126,14 @@ func step(tick: int, now: float, w: Warband, h: Horde, anchor: Vector2, runes: A
 	_tick_abilities(tick, w, fortress)
 	# 4. Grids over a window that scrolls with the hero.
 	var origin := Vector2(-config.lane_half_width - 2.0, anchor.y - WINDOW_AHEAD)
-	horde_grid.rebuild(origin, h.pos, h.ustate, h.flags, h.count)
-	unit_grid.rebuild(origin, w.pos, w.ustate, PackedByteArray(), w.count)
+	_hflags.resize(h.count)
+	for e in h.count:
+		_hflags[e] = h.flags[e] | zone_of(h.pos[e].y)
+	_uflags.resize(w.count)
+	for i in w.count:
+		_uflags[i] = zone_of(w.pos[i].y)
+	horde_grid.rebuild(origin, h.pos, h.ustate, _hflags, h.count)
+	unit_grid.rebuild(origin, w.pos, w.ustate, _uflags, w.count)
 	# 5. Contacts.
 	_unit_contacts(w, h)
 	_enemy_separation(h)
@@ -136,7 +157,6 @@ func step(tick: int, now: float, w: Warband, h: Horde, anchor: Vector2, runes: A
 	wall_hits_this_tick = 0.0
 	if fortress != null:
 		_towers(tick, h, fortress)
-		_wall_archers(h, fortress)
 		_enemy_wall_hits(tick, w, h, fortress)
 	_set_engagement(w, h, anchor)
 	# 8. Statuses.
@@ -156,7 +176,7 @@ func _unit_contacts(w: Warband, h: Horde) -> void:
 		var ur: float = w.types[w.type_idx[i]].radius
 		var um: float = ur * ur
 		var p: Vector2 = w.pos[i]
-		var n: int = horde_grid.query_radius(p, ur + h.max_radius, _scratch, Horde.FLAG_FLYING)
+		var n: int = horde_grid.query_radius(p, ur + h.max_radius, _scratch, Horde.FLAG_FLYING | _others(p.y))
 		for k in n:
 			var e: int = _scratch[k]
 			var rsum: float = ur + h.radius[e]
@@ -178,7 +198,7 @@ func _enemy_separation(h: Horde) -> void:
 	for i in h.count:
 		if h.ustate[i] != Horde.UState.ALIVE or (h.flags[i] & Horde.FLAG_FLYING):
 			continue
-		var n: int = horde_grid.query_radius(h.pos[i], h.radius[i] + h.max_radius, _scratch, Horde.FLAG_FLYING)
+		var n: int = horde_grid.query_radius(h.pos[i], h.radius[i] + h.max_radius, _scratch, Horde.FLAG_FLYING | _others(h.pos[i].y))
 		for k in n:
 			var j: int = _scratch[k]
 			if j <= i:
@@ -194,6 +214,19 @@ func _enemy_separation(h: Horde) -> void:
 			var share_i: float = h.mass[j] / (h.mass[i] + h.mass[j])
 			h.pos[i] = h.pos[i] + nrm * overlap * share_i
 			h.pos[j] = h.pos[j] - nrm * overlap * (1.0 - share_i)
+
+
+## Zone bit of a point at depth z (Z_FIELD in front of the standing wall, Z_WALL on its walk,
+## Z_COURT behind it).
+func zone_of(z: float) -> int:
+	if wall_z0 == INF or z < wall_z0:
+		return Z_FIELD
+	return Z_WALL if z <= wall_z1 else Z_COURT
+
+
+## Grid reject mask that keeps only the zone of depth z.
+func _others(z: float) -> int:
+	return Z_ALL & ~zone_of(z)
 
 
 static func _period(attacks_per_sec: float) -> int:
@@ -214,7 +247,7 @@ func _target_units(tick: int, w: Warband, h: Horde) -> void:
 			var keep: float = u.attack_range + u.radius + h.radius[t] + KEEP_SLACK
 			if (h.pos[t] - w.pos[i]).length_squared() <= keep * keep:
 				continue # in reach: stay on it (no flicker)
-		var reject: int = 0 if u.can_hit_air else Horde.FLAG_FLYING
+		var reject: int = (0 if u.can_hit_air else Horde.FLAG_FLYING) | _others(w.pos[i].y)
 		var e: int = horde_grid.nearest(w.pos[i], u.attack_range + u.radius + h.max_radius + UNIT_ACQUIRE_EXTRA, reject)
 		var new_id: int = h.ids[e] if e >= 0 else 0
 		if e >= 0 and new_id != w.target_id[i]:
@@ -234,7 +267,9 @@ func _target_enemies(tick: int, w: Warband, h: Horde) -> void:
 			var keep: float = def.attack_range + h.radius[e] + w.types[w.type_idx[t]].radius + KEEP_SLACK
 			if (w.pos[t] - h.pos[e]).length_squared() <= keep * keep:
 				continue
-		var u: int = unit_grid.nearest(h.pos[e], enemy_acquire)
+		if h.climb_t[e] > 0.0:
+			continue # on a ladder: climbing, not fighting
+		var u: int = unit_grid.nearest(h.pos[e], enemy_acquire, _others(h.pos[e].y))
 		var new_id: int = w.ids[u] if u >= 0 else 0
 		if u >= 0 and new_id != h.target_id[e]:
 			h.next_attack_tick[e] = maxi(h.next_attack_tick[e], tick + h.ids[e] % _period(def.attacks_per_sec))
@@ -256,7 +291,7 @@ func _unit_swings(tick: int, w: Warband, h: Horde) -> void:
 		var reach: float = u.attack_range + u.radius + h.radius[t]
 		if (h.pos[t] - w.pos[i]).length_squared() > reach * reach:
 			continue
-		var dmg: float = u.damage * (config.brace_damage_dealt if _braced(u) else 1.0)
+		var dmg: float = u.damage * (config.brace_damage_dealt if _braced(w, i) else 1.0)
 		var rune: RuneDef = _runes[u.role]
 		if rune != null:
 			horde_dq.push(t, h.ids[t], dmg, rune.element, DamageQueue.SRC_MELEE, rune.status_dps, rune.status_duration_s)
@@ -287,7 +322,7 @@ func _enemy_swings(tick: int, w: Warband, h: Horde) -> void:
 ## target (a troll's club sweeps through the clump: the reason not to bunch Militia up).
 func _cleave(t: int, def: EnemyDef, w: Warband) -> void:
 	var extra: int = def.cleave_targets - 1
-	var n: int = unit_grid.query_radius(w.pos[t], def.cleave_arc_m, _scratch)
+	var n: int = unit_grid.query_radius(w.pos[t], def.cleave_arc_m, _scratch, _others(w.pos[t].y))
 	for k in n:
 		if extra <= 0:
 			return
@@ -342,7 +377,7 @@ func _resolve_units(now: float, w: Warband) -> void:
 			w.hit_t[i] = now
 			continue
 		var u: UnitDef = w.types[w.type_idx[i]]
-		w.hp[i] -= dq.amount[k] * (config.brace_damage_taken if _braced(u) else 1.0)
+		w.hp[i] -= dq.amount[k] * (config.brace_damage_taken if _braced(w, i) else 1.0)
 		w.hit_t[i] = now
 		if w.hp[i] <= 0.0:
 			w.kill(i)
@@ -372,7 +407,7 @@ func _towers(tick: int, h: Horde, f: Fortress) -> void:
 		if def == null or tick < f.spot_next_tick[s] or not f.spot_alive(s):
 			continue # empty, reloading, or its wall has fallen
 		var p: Vector2 = f.spot_pos[s]
-		var reject: int = 0 if def.can_hit_air else Horde.FLAG_FLYING
+		var reject: int = (0 if def.can_hit_air else Horde.FLAG_FLYING) | Z_COURT
 		var n: int = horde_grid.query_radius(p, def.attack_range + h.max_radius, _scratch_wide, reject)
 		var best: int = -1
 		var best_d2: float = INF
@@ -409,49 +444,6 @@ func _towers(tick: int, h: Horde, f: Fortress) -> void:
 		f.spot_next_tick[s] = tick + _period(def.shots_per_sec * _volley_mult())
 
 
-## Garrisoned archers shoot from the standing wall's walk: their shots per second add up, each from
-## a spot spread along the wall, at the nearest enemy in reach (range + the wall's height bonus).
-func _wall_archers(h: Horde, f: Fortress) -> void:
-	var n: int = f.archers_on_wall()
-	if n <= 0 or f.garrison_archer == null:
-		return
-	var u: UnitDef = f.garrison_archer
-	f.garrison_shot_acc += n * u.attacks_per_sec * _volley_mult() * GameSim.DT
-	var reach: float = u.attack_range + config.garrison_archer_range_bonus
-	var reject: int = 0 if u.can_hit_air else Horde.FLAG_FLYING
-	var rune: RuneDef = _runes[UnitDef.Role.RANGED]
-	var half: float = config.lane_half_width - 1.0
-	var wz: float = f.standing_z() + Fortress.WALL_DEPTH * 0.5
-	while f.garrison_shot_acc >= 1.0:
-		var p := Vector2(lerpf(-half, half, fposmod(f.garrison_aim * 0.618034, 1.0)), wz)
-		f.garrison_aim += 1
-		var hits: int = horde_grid.query_radius(p, reach + h.max_radius, _scratch_wide, reject)
-		var best: int = -1
-		var best_d2: float = INF
-		for k in hits:
-			var e: int = _scratch_wide[k]
-			if h.ustate[e] != Horde.UState.ALIVE:
-				continue
-			var d2: float = (h.pos[e] - p).length_squared()
-			var r: float = reach + h.radius[e]
-			if d2 <= r * r and d2 < best_d2:
-				best_d2 = d2
-				best = e
-		if best < 0:
-			f.garrison_shot_acc = minf(f.garrison_shot_acc, 1.0) - 0.25 # nothing in reach from here: try along the wall next tick
-			if f.garrison_shot_acc < 1.0:
-				break
-			continue
-		f.garrison_shot_acc -= 1.0
-		f.garrison_shots += 1
-		var aim: Vector2 = h.pos[best] + h.vel[best] * (sqrt(best_d2) / u.projectile_speed)
-		if rune != null:
-			projectiles.fire(p, aim, u.projectile_speed, u.damage, rune.element, rune.status_dps, rune.status_duration_s, best, h.ids[best])
-		else:
-			projectiles.fire(p, aim, u.projectile_speed, u.damage, RuneDef.Element.NONE, 0.0, 0.0, best, h.ids[best])
-		h.incoming[best] += u.damage
-
-
 ## Siege: an enemy at the standing ring that no soldier is holding up hits the wall at its attack
 ## rate. All of a tick's hits land together; the ring may fall.
 func _enemy_wall_hits(tick: int, w: Warband, h: Horde, f: Fortress) -> void:
@@ -466,7 +458,15 @@ func _enemy_wall_hits(tick: int, w: Warband, h: Horde, f: Fortress) -> void:
 		if t >= 0 and t < w.count and w.ids[t] == h.target_id[e] and w.ustate[t] == Warband.UState.ALIVE:
 			continue # busy with a soldier
 		var def: EnemyDef = h.types[h.type_idx[e]]
-		if h.pos[e].y + h.radius[e] + def.attack_range < wz:
+		var zone: int = zone_of(h.pos[e].y)
+		if zone == Z_WALL:
+			continue # on the walk: heading over, not battering
+		if zone == Z_COURT:
+			if h.pos[e].distance_to(gate_inside) > h.radius[e] + def.attack_range + 0.6:
+				continue # inside, but not at the gate yet
+		elif def.climbs and (h.flags[e] & Horde.FLAG_FLYING) == 0:
+			continue # climbers climb; they don't batter
+		elif h.pos[e].y + h.radius[e] + def.attack_range < wz:
 			continue # not at the wall yet
 		total += def.damage
 		h.next_attack_tick[e] = tick + _period(def.attacks_per_sec)
@@ -475,8 +475,9 @@ func _enemy_wall_hits(tick: int, w: Warband, h: Horde, f: Fortress) -> void:
 
 
 ## True if this unit fights behind locked shields this tick.
-func _braced(u: UnitDef) -> bool:
-	return brace and u.role == UnitDef.Role.MELEE and not u.is_hero
+func _braced(w: Warband, i: int) -> bool:
+	var u: UnitDef = w.types[w.type_idx[i]]
+	return brace and u.role == UnitDef.Role.MELEE and not u.is_hero and w.post[i] == Warband.Post.FIELD
 
 
 ## The hero's gun: a bolt straight ahead every 1 / gun_shots_per_sec seconds while the hero lives.
@@ -524,10 +525,11 @@ func _charge(w: Warband, h: Horde) -> void:
 		_knocked[e] = 0
 	for i in w.count:
 		var u: UnitDef = w.types[w.type_idx[i]]
-		if w.ustate[i] != Warband.UState.ALIVE or u.role != UnitDef.Role.MELEE or u.is_hero:
-			continue
+		if w.ustate[i] != Warband.UState.ALIVE or u.role != UnitDef.Role.MELEE or u.is_hero \
+				or w.post[i] != Warband.Post.FIELD:
+			continue # the vanguard charges; the walls hold
 		var reach: float = config.charge_reach
-		var n: int = horde_grid.query_radius(w.pos[i], reach + h.max_radius, _scratch)
+		var n: int = horde_grid.query_radius(w.pos[i], reach + h.max_radius, _scratch, _others(w.pos[i].y))
 		var best: int = -1
 		var best_d: float = INF
 		for k in n:
@@ -561,6 +563,7 @@ func hash_bytes() -> PackedByteArray:
 		charges, last_charge_hits, _next_gun_tick, 1 if brace else 0, volleys, 1 if hero_gun_on else 0]).to_byte_array()
 	b.append_array(PackedFloat32Array([charge_cooldown, charge_lunge, brace_t, brace_cooldown, volley_t,
 		volley_cooldown, tower_damage_mult, hero_damage_mult, 1.0 if retreating else 0.0]).to_byte_array())
+	b.append_array(PackedInt32Array([lobs, lob_misses]).to_byte_array())
 	b.append_array(projectiles.hash_bytes())
 	return b
 
@@ -572,7 +575,8 @@ func _set_engagement(w: Warband, h: Horde, anchor: Vector2) -> void:
 	var lunging: bool = charge_lunge > 0.0
 	for i in w.count:
 		w.engage[i] = 0
-		if lunging or brace or retreating:
+		var field: bool = w.post[i] == Warband.Post.FIELD
+		if field and (lunging or brace or retreating):
 			var lu: UnitDef = w.types[w.type_idx[i]]
 			if lunging and w.ustate[i] == Warband.UState.ALIVE and lu.role == UnitDef.Role.MELEE and not lu.is_hero:
 				w.engage[i] = 1 # the line surges forward together, then falls back into its slots
@@ -589,8 +593,10 @@ func _set_engagement(w: Warband, h: Horde, anchor: Vector2) -> void:
 		var d: float = to_e.length()
 		var standoff: float = u.radius + h.radius[t] + u.attack_range * 0.5
 		var goal: Vector2 = h.pos[t] - to_e / d * standoff if d > 0.001 else w.pos[i]
-		if goal.distance_squared_to(anchor + w.slot[i]) > ENGAGE_LEASH * ENGAGE_LEASH:
-			continue # too far from where it belongs: let it go
+		if goal.distance_squared_to(w.home(i, anchor)) > ENGAGE_LEASH * ENGAGE_LEASH:
+			continue # too far from where it belongs (its slot, or its post): let it go
+		if zone_of(goal.y) != zone_of(w.pos[i].y):
+			continue # never step off the walk (or over the wall) to reach it
 		w.engage[i] = 1
 		w.engage_pos[i] = goal
 
@@ -609,6 +615,9 @@ func _recount_incoming(h: Horde) -> void:
 ## Ranged units shoot when their cooldown is up: the nearest enemy in reach that isn't already
 ## doomed by arrows in flight (else the nearest at all), leading it by its velocity. With nothing in
 ## reach they check again in a few ticks, staggered by id (time-slicing; also ragged first volleys).
+## Siege zones: archers in the field shoot the field; on the wall walk the field and the walk, with
+## the wall's height for extra reach; in the courtyard they shoot what got in, else lob arrows over
+## the wall at the field beyond the dead zone, landing on target only indirect_hit_chance of the time.
 func _unit_volleys(tick: int, w: Warband, h: Horde) -> void:
 	for i in w.count:
 		if w.ustate[i] != Warband.UState.ALIVE or tick < w.next_attack_tick[i]:
@@ -617,41 +626,76 @@ func _unit_volleys(tick: int, w: Warband, h: Horde) -> void:
 		if u.role != UnitDef.Role.RANGED:
 			continue
 		var p: Vector2 = w.pos[i]
+		var air: int = 0 if u.can_hit_air else Horde.FLAG_FLYING
+		var zone: int = zone_of(p.y)
 		var reach: float = u.attack_range + u.radius
-		var reject: int = 0 if u.can_hit_air else Horde.FLAG_FLYING
-		var n: int = horde_grid.query_radius(p, reach + h.max_radius, _scratch_wide, reject)
+		var lob: bool = false
 		var best: int = -1
-		var best_d2: float = INF
-		var any: int = -1
-		var any_d2: float = INF
-		for k in n:
-			var e: int = _scratch_wide[k]
-			var d2: float = (h.pos[e] - p).length_squared()
-			var r: float = reach + h.radius[e]
-			if d2 > r * r:
-				continue
-			if d2 < any_d2:
-				any_d2 = d2
-				any = e
-			if d2 < best_d2 and h.incoming[e] < h.hp[e]:
-				best_d2 = d2
-				best = e
-		if best < 0:
-			best = any
+		match zone:
+			Z_FIELD:
+				best = _pick_target(p, reach, air | Z_WALL | Z_COURT, h)
+			Z_WALL:
+				reach += config.wall_archer_range_bonus
+				best = _pick_target(p, reach, air | Z_COURT, h)
+			_:
+				best = _pick_target(p, reach, air | Z_FIELD | Z_WALL, h)
+				if best < 0:
+					lob = true
+					reach = u.attack_range + config.indirect_range_bonus
+					best = _pick_target(p, reach, air | Z_WALL | Z_COURT, h, wall_z0 - config.indirect_dead_zone)
 		if best < 0:
 			w.next_attack_tick[i] = tick + 1 + (w.ids[i] + tick) % RETARGET_EVERY
 			continue
-		var flight: float = sqrt(best_d2 if best_d2 < INF else any_d2) / u.projectile_speed
+		var flight: float = sqrt(_pick_d2) / u.projectile_speed
 		var aim: Vector2 = h.pos[best] + h.vel[best] * flight
 		var rune: RuneDef = _runes[u.role]
-		if rune != null:
-			projectiles.fire(p, aim, u.projectile_speed, u.damage, rune.element, rune.status_dps, rune.status_duration_s, best, h.ids[best])
+		var element: int = rune.element if rune != null else RuneDef.Element.NONE
+		var b_dps: float = rune.status_dps if rune != null else 0.0
+		var b_s: float = rune.status_duration_s if rune != null else 0.0
+		if lob:
+			lobs += 1
+			if not _rng.chance(config.indirect_hit_chance): # thrown wide: lands 2-3.5 m off
+				lob_misses += 1
+				var ang: float = _rng.randf() * TAU
+				aim += Vector2(cos(ang), sin(ang)) * (2.0 + 1.5 * _rng.randf())
+			projectiles.fire_lob(p, aim, u.projectile_speed, u.damage, element, b_dps, b_s, best, h.ids[best])
 		else:
-			projectiles.fire(p, aim, u.projectile_speed, u.damage, RuneDef.Element.NONE, 0.0, 0.0, best, h.ids[best])
+			projectiles.fire(p, aim, u.projectile_speed, u.damage, element, b_dps, b_s, best, h.ids[best])
 		h.incoming[best] += u.damage
 		w.target_idx[i] = best # for the debug overlay; ranged units don't hold targets
 		w.target_id[i] = h.ids[best]
 		w.next_attack_tick[i] = tick + _period(u.attacks_per_sec * _volley_mult())
+
+
+## The nearest live enemy within `reach` of `p` (flags in `reject` skipped; with `max_z` < INF,
+## only enemies ahead of max_z), preferring one not already doomed by shots in flight. Sets
+## _pick_d2. -1 if none.
+var _pick_d2: float = INF
+func _pick_target(p: Vector2, reach: float, reject: int, h: Horde, max_z: float = INF) -> int:
+	var n: int = horde_grid.query_radius(p, reach + h.max_radius, _scratch_wide, reject)
+	var best: int = -1
+	var best_d2: float = INF
+	var any: int = -1
+	var any_d2: float = INF
+	for k in n:
+		var e: int = _scratch_wide[k]
+		if h.ustate[e] != Horde.UState.ALIVE or h.pos[e].y >= max_z:
+			continue
+		var d2: float = (h.pos[e] - p).length_squared()
+		var r: float = reach + h.radius[e]
+		if d2 > r * r:
+			continue
+		if d2 < any_d2:
+			any_d2 = d2
+			any = e
+		if d2 < best_d2 and h.incoming[e] < h.hp[e]:
+			best_d2 = d2
+			best = e
+	if best < 0:
+		best = any
+		best_d2 = any_d2
+	_pick_d2 = best_d2
+	return best
 
 
 func _volley_mult() -> float:

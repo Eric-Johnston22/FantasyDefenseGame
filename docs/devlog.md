@@ -1,0 +1,82 @@
+# Development log
+
+Breadcrumbs through the dev cycle: one entry per working step, oldest first. Each says what
+changed, why (feedback or decision), what we measured, and the commit. Decisions themselves live in
+[decisions.md](decisions.md); task status in [production/greybox-plan.md](production/greybox-plan.md).
+
+**Add an entry** at every commit that changes the game or the plan: date, title, what, why,
+results (tests, bot runs, playtest notes), commit, and what's next or open. Keep each entry short.
+
+Entries before 2026-12-17 were reconstructed from commit history and the plan.
+
+---
+
+## 2026-12-13: Setup and the greybox foundations
+- **What:** project set up (skills, agents, plan, Godot 4.8 project, crowd spike) b8c1b90; GUT
+  tests and the runner script 10e9c18; the deterministic sim core (30 Hz tick, seeded RNG,
+  commands, replay) d2eb571; data definitions and greybox content 736c75b.
+- **Then the run itself:** warband crowd and MultiMesh rendering 8145814; portrait camera and drag
+  steering 3de294d; gates 368fc11; hordes and melee 0250f4c; archers, arrows, Burning and the Fire
+  rune 910baa5; skeleton reassembly, troll regen and cleave c9d8f2f; debug overlay and console
+  8b9dca0; gate colours and icons cb1cd5c.
+
+## 2026-12-13: First self-playtest, switch to defense (D11)
+- **Why:** outrunning the horde felt wrong; the army should hold a line in front of its keep.
+- **What:** three lanes, gates down the sides, waves down the middle. Commit 6a0939c.
+
+## 2026-12-14: Hero gun, growing gates, Brace / Charge (D12)
+- **What:** the hero auto-fires down its lane; shot gates grow; melee buttons Brace (hold) and
+  Charge (tap). Command log format 2. Commit 619bebc.
+
+## 2026-12-16: Pivot to a siege roguelite (D13)
+- **Why:** the loop needed more decisions; the user picked the recommended direction ("A+C+D").
+- **What:** waves, three wall rings, towers on build spots, a draft of 1 of 3 cards between waves.
+  The runner stays in the repo. Commit dd1b023.
+
+## 2026-12-16: Siege playtest 1
+- **Feedback:** "Enemy hordes should be bigger. They move a little slow or maybe spawn too far
+  back"; put the hero at the final tier.
+- **What:** hordes 1.5x, waves spawn 30 m ahead and march 1.35x; the hero stands on the keep;
+  bigger army and stronger cards. 189 tests; bots: soldiers 6/6, towers 5/6. Commit 82f18b5.
+- **Also:** art-style question (pixel vs 3D) researched, left open (D18).
+
+## 2026-12-17: Autochess siege (D14)
+- **Feedback:** the hero shouldn't fire until the horde reaches the keep; make it autochess with a
+  few activated abilities.
+- **What:** lane squads with a 10 s deploy window, tap abilities Brace / Volley / Charge, the hero
+  holds fire until the keep is the last wall. 195 tests; smart bot 4/6, naive 1/6. Commit abff245.
+
+## 2026-12-17: One wide road (D15)
+- **Feedback:** drop the lanes; one large road where a bigger army spreads to fill it.
+- **What:** squads, moves and the deploy window removed; each band is a 2-deep line widening to
+  18 columns, then deepening. 195 tests; bots: towers 5/6, soldiers 3/6. Commit 444ceb2.
+
+## 2026-12-17: Towers on the walls (D16, part 1)
+- **Feedback:** "Seems to work well. The game is too easy though"; towers belong on the walls, 3 per
+  wall with a gatehouse in the middle, more distance between walls.
+- **What:** 3 slots per wall (keep 2), towers fall with their wall, gatehouses drawn, walls 16 m
+  apart, camera frames the standing wall and the one behind. 197 tests; bots: towers first fell to
+  1/6 (harder, as asked). Commit 557d34b.
+
+## 2026-12-17: The vanguard (D16, part 2)
+- **What:** 3 vanguard orders per run (Barracks out of the draft), Glory thresholds (1 towers +10%,
+  3 walls +20%, 5 hero 2x), Sound the Retreat (tap twice) garrisoning the wall; Brace / Charge
+  need the vanguard. 204 tests; bots: no strategy above 4/6, retreat timing matters.
+  Commit 135b043.
+
+## 2026-12-17: Wall defence, step 1 (D17)
+- **Feedback:** companies on each wall section; ladders, hooks, siege towers, rams, catapults,
+  monsters; archers on the wall until it is scaled, then indirect fire from the courtyard with
+  misses and a dead zone; the courtyard reserve guards the gate and plugs breaches.
+- **What:** `WallDefense` (sections, scaled state, posts, reserve split); defenders are real
+  soldiers with posts (wall, archer, reserve) beside the vanguard; zones (field / walk / courtyard)
+  gate who can fight whom; goblins and skeletons carry ladders and climb (1.5 s), cross the walk
+  and batter the gate from inside; courtyard archers lob arrows (KIND_LOB, 60% on target, 5 m dead
+  zone, +10 m reach); the retreat sends archers to the companies and the rest to the reserve
+  (replacing the abstract garrison); units on the walk drawn at wall height, climbers rise on
+  ladders, lobbed arrows arc high.
+- **Results:** 211 tests (7 new). Bots win 5-6/6 even with small garrisons (3 melee + 2 archers per
+  section, reserve 4): too easy; wall archers shred the open approach. Tuning waits for the siege
+  engines (steps 2-3).
+- **Also:** started this decision record and devlog (D19).
+- **Next:** step 2, battering ram (gate only) and siege towers.

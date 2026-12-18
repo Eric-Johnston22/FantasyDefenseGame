@@ -14,6 +14,10 @@ const RADIUS: float = 0.05
 const OVERSHOOT: float = 3.0
 const KIND_ARROW: int = 0
 const KIND_BOLT: int = 1
+## Indirect fire: flies over everything and only strikes at the landing point (or nothing: a miss).
+const KIND_LOB: int = 2
+## A lobbed arrow strikes the first enemy within this of where it lands (it comes down steep).
+const LOB_RADIUS: float = 0.6
 
 var count: int = 0
 var pos := PackedVector2Array()
@@ -39,6 +43,7 @@ var gate_hits := PackedInt32Array()
 ## Shots dropped because the store was full (cosmetic loss; raise CAPACITY if ever non-zero).
 var dropped: int = 0
 var fired: int = 0
+var lob_hits: int = 0
 
 
 func _init() -> void:
@@ -91,6 +96,17 @@ func fire_bolt(from: Vector2, dir: Vector2, reach: float, speed: float, dmg: flo
 	return i
 
 
+## An arrow lobbed over a wall: lands at `aim` and hits the first enemy there, if any.
+func fire_lob(from: Vector2, aim: Vector2, speed: float, dmg: float, d_type: int, b_dps: float, b_s: float,
+		t_idx: int, t_id: int) -> int:
+	var i: int = fire(from, aim, speed, dmg, d_type, b_dps, b_s, t_idx, t_id)
+	if i >= 0:
+		kind[i] = KIND_LOB
+		flight[i] = (aim - from).length() / speed
+		ttl[i] = flight[i]
+	return i
+
+
 func clear_gate_planes() -> void:
 	gate_z.clear()
 	gate_z_prev.clear()
@@ -117,6 +133,20 @@ func step(dt: float, h: Horde, grid: SpatialGrid, scratch: PackedInt32Array, dq:
 		var alive: bool = ttl[i] > 0.0
 		var a: Vector2 = prev[i]
 		var b: Vector2 = pos[i]
+		if kind[i] == KIND_LOB:
+			if not alive: # landed: whoever stands there takes it
+				var land: Vector2 = a + vel[i] * (dt + ttl[i]) # back up to the exact landing point
+				var m: int = grid.query_radius(land, h.max_radius + LOB_RADIUS, scratch)
+				for k in m:
+					var e: int = scratch[k]
+					if h.ustate[e] == Horde.UState.ALIVE and (h.pos[e] - land).length() <= h.radius[e] + LOB_RADIUS:
+						dq.push(e, h.ids[e], damage[i], dtype[i], DamageQueue.SRC_PROJECTILE, burn_dps[i], burn_s[i])
+						lob_hits += 1
+						break
+				pos[i] = land
+				_swap_remove(i)
+			i -= 1
+			continue
 		var n: int = grid.query_radius((a + b) * 0.5, (b - a).length() * 0.5 + h.max_radius + RADIUS, scratch)
 		var best_e: int = -1
 		var best_t: float = 2.0

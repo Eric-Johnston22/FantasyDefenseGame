@@ -89,11 +89,27 @@ extends Resource
 @export_range(1.0, 3.0, 0.05) var glory_wall_hp_mult: float = 1.2
 @export_range(1, 10) var glory_hero_at: int = 5
 @export_range(1.0, 5.0, 0.25) var glory_hero_damage_mult: float = 2.0
-## Sound the Retreat: the survivors withdraw through the gate and garrison the standing wall.
-## Melee soldiers shore it up (wall HP = this x their max HP: a Knight counts ~4 Militia); archers
-## shoot from the wall walk, out-ranging the field by the wall's height. They fall with the wall.
-@export_range(0.0, 5.0, 0.05) var garrison_hp_per_unit_hp: float = 0.75
-@export_range(0.0, 20.0, 0.5, "suffix:m") var garrison_archer_range_bonus: float = 4.0
+
+@export_group("Wall defence")
+## Every wall has three sections (left, gate, right), each held by a company: melee on the wall walk
+## and archers. The courtyard reserve guards the gate and plugs breaches. Sound the Retreat adds the
+## vanguard's survivors to them (archers to the companies, the rest to the reserve).
+@export_range(0, 30) var company_melee: int = 3
+@export_range(0, 30) var company_archers: int = 2
+@export_range(0, 60) var courtyard_reserve: int = 4
+## Seconds a climbing enemy needs to get up a ladder onto the wall walk.
+@export_range(0.5, 10.0, 0.1, "suffix:s") var climb_time_s: float = 1.5
+## A section counts as scaled while anyone climbs it or stands on its walk, and this long after.
+@export_range(0.0, 10.0, 0.5, "suffix:s") var scaled_hold_s: float = 2.0
+## Archers on the wall walk shoot direct, their range + this (the height).
+@export_range(0.0, 20.0, 0.5, "suffix:m") var wall_archer_range_bonus: float = 4.0
+## Archers in the courtyard shoot indirect over the wall: longer range (+ this), but they can't hit
+## anything within `indirect_dead_zone` m in front of the wall, and land on target only this often.
+@export_range(0.0, 30.0, 0.5, "suffix:m") var indirect_range_bonus: float = 10.0
+@export_range(0.0, 20.0, 0.5, "suffix:m") var indirect_dead_zone: float = 5.0
+@export_range(0.0, 1.0, 0.05) var indirect_hit_chance: float = 0.6
+## Seconds between re-assigning the courtyard reserve to breaches (keeps them from dithering).
+@export_range(0.1, 5.0, 0.1, "suffix:s") var reserve_reassign_s: float = 0.5
 ## How fast the army falls back to the next ring, m/s.
 @export_range(1.0, 30.0, 0.5, "suffix:m/s") var fall_back_speed: float = 8.0
 

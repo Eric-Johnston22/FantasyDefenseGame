@@ -35,6 +35,9 @@ enum Body { CAPSULE, SQUAT, SPINDLY, HULK }
 @export_range(1, 20) var cleave_targets: int = 1
 @export_range(0.0, 10.0, 0.1, "suffix:m") var cleave_arc_m: float = 0.0
 
+## Siege: carries a ladder. At the wall it climbs onto the walk instead of battering the wall.
+@export var climbs: bool = false
+
 @export_group("Visuals")
 @export var tint: Color = Color(1.0, 0.3, 0.25)
 ## Greybox body shape (CrowdPresenter): each enemy reads by silhouette, not only color.

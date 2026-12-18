@@ -46,6 +46,7 @@ var combat: CombatSystem
 var fortress: Fortress
 var director: WaveDirector
 var card_rng: SeededRng
+var defense: WallDefense
 ## The vanguard: the army outside the walls (docs/siege-design.md). It holds until it is wiped out
 ## or sounds the retreat; then the siege is towers, walls and (at the keep) the hero.
 enum Vanguard { HOLDING, RETREATING, GARRISONED, LOST }
@@ -118,10 +119,15 @@ func _start_siege(seed_value: int) -> void:
 	warband.line_rows = config.siege_line_rows
 	horde.wall_z = fortress.standing_z()
 	horde.speed_mult = config.march_speed_mult
+	horde.wall_depth = Fortress.WALL_DEPTH
+	horde.climb_time = config.climb_time_s
+	defense = WallDefense.new(config)
 	warband.snap_to_formation(Vector2(anchor_x, anchor_z)) # lay out the line (formation_depth)
 	anchor_z = fortress.army_line_z(warband.formation_depth)
 	warband.hero_offset = Vector2(0.0, fortress.hero_post_z() - anchor_z)
 	prev_anchor_z = anchor_z
+	defense.populate(warband, fortress, _unit_type(&"militia"), _unit_type(&"archer"))
+	_set_wall_zones()
 	warband.snap_to_formation(Vector2(anchor_x, anchor_z))
 	director.deal(card_rng, fortress.free_spots(), orders_open())
 	events.push(&"card_offer", tick, {"wave": director.wave})
@@ -232,10 +238,11 @@ func _siege_step(cmd: InputCommand) -> void:
 		_:
 			return # WON / LOST: the siege is over, the field freezes
 
-	# 3. Movement.
+	# 3. Movement. The wall defence sets the defenders' posts first.
 	var anchor := Vector2(anchor_x, anchor_z)
+	_set_wall_zones()
+	defense.update(tick, f, warband, horde)
 	warband.step(DT, anchor, 0.0)
-	horde.wall_z = f.standing_z()
 	horde.step(DT, warband, anchor)
 
 	# 4-9. Combat, with towers and the wall.
@@ -319,7 +326,7 @@ func _sound_retreat() -> void:
 	combat.retreating = true
 	combat.brace_t = 0.0
 	combat.charge_lunge = 0.0
-	events.push(&"retreat", tick, {"n": warband.army_count()})
+	events.push(&"retreat", tick, {"n": warband.field_count()})
 	if d.phase == WaveDirector.Phase.BUILD: # soldier cards leave the offer
 		d.deal(card_rng, fortress.free_spots(), false)
 		events.push(&"card_offer", tick, {"wave": d.wave})
@@ -329,16 +336,12 @@ func _sound_retreat() -> void:
 func _track_vanguard() -> void:
 	var f := fortress
 	if vanguard == Vanguard.RETREATING:
-		var by_type: PackedInt32Array = warband.withdraw_past(f.standing_z() + Fortress.WALL_DEPTH * 0.5)
-		for t in by_type.size():
-			if by_type[t] > 0:
-				f.add_garrison(warband.types[t], by_type[t])
-				garrisoned += by_type[t]
-		if warband.army_count() == 0:
+		garrisoned += defense.enlist(warband, f)
+		if warband.field_count() == 0:
 			vanguard = Vanguard.GARRISONED
 			combat.retreating = false
 			events.push(&"garrisoned", tick, {"n": garrisoned, "ring": f.ring})
-	elif vanguard == Vanguard.HOLDING and warband.army_count() == 0:
+	elif vanguard == Vanguard.HOLDING and warband.field_count() == 0:
 		vanguard = Vanguard.LOST
 		events.push(&"vanguard_lost", tick, {"wave": director.wave, "glory": glory})
 
@@ -367,6 +370,24 @@ func next_glory_bonus() -> Array:
 		if glory < pair[0]:
 			return pair
 	return []
+
+
+## The standing wall, for the horde (where to climb, where the gate is) and for combat (zones).
+func _set_wall_zones() -> void:
+	var z0: float = fortress.standing_z()
+	var z1: float = z0 + Fortress.WALL_DEPTH
+	horde.wall_z = z0
+	horde.gate_inside = Vector2(0.0, z1 + 0.4)
+	combat.wall_z0 = z0 if not fortress.fallen() else INF
+	combat.wall_z1 = z1
+	combat.gate_inside = horde.gate_inside
+
+
+func _unit_type(id: StringName) -> int:
+	for t in warband.types.size():
+		if warband.types[t].id == id:
+			return t
+	return -1
 
 
 func _begin_wave() -> void:
@@ -427,6 +448,7 @@ func state_hash() -> String:
 	if director != null:
 		ctx.update(fortress.hash_bytes())
 		ctx.update(director.hash_bytes())
+		ctx.update(defense.hash_bytes())
 		ctx.update(PackedInt64Array([card_rng.state, vanguard, glory, orders_used, garrisoned]).to_byte_array())
 	var rune_ids := PackedStringArray()
 	for r in runes_by_role:

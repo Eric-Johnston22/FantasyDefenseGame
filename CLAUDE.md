@@ -26,6 +26,8 @@ Ideation -> early preproduction. Next milestone: PC greybox prototype ("find the
 ## Repo layout
 - `game/` — the Godot project (`res://`), canonical folders from the godot-engine skill. `game/spikes/` holds throwaway experiments.
 - `docs/` — brief and production plan (`docs/production/`; task status lives in `greybox-plan.md`, update it as tasks finish).
+- `docs/decisions.md` — **every decision** (D-numbers: question, decision, why with the user's words, what it replaced). Add or supersede an entry whenever the user decides something; never delete one.
+- `docs/devlog.md` — **development breadcrumbs**: one short dated entry per working step (what, why, results, commit). Add one with every commit that changes the game or the plan.
 - `art-src/` (later) — Blender sources, outside `res://`.
 - Commit at every working step; keep `greybox-plan.md` status current so any session can resume.
 - **Run all checks:** `powershell -ExecutionPolicy Bypass -File scripts\run-tests.ps1` (core/ purity check + GUT 9.7.1 tests headless; config in `game/.gutconfig.json`). Tests live in `game/tests/{unit,sim,golden}/`, files named `test_*.gd`.

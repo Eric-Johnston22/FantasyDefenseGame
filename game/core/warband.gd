@@ -33,6 +33,12 @@ var engage := PackedByteArray()
 var engage_pos := PackedVector2Array()
 ## Units beyond CAPACITY, per type.
 var reserve := PackedInt32Array()
+## Siege wall defence (WallDefense): where a soldier serves. FIELD = the vanguard (the formation
+## on the anchor); the others walk to `post_pos`, set every tick by WallDefense.
+enum Post { FIELD, WALL, ARCHER, RESERVE }
+var post := PackedByteArray()
+var post_sec := PackedByteArray()   # wall section (0 left, 1 gate, 2 right) for WALL / ARCHER
+var post_pos := PackedVector2Array()
 ## Siege line (one wide road): when > 0, each band is a line `line_rows` deep that widens with
 ## its head count, up to this many columns (the road's width); only then does it grow deeper.
 ## 0 = the runner's squarish blocks (sqrt rule, config.max_cols).
@@ -68,6 +74,9 @@ func _init(p_types: Array[UnitDef], cfg: RunConfig, rng: SeededRng) -> void:
 	hit_t.resize(CAPACITY)
 	engage.resize(CAPACITY)
 	engage_pos.resize(CAPACITY)
+	post.resize(CAPACITY)
+	post_sec.resize(CAPACITY)
+	post_pos.resize(CAPACITY)
 	reserve.resize(types.size())
 	reserve.fill(0)
 	_band_of_type.resize(types.size())
@@ -93,25 +102,6 @@ func count_of(t: int = -1) -> int:
 	for rt in reserve.size():
 		if rt == t or (t == -1 and not types[rt].is_hero):
 			n += reserve[rt]
-	return n
-
-
-## Takes every living soldier (not the hero) whose position is past `z` (behind a wall) off the
-## field, plus all reserves. Returns how many of each type: a retreat garrisons them.
-func withdraw_past(z: float) -> PackedInt32Array:
-	var n := PackedInt32Array()
-	n.resize(types.size())
-	n.fill(0)
-	for rt in reserve.size():
-		if not types[rt].is_hero:
-			n[rt] += reserve[rt]
-			reserve[rt] = 0
-	var i: int = count - 1
-	while i >= 0:
-		if ustate[i] == UState.ALIVE and not types[type_idx[i]].is_hero and pos[i].y > z:
-			n[type_idx[i]] += 1
-			_swap_remove(i)
-		i -= 1
 	return n
 
 
@@ -149,8 +139,41 @@ func spawn(t: int, at: Vector2) -> int:
 	next_attack_tick[i] = 0
 	hit_t[i] = -1.0
 	engage[i] = 0
+	post[i] = Post.FIELD
+	post_sec[i] = 0
+	post_pos[i] = at
 	_formation_dirty = true
 	return i
+
+
+## Spawns a defender of type `t` at `at`, serving at `p` (section `sec`).
+func spawn_posted(t: int, at: Vector2, p: Post, sec: int = 0) -> int:
+	var i: int = spawn(t, at)
+	if i >= 0:
+		post[i] = p
+		post_sec[i] = sec
+	return i
+
+
+## Living vanguard soldiers (the field army, reserves included; no hero, no defenders).
+func field_count() -> int:
+	var n: int = 0
+	for i in count:
+		if ustate[i] == UState.ALIVE and post[i] == Post.FIELD and not types[type_idx[i]].is_hero:
+			n += 1
+	for rt in reserve.size():
+		if not types[rt].is_hero:
+			n += reserve[rt]
+	return n
+
+
+## Living defenders serving at post `p`.
+func posted_count(p: Post) -> int:
+	var n: int = 0
+	for i in count:
+		if ustate[i] == UState.ALIVE and post[i] == p:
+			n += 1
+	return n
 
 
 func kill(i: int) -> void:
@@ -169,7 +192,7 @@ func add_units(t: int, n: int, at: Vector2) -> void:
 
 
 ## Removes `n` units, newest first, of type `t` (-1 = any type except the hero). Returns how many.
-func remove_units(n: int, t: int = -1) -> int:
+func remove_units(n: int, t: int = -1, field_only: bool = false) -> int:
 	var removed: int = 0
 	# Reserves go first: they're off screen, so the visible army shrinks last.
 	for rt in range(reserve.size() - 1, -1, -1):
@@ -181,7 +204,8 @@ func remove_units(n: int, t: int = -1) -> int:
 			removed += take
 	var i: int = count - 1
 	while i >= 0 and removed < n:
-		if ustate[i] == UState.ALIVE and (type_idx[i] == t or (t == -1 and not types[type_idx[i]].is_hero)):
+		if ustate[i] == UState.ALIVE and (type_idx[i] == t or (t == -1 and not types[type_idx[i]].is_hero)) \
+				and (not field_only or post[i] == Post.FIELD):
 			kill(i)
 			removed += 1
 		i -= 1
@@ -198,16 +222,21 @@ func multiply(t: int, factor: float, at: Vector2) -> void:
 
 ## Every `ratio` living units of `from_t` become one `to_t` (Militia -> Knights, 3:1).
 ## Leftovers stay as they are. Returns the number of promoted units.
+## Siege: only the vanguard (field post) is promoted; the wall companies keep their men.
 func promote(from_t: int, to_t: int, ratio: int) -> int:
-	var promoted: int = floori(float(count_of(from_t)) / float(ratio))
+	var have: int = reserve[from_t]
+	for i in count:
+		if ustate[i] == UState.ALIVE and type_idx[i] == from_t and post[i] == Post.FIELD:
+			have += 1
+	var promoted: int = floori(float(have) / float(ratio))
 	if promoted == 0:
 		return 0
-	remove_units(promoted * (ratio - 1), from_t)
+	remove_units(promoted * (ratio - 1), from_t, true)
 	var done: int = 0
 	for i in count:
 		if done >= promoted:
 			break
-		if ustate[i] == UState.ALIVE and type_idx[i] == from_t:
+		if ustate[i] == UState.ALIVE and type_idx[i] == from_t and post[i] == Post.FIELD:
 			var frac: float = hp[i] / types[from_t].max_hp
 			type_idx[i] = to_t
 			hp[i] = types[to_t].max_hp * frac
@@ -240,9 +269,7 @@ func step(dt: float, anchor: Vector2, forward_speed: float) -> void:
 		# A soldier in a fight stops marching and closes on its enemy instead (on a leash, see CombatSystem).
 		var r: float = types[type_idx[i]].radius
 		var fighting: bool = engage[i] != 0
-		var target: Vector2 = engage_pos[i] if fighting else anchor + slot[i]
-		if not fighting and _band_of_type[type_idx[i]] == -1:
-			target += hero_offset
+		var target: Vector2 = engage_pos[i] if fighting else home(i, anchor)
 		target.x = clampf(target.x, -wall + r, wall - r) # squeeze against the lane edge
 		var march: Vector2 = Vector2.ZERO if fighting else forward
 		var desired: Vector2 = (march + (target - pos[i]) * config.catchup_gain).limit_length(config.unit_max_speed)
@@ -251,12 +278,19 @@ func step(dt: float, anchor: Vector2, forward_speed: float) -> void:
 	_compact_dead()
 
 
+## Where unit `i` belongs when not fighting: its post, or its slot in the formation.
+func home(i: int, anchor: Vector2) -> Vector2:
+	if post[i] != Post.FIELD:
+		return post_pos[i]
+	return anchor + slot[i] + (hero_offset if _band_of_type[type_idx[i]] == -1 else Vector2.ZERO)
+
+
 ## Puts every unit on its slot instantly (run start, teleports).
 func snap_to_formation(anchor: Vector2) -> void:
 	_rebuild_formation()
 	_formation_dirty = false
 	for i in count:
-		pos[i] = anchor + slot[i] + (hero_offset if _band_of_type[type_idx[i]] == -1 else Vector2.ZERO)
+		pos[i] = home(i, anchor)
 		prev[i] = pos[i]
 		vel[i] = Vector2.ZERO
 
@@ -287,6 +321,9 @@ func _swap_remove(i: int) -> void:
 		hit_t[i] = hit_t[last]
 		engage[i] = engage[last]
 		engage_pos[i] = engage_pos[last]
+		post[i] = post[last]
+		post_sec[i] = post_sec[last]
+		post_pos[i] = post_pos[last]
 	count -= 1
 	_formation_dirty = true
 
@@ -306,7 +343,7 @@ func _rebuild_formation() -> void:
 	var band_n := PackedInt32Array([0, 0, 0])
 	for i in count:
 		var b: int = _band_of_type[type_idx[i]]
-		if ustate[i] == UState.ALIVE and b >= 0:
+		if ustate[i] == UState.ALIVE and b >= 0 and post[i] == Post.FIELD:
 			band_n[b] += 1
 	var band_z0 := PackedFloat32Array([0.0, 0.0, 0.0])
 	var z: float = config.hero_gap
@@ -325,7 +362,7 @@ func _rebuild_formation() -> void:
 		z += float(rows) * spacing + config.band_gap
 	var rank := PackedInt32Array([0, 0, 0])
 	for i in count:
-		if ustate[i] != UState.ALIVE:
+		if ustate[i] != UState.ALIVE or post[i] != Post.FIELD:
 			continue
 		var b: int = _band_of_type[type_idx[i]]
 		if b < 0:
@@ -356,4 +393,6 @@ func hash_bytes() -> PackedByteArray:
 	b.append_array(target_id.slice(0, count).to_byte_array())
 	b.append_array(next_attack_tick.slice(0, count).to_byte_array())
 	b.append_array(engage.slice(0, count))
+	b.append_array(post.slice(0, count))
+	b.append_array(post_pos.slice(0, count).to_byte_array())
 	return b

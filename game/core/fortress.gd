@@ -23,14 +23,6 @@ var spot_pos := PackedVector2Array()
 var spot_ring := PackedInt32Array()
 var spot_tower: Array[TowerDef] = []
 var spot_next_tick := PackedInt32Array()
-## Soldiers garrisoned on each ring (Sound the Retreat): all of them, and the archers among them
-## (they shoot from the wall walk, as `garrison_archer`). Lost with the ring.
-var garrison := PackedInt32Array()
-var garrison_archers := PackedInt32Array()
-var garrison_archer: UnitDef = null
-var garrison_shot_acc: float = 0.0
-var garrison_shots: int = 0
-var garrison_aim: int = 0 # where along the wall the next arrow leaves from
 ## Totals for metrics and tests.
 var wall_damage_taken: float = 0.0
 var tower_shots: int = 0
@@ -49,10 +41,6 @@ func _init(cfg: RunConfig) -> void:
 				continue # the keep's gatehouse is where the hero stands
 			spot_pos.append(Vector2(side * cfg.wall_slot_x, ring_z[k] + WALL_DEPTH * 0.5))
 			spot_ring.append(k)
-	garrison.resize(ring_z.size())
-	garrison.fill(0)
-	garrison_archers.resize(ring_z.size())
-	garrison_archers.fill(0)
 	spot_tower.resize(spot_pos.size())
 	spot_next_tick.resize(spot_pos.size())
 	spot_next_tick.fill(0)
@@ -98,26 +86,6 @@ func masons(percent: int) -> void:
 		hp[k] += gain
 	if not fallen():
 		hp[ring] = max_hp[ring]
-
-
-## Garrisons `n` soldiers of type `u` on the standing ring: archers man the wall walk, everyone
-## else shores the wall up (+ HP, max and current).
-func add_garrison(u: UnitDef, n: int) -> void:
-	if fallen() or n <= 0:
-		return
-	garrison[ring] += n
-	if u.role == UnitDef.Role.RANGED:
-		garrison_archers[ring] += n
-		garrison_archer = u
-		return
-	var gain: float = n * u.max_hp * config.garrison_hp_per_unit_hp
-	max_hp[ring] += gain
-	hp[ring] += gain
-
-
-## Archers garrisoned on the standing ring (0 once it has fallen).
-func archers_on_wall() -> int:
-	return 0 if fallen() else garrison_archers[ring]
 
 
 ## Glory: every standing ring's max HP x `mult`; current HP gains the same amount.
@@ -171,9 +139,6 @@ func hash_bytes() -> PackedByteArray:
 	b.append_array(hp.to_byte_array())
 	b.append_array(max_hp.to_byte_array())
 	b.append_array(spot_next_tick.to_byte_array())
-	b.append_array(garrison.to_byte_array())
-	b.append_array(garrison_archers.to_byte_array())
-	b.append_array(PackedFloat32Array([garrison_shot_acc, garrison_shots, garrison_aim]).to_byte_array())
 	var ids := PackedStringArray()
 	for t in spot_tower:
 		ids.append(String(t.id) if t != null else "")

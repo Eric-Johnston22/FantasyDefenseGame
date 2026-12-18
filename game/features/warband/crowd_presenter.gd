@@ -113,6 +113,9 @@ func set_lift(t: int, y: float) -> void:
 
 
 var _lift := PackedFloat32Array()
+## Optional per-instance lift (siege: soldiers and enemies on the wall walk, enemies on ladders):
+## Callable(index: int, p: Vector2) -> float, added on top of the type's lift.
+var lift_fn: Callable
 
 
 func update_view(alpha: float, sim_time: float) -> void:
@@ -158,10 +161,11 @@ func update_view(alpha: float, sim_time: float) -> void:
 			elif _has_revives and revives[i] > 0 and state_t[i] < RISE_TIME: # reassembling
 				sc = PILE_SCALE.lerp(Vector3.ONE, state_t[i] / RISE_TIME)
 			var p: Vector2 = prev[i].lerp(pos[i], alpha)
+			var extra: float = lift_fn.call(i, p) if lift_fn.is_valid() else 0.0
 			var o: int = k * STRIDE
 			# transform: axis scale, origin at the unit's feet + half height
 			buf[o] = sc.x; buf[o + 1] = 0.0; buf[o + 2] = 0.0; buf[o + 3] = p.x
-			buf[o + 4] = 0.0; buf[o + 5] = sc.y; buf[o + 6] = 0.0; buf[o + 7] = half_h - _half_heights[t] * (1.0 - sc.y)
+			buf[o + 4] = 0.0; buf[o + 5] = sc.y; buf[o + 6] = 0.0; buf[o + 7] = half_h + extra - _half_heights[t] * (1.0 - sc.y)
 			buf[o + 8] = 0.0; buf[o + 9] = 0.0; buf[o + 10] = sc.z; buf[o + 11] = p.y
 			var c: Color = tint * dim
 			var burn: float = clampf(burn_t[i] / BURN_FADE, 0.0, 1.0) if _has_burn else 0.0

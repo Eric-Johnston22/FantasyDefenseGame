@@ -9,6 +9,8 @@ const RENDER_CAP: int = 512
 const STRIDE: int = 16
 const LAUNCH_H: float = 1.1  # bow height, m
 const ARC_H: float = 1.2     # extra height at mid-flight
+## Indirect fire from the courtyard arcs high over the wall.
+const LOB_ARC_H: float = 7.0
 const PLAIN := Color(0.95, 0.9, 0.75)
 const FIRE := Color(1.0, 0.5, 0.1)
 const BOLT := Color(1.0, 0.92, 0.35)
@@ -52,10 +54,11 @@ func update_view(alpha: float) -> void:
 		var g: Vector2 = p.prev[i].lerp(p.pos[i], alpha)
 		var bolt: bool = p.kind[i] == Projectiles.KIND_BOLT
 		var f: float = 1.0 - clampf(p.ttl[i] / p.flight[i], 0.0, 1.0) # 0 at launch, 1 at expiry
-		var h: float = BOLT_H if bolt else LAUNCH_H + ARC_H * 4.0 * f * (1.0 - f) - f * LAUNCH_H * 0.6
+		var arc: float = LOB_ARC_H if p.kind[i] == Projectiles.KIND_LOB else ARC_H # high over the wall
+		var h: float = BOLT_H if bolt else LAUNCH_H + arc * 4.0 * f * (1.0 - f) - f * LAUNCH_H * 0.6
 		var d: Vector2 = p.vel[i].normalized()
 		# Pitch along the arc: dh/df over the ground distance of the whole flight.
-		var slope: float = 0.0 if bolt else (ARC_H * 4.0 * (1.0 - 2.0 * f) - LAUNCH_H * 0.6) / maxf(p.flight[i] * p.vel[i].length(), 0.1)
+		var slope: float = 0.0 if bolt else (arc * 4.0 * (1.0 - 2.0 * f) - LAUNCH_H * 0.6) / maxf(p.flight[i] * p.vel[i].length(), 0.1)
 		var dir := Vector3(d.x, -slope, d.y).normalized() # stick points along +Z of its basis
 		var x_axis := Vector3(dir.z, 0.0, -dir.x).normalized()
 		var y_axis := dir.cross(x_axis)

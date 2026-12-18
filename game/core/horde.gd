@@ -20,6 +20,12 @@ const DESPAWN_BEHIND: float = 30.0
 var wall_z: float = INF
 ## March speed multiplier (siege: RunConfig.march_speed_mult).
 var speed_mult: float = 1.0
+## Siege wall: its thickness (the walk is the strip wall_z .. wall_z + wall_depth), the courtyard
+## gate (inside), and how long a ladder climb takes. Climbers (EnemyDef.climbs) climb at the foot,
+## step onto the walk, cross it into the courtyard and go for the gate from inside.
+var wall_depth: float = 1.4
+var climb_time: float = 2.5
+var gate_inside := Vector2(0.0, INF)
 const FLAG_FLYING: int = 1
 
 var types: Array[EnemyDef] = []
@@ -51,6 +57,10 @@ var incoming := PackedFloat32Array()
 var revives := PackedByteArray()
 ## Regen is off while this is > 0 (seconds left since the last hit by a countering element).
 var regen_block_t := PackedFloat32Array()
+## Seconds spent climbing a ladder (0 = not climbing).
+var climb_t := PackedFloat32Array()
+## Enemies that have reached the walk by ladder (stats, tests).
+var climbed: int = 0
 
 ## Per encounter group: 1 once it has noticed the army.
 var group_awake := PackedByteArray()
@@ -90,6 +100,7 @@ func _init(p_types: Array[EnemyDef], cfg: RunConfig) -> void:
 	incoming.resize(CAPACITY)
 	revives.resize(CAPACITY)
 	regen_block_t.resize(CAPACITY)
+	climb_t.resize(CAPACITY)
 	for e in types:
 		max_radius = maxf(max_radius, e.radius)
 
@@ -134,6 +145,7 @@ func spawn(t: int, at: Vector2, grp: int) -> int:
 	incoming[i] = 0.0
 	revives[i] = 0
 	regen_block_t[i] = 0.0
+	climb_t[i] = 0.0
 	while group_awake.size() <= grp:
 		group_awake.append(0)
 		group_alive.append(0)
@@ -195,11 +207,29 @@ func step(dt: float, w: Warband, anchor: Vector2) -> void:
 			desired = Vector2.ZERO
 			var goal: Vector2 = anchor
 			var stop_at: float = 0.0
-			if wall_z != INF: # siege: straight on to the wall, unless someone blocks the way
-				goal = Vector2(pos[i].x, wall_z - radius[i] - def.attack_range * 0.5)
-				stop_at = 0.05
 			var t: int = target_idx[i]
-			if t >= 0 and t < w.count and w.ids[t] == target_id[i] and w.ustate[t] == Warband.UState.ALIVE:
+			var busy: bool = t >= 0 and t < w.count and w.ids[t] == target_id[i] and w.ustate[t] == Warband.UState.ALIVE
+			if wall_z != INF: # siege: straight on to the wall, unless someone blocks the way
+				var foot: float = wall_z - radius[i] - def.attack_range * 0.5
+				goal = Vector2(pos[i].x, foot)
+				stop_at = 0.05
+				if pos[i].y > wall_z + wall_depth: # over the wall: for the gate, from inside
+					goal = gate_inside + Vector2(0.0, radius[i])
+					stop_at = 0.3
+				elif pos[i].y >= wall_z: # on the walk: across it and down into the courtyard
+					goal = Vector2(pos[i].x, wall_z + wall_depth + radius[i] + 0.3)
+				elif def.climbs and not busy and (flags[i] & FLAG_FLYING) == 0 and pos[i].y >= foot - 0.2:
+					climb_t[i] += dt # up the ladder
+					vel[i] = Vector2.ZERO
+					if climb_t[i] >= climb_time:
+						climb_t[i] = 0.0
+						climbed += 1
+						pos[i] = Vector2(pos[i].x, wall_z + wall_depth * 0.5)
+						prev[i] = pos[i]
+					continue
+				if pos[i].y < foot - 0.6:
+					climb_t[i] = 0.0 # pushed off the ladder
+			if busy:
 				goal = w.pos[t]
 				stop_at = (def.attack_range + radius[i] + w.types[w.type_idx[t]].radius) * 0.8
 			var to_goal: Vector2 = goal - pos[i]
@@ -251,6 +281,7 @@ func _swap_remove(i: int) -> void:
 		incoming[i] = incoming[last]
 		revives[i] = revives[last]
 		regen_block_t[i] = regen_block_t[last]
+		climb_t[i] = climb_t[last]
 	count -= 1
 
 
@@ -269,4 +300,6 @@ func hash_bytes() -> PackedByteArray:
 	b.append_array(regen_block_t.slice(0, count).to_byte_array())
 	b.append_array(target_id.slice(0, count).to_byte_array())
 	b.append_array(next_attack_tick.slice(0, count).to_byte_array())
+	b.append_array(climb_t.slice(0, count).to_byte_array())
+	b.append_array(PackedInt32Array([climbed]).to_byte_array())
 	return b

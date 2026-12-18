@@ -16,3 +16,4 @@ reassemble_chance = 0.75
 reassemble_max = 2
 tint = Color(0.88, 0.8, 0.6, 1)
 body = 2
+climbs = true

@@ -6,7 +6,7 @@ extends Control
 ## Keys: hold Shift or S / Down to brace; Space or W / Up to charge.
 ## Siege (`siege` = true before it enters the tree): three TAP buttons with cooldowns, autochess
 ## style: BRACE (timed shield wall), VOLLEY (archers and towers fire fast), CHARGE; above them
-## SOUND THE RETREAT (once a run, tap twice: the vanguard garrisons the wall). Brace and Charge are
+## SOUND THE RETREAT (once a run, tap twice: the vanguard joins the wall's defenders). Brace and Charge are
 ## the vanguard's: they go dark once it is gone. Keys: S / Shift / Down brace, E / V volley,
 ## Space / W / Up charge, G retreat (twice).
 ## Buttons take their touches before SteerInput (_unhandled_input), so pressing one never steers.
@@ -135,7 +135,7 @@ func _process(delta: float) -> void:
 		var c := sim.combat
 		_retreat_armed = maxf(0.0, _retreat_armed - delta)
 		var holding: bool = sim.vanguard == GameSim.Vanguard.HOLDING
-		_retreat.visible = holding and sim.warband.army_count() > 0 \
+		_retreat.visible = holding and sim.warband.field_count() > 0 \
 			and sim.director.phase != WaveDirector.Phase.WON and sim.director.phase != WaveDirector.Phase.LOST
 		_retreat.text = "TAP AGAIN TO RETREAT" if _retreat_armed > 0.0 else "SOUND THE RETREAT"
 		_tap_state(_volley, "VOLLEY", "LOOSE!", c.volley_t, c.volley_cooldown)
