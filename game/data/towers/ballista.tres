@@ -6,7 +6,7 @@
 script = ExtResource("1_4pphk")
 id = &"ballista"
 display_name = "Ballista"
-attack_range = 30.0
+attack_range = 34.0
 shots_per_sec = 0.8
 damage = 80
 projectile_speed = 45.0

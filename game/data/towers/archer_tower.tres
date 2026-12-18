@@ -6,7 +6,7 @@
 script = ExtResource("1_8dt66")
 id = &"archer_tower"
 display_name = "Archer Tower"
-attack_range = 20.0
+attack_range = 24.0
 shots_per_sec = 4.0
 damage = 10
 projectile_speed = 32.0

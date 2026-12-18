@@ -1,11 +1,11 @@
 extends Node3D
 ## Greybox run scene: drives GameSim through SimDriver and draws the warband and the horde
 ## (CrowdPresenter x2), camera (RunCamera) and steering (SteerInput). It boots the siege run
-## (docs/siege-design.md): FortressPresenter draws walls, build spots and towers, DraftPanel shows
+## (docs/siege-design.md): FortressPresenter draws walls, gatehouses and the towers on them, DraftPanel shows
 ## the cards between waves. The runner run (greybox_run.tres, gates) still works: set RUN_PATH.
 ##
 ## Controls (siege, autochess style): between waves tap a card; a tower card then wants a glowing
-## build spot. The army holds one wide road and spreads across it as it grows. The fight runs
+## slot on a wall (left, gatehouse, right). The army holds one wide road and spreads across it as it grows. The fight runs
 ## itself: tap BRACE (S), VOLLEY (E / V) and CHARGE (Space) when they count. The hero holds the
 ## keep and only fires once the horde breaks through to it. R restarts.
 ## (Runner: drag / A D to steer, hold BRACE.)
@@ -13,16 +13,16 @@ extends Node3D
 ## . single tick, [ ] halve/double sim speed. Army keys: 1 +10 Militia, 2 +5 Archers, 3 x2 all,
 ## 4 -8, 5 promote Militia -> Knights. Debug changes are NOT in the replay log (sim.debug_used).
 
-const ROAD_LENGTH: float = 160.0
+const ROAD_LENGTH: float = 220.0
 ## The road starts this far behind the army's line (z = 0) and runs ahead toward -Z.
-const ROAD_BEHIND: float = 40.0
+const ROAD_BEHIND: float = 90.0
 ## The keep's wall, behind the army.
 ## The keep's wall stands just behind the army's back rank (never closer than KEEP_MIN_Z), so the
 ## army is always seen backed up against it; it steps back as the army grows deeper.
 const KEEP_MIN_Z: float = 4.0
 const KEEP_GAP: float = 1.6
 const RUN_PATH := "res://data/runs/siege_run.tres"
-## Grass beyond the road edge (build spots stand on it), metres each side.
+## Grass beyond the road edge, metres each side.
 const VERGE: float = 7.0
 
 var _driver: SimDriver
@@ -75,7 +75,7 @@ func _build_view() -> void:
 	# Defense layout (D11): a static road of three lanes (left gates | horde | right gates) running
 	# from the keep behind the army out to where the waves come from.
 	var lane_half: float = RunConfig.new().lane_half_width
-	var grass := MeshInstance3D.new() # the field the build spots stand on
+	var grass := MeshInstance3D.new() # the field either side of the road
 	var grass_plane := PlaneMesh.new()
 	grass_plane.size = Vector2((lane_half + VERGE) * 2.0, ROAD_LENGTH)
 	grass.mesh = grass_plane
@@ -234,10 +234,12 @@ func _on_frame_advanced(_steps: int) -> void:
 	var frame_half: float = sim.config.lane_half_width
 	var front_m: float = sim.config.view_ahead_m
 	if sim.fortress != null:
-		# Siege: frame from the hero on the keep (bottom) to where the waves appear (top edge).
-		keep_z = sim.fortress.hero_post_z() + 1.0 - p.z
-		front_m = p.z - (sim.fortress.standing_z() - sim.config.wave_spawn_ahead) - 3.0
-		frame_half += sim.config.spot_outside_road + 1.5
+		# Siege: frame from the wall behind the standing one (bottom) to where the waves appear (top
+		# edge). The keep and the hero on it come into view once you fall back to the inner wall.
+		var f := sim.fortress
+		keep_z = f.ring_z[mini(f.ring + 1, f.ring_z.size() - 1)] + Fortress.WALL_DEPTH + 0.5 - p.z
+		front_m = p.z - (f.standing_z() - sim.config.wave_spawn_ahead) - 3.0
+		frame_half += 1.5
 		_fortress.update_view(get_process_delta_time())
 		_update_draft(sim)
 	# Frame the army and the wall behind it (the wall's front face; its depth may crop).
@@ -434,7 +436,7 @@ func _wave_preview(sim: GameSim) -> String:
 	return "Next: " + ", ".join(parts)
 
 
-## Siege taps on the field: a build spot for a waiting tower card. Returns true if used.
+## Siege taps: a wall slot for a waiting tower card. Returns true if used.
 func _siege_tap(screen: Vector2) -> bool:
 	var sim := _driver.sim
 	if sim == null or sim.director == null or _placing_slot < 0:
@@ -452,20 +454,20 @@ func _on_card_chosen(slot: int) -> void:
 		_fortress.placing = true
 		_steer.enabled = false
 		_draft.hide_offer()
-		_popup.text = "Tap a build spot"
+		_popup.text = "Tap a slot on a wall"
 		_popup.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
 		_flash_popup(true)
 	else:
 		_driver.request_build(InputCommand.build_value(slot))
 
 
-## Builds the waiting card on the free spot nearest the tapped ground point.
+## Builds the waiting card on the free wall slot nearest the tap (read at wall-walk height).
 func _place_at(screen: Vector2) -> void:
 	var from: Vector3 = _camera.project_ray_origin(screen)
 	var dir: Vector3 = _camera.project_ray_normal(screen)
 	if absf(dir.y) < 0.0001:
 		return
-	var hit: Vector3 = from + dir * (-from.y / dir.y)
+	var hit: Vector3 = from + dir * ((2.4 - from.y) / dir.y)
 	var spot: int = _driver.sim.fortress.free_spot_near(Vector2(hit.x, hit.z))
 	_driver.request_build(InputCommand.build_value(_placing_slot, spot))
 	_placing_slot = -1

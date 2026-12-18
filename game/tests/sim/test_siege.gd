@@ -99,18 +99,48 @@ func test_masons_raise_standing_rings_and_repair_the_current_one() -> void:
 	assert_almost_eq(f.hp[2], cfg.ring_hp[2] * 1.25, 0.01)
 
 
-func test_build_takes_the_nearest_free_spot_when_the_asked_one_is_taken() -> void:
+func test_walls_have_three_tower_slots_and_the_keep_two() -> void:
+	var f := Fortress.new(cfg)
+	assert_eq(f.spot_pos.size(), 3 + 3 + 2, "left / gatehouse / right; the keep's gatehouse is the hero's")
+	for s in f.spot_pos.size():
+		assert_almost_eq(f.spot_pos[s].y, f.ring_z[f.spot_ring[s]] + Fortress.WALL_DEPTH * 0.5, 0.01, "on its wall")
+		assert_true(absf(f.spot_pos[s].x) < cfg.lane_half_width, "over the road")
+	assert_almost_eq(f.ring_z[1] - f.ring_z[0], 16.0, 0.01)
+
+
+func test_build_takes_the_nearest_free_slot_when_the_asked_one_is_taken() -> void:
 	var f := Fortress.new(cfg)
 	var tower: TowerDef = load("res://data/towers/archer_tower.tres")
-	assert_eq(f.free_spots(), 6)
+	var n: int = f.spot_pos.size()
+	assert_eq(f.free_spots(), n)
 	assert_eq(f.build(2, tower), 2)
 	var other: int = f.build(2, tower)
 	assert_ne(other, 2)
 	assert_ne(other, -1)
-	assert_eq(f.free_spots(), 4)
-	for k in 4:
+	assert_eq(f.free_spots(), n - 2)
+	for k in n - 2:
 		f.build(-1, tower)
-	assert_eq(f.build(0, tower), -1, "no free spot left")
+	assert_eq(f.build(0, tower), -1, "no free slot left")
+
+
+func test_a_walls_towers_fall_with_it_and_stop_shooting() -> void:
+	var sim := GameSim.new(5, run)
+	_force_offer(sim, &"archer_tower")
+	sim.step(_cmd(sim, 0, InputCommand.build_value(0, 1))) # the outer gatehouse
+	assert_eq(sim.fortress.spot_ring[1], 0)
+	_run_until(sim, func() -> bool: return sim.fortress.tower_shots > 0, 30.0)
+	assert_gt(sim.fortress.tower_shots, 0)
+	var free_before: int = sim.fortress.free_spots()
+	sim.fortress.damage(sim.fortress.hp[0])
+	assert_false(sim.fortress.spot_alive(1))
+	assert_eq(sim.fortress.free_spots(), free_before - 2, "the fallen wall's two empty slots are gone too")
+	var shots: int = sim.fortress.tower_shots
+	for i in int(5.0 / DT):
+		sim.step(_cmd(sim))
+	assert_eq(sim.fortress.tower_shots, shots, "a tower on rubble never shoots")
+	var again: int = sim.fortress.build(1, sim.fortress.spot_tower[1]) # asked for the rubble slot
+	assert_gt(again, -1)
+	assert_gte(sim.fortress.spot_ring[again], 1, "new towers only go on standing walls")
 
 
 # --- Draft ---------------------------------------------------------------------------------------
@@ -144,7 +174,7 @@ func test_deal_is_seeded() -> void:
 func test_no_tower_cards_are_offered_when_every_spot_is_built() -> void:
 	var sim := GameSim.new(3, run)
 	var tower: TowerDef = load("res://data/towers/archer_tower.tres")
-	for k in 6:
+	for k in sim.fortress.spot_pos.size():
 		sim.fortress.build(k, tower)
 	for s in 30:
 		sim.director.deal(SeededRng.new(s), sim.fortress.free_spots())
@@ -174,7 +204,7 @@ func test_tower_card_builds_on_the_chosen_spot_and_the_tower_fires() -> void:
 	_force_offer(sim, &"archer_tower")
 	sim.step(_cmd(sim, 0, InputCommand.build_value(0, 0)))
 	assert_not_null(sim.fortress.spot_tower[0])
-	assert_eq(sim.fortress.free_spots(), 5)
+	assert_eq(sim.fortress.free_spots(), sim.fortress.spot_pos.size() - 1)
 	_run_until(sim, func() -> bool: return sim.fortress.tower_shots > 0, 40.0)
 	assert_gt(sim.fortress.tower_shots, 0, "the tower shoots at the wave")
 

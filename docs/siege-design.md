@@ -7,26 +7,31 @@ and siege engines ask for specific answers. Math gates are gone from the core lo
 the repo (`greybox_run.tres`) so we can go back; the game boots the siege run.
 
 Pillars still hold: the trailer is "a horde smashes into the wall, towers fire, the line charges";
-one finger (tap a card, tap a build spot, drag the line, two buttons); the keep resets every run,
+one finger (tap a card, tap a wall slot, three ability buttons); the keep resets every run,
 so there is no persistent base to sell timers against.
 
 ## Layout (portrait, top = where waves come from)
 
 ```
-   spawn  30 m ahead of the standing wall (just past the top edge), in each wave's lane
+   spawn  30 m ahead of the standing wall (just past the top edge)
    |               |       road: one 18 m lane; waves come in on its left / centre / right
- [p]           [p]       build spots ("pads") just off the road, 3 per side
- [p]   army    [p]       army line: right in front of the standing wall
- [p]           [p]
- ===== OUTER WALL =====  ring 0   800 HP
- ===== INNER WALL =====  ring 1  1000 HP  (9 m behind)
- ====== KEEP [H] ======  ring 2  1200 HP  (9 m behind; the hero stands on its wall)
+   |     army      |       army line: right in front of the standing wall
+ ==[t]===[G t]===[t]==   OUTER WALL  ring 0   800 HP   slots: left, gatehouse, right
+ ==[t]===[G t]===[t]==   INNER WALL  ring 1  1000 HP  (16 m behind)
+ ==[t]===[G H]===[t]==   KEEP        ring 2  1200 HP  (16 m behind; the hero holds its gatehouse)
 ```
 
 - **The hero stands on the keep** (playtest 1, 2026-12-16): the last tier. It **holds fire until
   the horde breaks through to the keep** (2026-12-17): once the keep is the last wall standing it
-  takes up arms, shooting the nearest enemy within 56 m ("The hero takes up arms"). The camera
-  frames the keep at the bottom and the spawn line at the top.
+  takes up arms, shooting the nearest enemy within 56 m ("The hero takes up arms").
+- **Towers stand on the walls (2026-12-17, G13g):** 3 slots per wall (left, the gatehouse in the
+  middle, right); the keep has 2, its gatehouse is the hero's post. **A wall's towers fall with
+  it**, and its empty slots are gone too: build on the outer wall to hold it now, or further back
+  to keep them longer (inner towers reach less of the field until the walls in front fall).
+  Archer Tower 24 m, Ballista 34 m range.
+- **Walls 16 m apart.** The camera frames the standing wall's field (spawn line at the top) down
+  to the wall behind it; the keep and the hero come into view once you fall back to the inner
+  wall.
 
 ## Autochess combat (decided 2026-12-17, D14)
 The fight runs itself; the player's skill is the **setup** and the **timing**.
@@ -35,7 +40,7 @@ The fight runs itself; the player's skill is the **setup** and the **timing**.
   road (18 columns); only a bigger army than that gets deeper. A small army leaves the edges open,
   so flankers walk past to the wall and towers / archers have to deal with them. No steering.
 - **Draft** shows the next wave and where across the road each part comes in ("Next: 33 Goblins
-  (left), 33 Goblins (right)"). Tower cards go on a build spot; soldier cards just join the line.
+  (left), 33 Goblins (right)"). Tower cards go on a wall slot; soldier cards just join the line.
   A 2 s pause follows the pick (READY skips it).
 - **Abilities** are taps with cooldowns, used by the whole army (one finger, no targeting):
   BRACE (4 s shield wall, half damage taken and dealt, 10 s cooldown), VOLLEY (3 s of archers

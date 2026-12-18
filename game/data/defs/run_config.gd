@@ -53,9 +53,9 @@ extends Resource
 @export_group("Siege")
 ## Ring HP: outer wall, inner wall, keep (docs/siege-design.md).
 @export var ring_hp: PackedInt32Array = PackedInt32Array([800, 1000, 1200])
-## Distance between rings, metres (each ring is further behind the outer wall at z = 0). Kept
-## short so the camera shows the keep (and the hero on it) and the spawn line at once.
-@export_range(4.0, 40.0, 0.5, "suffix:m") var ring_gap: float = 9.0
+## Distance between rings, metres (each ring is further behind the outer wall at z = 0). The camera
+## frames the standing wall and the one behind it, so the keep shows once you fall back to it.
+@export_range(4.0, 40.0, 0.5, "suffix:m") var ring_gap: float = 16.0
 ## Gap between the army's back rank and the standing ring, metres.
 @export_range(0.0, 10.0, 0.1, "suffix:m") var army_wall_gap: float = 1.5
 ## Waves appear this far in front of the standing wall (just past the top of the screen).
@@ -68,9 +68,9 @@ extends Resource
 @export_range(10.0, 120.0, 1.0, "suffix:m") var siege_hero_gun_range: float = 56.0
 ## Enemies only fight a soldier that is this close (blocking them); otherwise they go for the wall.
 @export_range(0.5, 20.0, 0.5, "suffix:m") var enemy_block_range: float = 4.0
-## Build spots: this far outside the road edge, at these distances in front of the outer wall.
-@export_range(0.0, 10.0, 0.1, "suffix:m") var spot_outside_road: float = 2.4
-@export var spot_ahead: PackedFloat32Array = PackedFloat32Array([6.0, 16.0, 26.0])
+## Tower slots on every wall: left and right this far from the centre, plus the gatehouse in the
+## middle (the keep's gatehouse is the hero's post, so the keep has two slots).
+@export_range(1.0, 12.0, 0.5, "suffix:m") var wall_slot_x: float = 6.0
 ## Pause between picking a card and the wave (READY skips it).
 @export_range(0.0, 30.0, 0.5, "suffix:s") var build_prep_s: float = 2.0
 ## The army's line is this many ranks deep per band and widens with its size until it fills the

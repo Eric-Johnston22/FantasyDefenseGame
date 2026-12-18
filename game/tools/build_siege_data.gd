@@ -84,14 +84,14 @@ func _build() -> void:
 	var skeleton := load(OUT + "enemies/skeleton.tres") as EnemyDef
 	var troll := load(OUT + "enemies/troll.tres") as EnemyDef
 
-	var archer_tower := _tower("archer_tower", "Archer Tower", 20.0, 4.0, 10, 32.0, Color(0.55, 0.62, 0.75), 4.5)
-	var ballista := _tower("ballista", "Ballista", 30.0, 0.8, 80, 45.0, Color(0.6, 0.48, 0.32), 3.0)
+	var archer_tower := _tower("archer_tower", "Archer Tower", 24.0, 4.0, 10, 32.0, Color(0.55, 0.62, 0.75), 4.5)
+	var ballista := _tower("ballista", "Ballista", 34.0, 0.8, 80, 45.0, Color(0.6, 0.48, 0.32), 3.0)
 
 	var cards: Array[CardDef] = []
-	var c := _card("archer_tower", "Archer Tower", "Build a tower: 20 m range, fast arrows.", CardDef.Effect.TOWER, 14)
+	var c := _card("archer_tower", "Archer Tower", "Tower on a wall: 24 m range, fast arrows. Falls with its wall.", CardDef.Effect.TOWER, 14)
 	c.tower = archer_tower
 	cards.append(_save(c, "cards/archer_tower.tres") as CardDef)
-	c = _card("ballista", "Ballista", "Build a ballista: long range, heavy bolts. Kills trolls.", CardDef.Effect.TOWER)
+	c = _card("ballista", "Ballista", "Ballista on a wall: long range, heavy bolts. Kills trolls.", CardDef.Effect.TOWER)
 	c.tower = ballista
 	cards.append(_save(c, "cards/ballista.tres") as CardDef)
 	c = _card("militia_muster", "Militia Muster", "+24 Militia now.", CardDef.Effect.ADD_UNITS, 12)

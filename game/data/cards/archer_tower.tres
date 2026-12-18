@@ -7,6 +7,6 @@
 script = ExtResource("1_tu54r")
 id = &"archer_tower"
 title = "Archer Tower"
-description = "Build a tower: 20 m range, fast arrows."
+description = "Tower on a wall: 24 m range, fast arrows. Falls with its wall."
 tower = ExtResource("2_mu6an")
 weight = 14

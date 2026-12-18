@@ -362,8 +362,8 @@ func _towers(tick: int, h: Horde, f: Fortress) -> void:
 	var rune: RuneDef = _runes[UnitDef.Role.RANGED]
 	for s in f.spot_pos.size():
 		var def: TowerDef = f.spot_tower[s]
-		if def == null or tick < f.spot_next_tick[s]:
-			continue
+		if def == null or tick < f.spot_next_tick[s] or not f.spot_alive(s):
+			continue # empty, reloading, or its wall has fallen
 		var p: Vector2 = f.spot_pos[s]
 		var reject: int = 0 if def.can_hit_air else Horde.FLAG_FLYING
 		var n: int = horde_grid.query_radius(p, def.attack_range + h.max_radius, _scratch_wide, reject)
