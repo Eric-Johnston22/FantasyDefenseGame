@@ -26,6 +26,9 @@ const RISE_TIME: float = 0.4
 
 var _store: Object
 var _has_burn: bool = false
+var _has_chill: bool = false
+## Chilled enemies (Frost, D25) take on this frosty tint.
+const CHILL_TINT := Color(0.62, 0.85, 1.0)
 var _has_revives: bool = false
 var _die_time: float = 0.35
 var _material: ShaderMaterial
@@ -42,6 +45,7 @@ func setup(store: Object, die_time: float = 0.35) -> void:
 	_half_heights.clear()
 	_store = store
 	_has_burn = "burn_t" in store
+	_has_chill = "chill_t" in store
 	_has_revives = "revives" in store
 	_die_time = die_time
 	_material = ShaderMaterial.new()
@@ -151,6 +155,9 @@ func update_view(alpha: float, sim_time: float) -> void:
 	var burn_t := PackedFloat32Array()
 	if _has_burn:
 		burn_t = s.burn_t
+	var chill_t := PackedFloat32Array()
+	if _has_chill:
+		chill_t = s.chill_t
 	var revives := PackedByteArray()
 	if _has_revives:
 		revives = s.revives
@@ -183,6 +190,8 @@ func update_view(alpha: float, sim_time: float) -> void:
 			buf[o + 4] = 0.0; buf[o + 5] = sc.y; buf[o + 6] = 0.0; buf[o + 7] = half_h + extra - _half_heights[t] * (1.0 - sc.y)
 			buf[o + 8] = 0.0; buf[o + 9] = 0.0; buf[o + 10] = sc.z; buf[o + 11] = p.y
 			var c: Color = tint * dim
+			if _has_chill and chill_t[i] > 0.0:
+				c = c.lerp(CHILL_TINT, 0.6)
 			var burn: float = clampf(burn_t[i] / BURN_FADE, 0.0, 1.0) if _has_burn else 0.0
 			buf[o + 12] = c.r; buf[o + 13] = c.g; buf[o + 14] = c.b; buf[o + 15] = 1.0 - burn
 			buf[o + 16] = fposmod(float(ids[i]) * 0.618034, 1.0)

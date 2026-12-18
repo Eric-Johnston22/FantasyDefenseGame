@@ -89,9 +89,10 @@ func test_burning_blocks_regen_while_burning_and_after() -> void:
 	h.hp[0] = 300.0
 	_hit(a, 0, 10.0, RuneDef.Element.FIRE, 2.0) # Burning 4 s at 2/s = 8 more
 	_ticks(a, 225) # 7.5 s: 4 s burning + 3.5 s of the block after the last DoT tick
-	assert_almost_eq(h.hp[0], 292.0 - _through_hide(10.0) + 20.0 * DT, 0.1, "burned for 8 (Burning ignores armor), healed only the tick before the hit")
+	var burned: float = 8.0 * DamageTable.new().elem_mult(RuneDef.Element.FIRE, troll.nature) # trolls fear fire: 150%
+	assert_almost_eq(h.hp[0], 300.0 - burned - _through_hide(10.0) + 20.0 * DT, 0.15, "burned for 12 (no armor; one DoT tick of slack), healed only the tick before the hit")
 	_ticks(a, 60)
-	assert_gt(h.hp[0], 293.5 - _through_hide(10.0), "regen resumes 4 s after the burn ends")
+	assert_gt(h.hp[0], 301.5 - burned - _through_hide(10.0), "regen resumes 4 s after the burn ends")
 
 
 func test_skeleton_collapses_rises_whole_and_runs_out_of_lives() -> void:
@@ -132,26 +133,46 @@ func test_bone_piles_are_not_targets() -> void:
 	assert_eq(h.ustate[0], Horde.UState.DOWN)
 
 
-func test_fire_kill_stops_reassembly() -> void:
+func test_holy_kill_stops_reassembly() -> void:
 	var a := _arena([_sure_skeleton()] as Array[EnemyDef])
 	var h: Horde = a[1]
 	h.spawn(0, Vector2(0.0, -30.0), 0)
-	_hit(a, 0, 999.0, RuneDef.Element.FIRE)
+	_hit(a, 0, 999.0, RuneDef.Element.HOLY)
 	_ticks(a, 1)
-	assert_eq(h.ustate[0], Horde.UState.DYING, "fire-killed skeletons turn to dust")
+	assert_eq(h.ustate[0], Horde.UState.DYING, "struck down by Holy, the dead stay dead (D25)")
 
 
-func test_burning_skeleton_killed_by_steel_stays_dead() -> void:
+func test_fire_no_longer_stops_reassembly() -> void:
 	var a := _arena([_sure_skeleton()] as Array[EnemyDef])
 	var h: Horde = a[1]
 	h.spawn(0, Vector2(0.0, -30.0), 0)
-	_hit(a, 0, 1.0, RuneDef.Element.FIRE, 2.0)
+	_hit(a, 0, 999.0, RuneDef.Element.FIRE, 2.0)
 	_ticks(a, 1)
-	assert_gt(h.burn_t[0], 0.0)
-	_hit(a, 0, 999.0) # physical, while burning
+	assert_eq(h.ustate[0], Horde.UState.DOWN, "burned bones still rise: that is Holy's job now (D25)")
+
+
+func test_consecrated_skeleton_killed_by_steel_stays_dead() -> void:
+	var a := _arena([_sure_skeleton()] as Array[EnemyDef])
+	var h: Horde = a[1]
+	h.spawn(0, Vector2(0.0, -30.0), 0)
+	_hit(a, 0, 1.0, RuneDef.Element.HOLY)
+	_ticks(a, 1)
+	assert_gt(h.holy_t[0], 0.0)
+	_hit(a, 0, 999.0) # physical, within the Holy window
 	_ticks(a, 1)
 	assert_eq(h.ustate[0], Horde.UState.DYING)
 	assert_eq((a[2] as CombatSystem).collapses, 0)
+
+
+func test_the_holy_window_runs_out() -> void:
+	var a := _arena([_sure_skeleton()] as Array[EnemyDef])
+	var h: Horde = a[1]
+	h.spawn(0, Vector2(0.0, -30.0), 0)
+	_hit(a, 0, 1.0, RuneDef.Element.HOLY)
+	_ticks(a, int((CombatSystem.HOLY_WINDOW_S + 0.2) / DT))
+	_hit(a, 0, 999.0)
+	_ticks(a, 1)
+	assert_eq(h.ustate[0], Horde.UState.DOWN, "struck by Holy too long ago: it rises")
 
 
 func test_reassembly_chance_is_about_three_in_four_and_seeded() -> void:

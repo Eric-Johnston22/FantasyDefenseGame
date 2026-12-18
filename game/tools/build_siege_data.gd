@@ -85,7 +85,7 @@ func _build() -> void:
 	var skeleton := load(OUT + "enemies/skeleton.tres") as EnemyDef
 	var troll := load(OUT + "enemies/troll.tres") as EnemyDef
 	# Siege engines (D17 step 2): Fortified (D25: arrows barely scratch them, the ballista breaks them),
-	# wooden (Burning x15). Rams and catapults are Siege: x2 against the stone walls.
+	# Wooden (D25 phase 2: Fire does 1000%). Rams and catapults are Siege: x2 against the stone walls.
 	var ram := EnemyDef.new()
 	ram.id = &"battering_ram"
 	ram.display_name = "Battering Ram"
@@ -99,7 +99,7 @@ func _build() -> void:
 	ram.attack_type = DamageTable.Attack.SIEGE
 	ram.armor_type = DamageTable.Armor.FORTIFIED
 	ram.armor = 4
-	ram.burn_mult = 15.0
+	ram.nature = DamageTable.Nature.WOODEN
 	ram.tint = Color(0.62, 0.34, 0.22)
 	ram.body = EnemyDef.Body.RAM
 	ram = _save(ram, "enemies/battering_ram.tres") as EnemyDef
@@ -113,7 +113,7 @@ func _build() -> void:
 	siege_tower.siege = EnemyDef.Siege.TOWER
 	siege_tower.armor_type = DamageTable.Armor.FORTIFIED
 	siege_tower.armor = 6
-	siege_tower.burn_mult = 15.0
+	siege_tower.nature = DamageTable.Nature.WOODEN
 	siege_tower.tint = Color(0.56, 0.36, 0.26)
 	siege_tower.body = EnemyDef.Body.SIEGE_TOWER
 	siege_tower = _save(siege_tower, "enemies/siege_tower.tres") as EnemyDef
@@ -130,7 +130,7 @@ func _build() -> void:
 	catapult.attack_type = DamageTable.Attack.SIEGE
 	catapult.armor_type = DamageTable.Armor.FORTIFIED
 	catapult.armor = 4
-	catapult.burn_mult = 15.0
+	catapult.nature = DamageTable.Nature.WOODEN
 	catapult.tint = Color(0.6, 0.4, 0.28)
 	catapult.body = EnemyDef.Body.CATAPULT
 	catapult = _save(catapult, "enemies/catapult.tres") as EnemyDef
@@ -144,6 +144,7 @@ func _build() -> void:
 	kobold.speed = 3.4
 	kobold.radius = 0.25
 	kobold.hooks = true
+	kobold.cold_blooded = true # a reptile: Frost chills it twice as long
 	kobold.tint = Color(0.88, 0.55, 0.18)
 	kobold.body = EnemyDef.Body.CAPSULE
 	kobold = _save(kobold, "enemies/kobold.tres") as EnemyDef
@@ -160,6 +161,7 @@ func _build() -> void:
 	ogre.attack_type = DamageTable.Attack.SIEGE
 	ogre.armor_type = DamageTable.Armor.HEAVY
 	ogre.armor = 3
+	ogre.nature = DamageTable.Nature.BRUTE
 	ogre.tint = Color(0.5, 0.56, 0.3)
 	ogre.body = EnemyDef.Body.HULK
 	ogre = _save(ogre, "enemies/ogre.tres") as EnemyDef
@@ -189,7 +191,7 @@ func _build() -> void:
 	c = _card("knights_hall", "Knights' Hall", "Every 3 Militia become 1 Knight.", CardDef.Effect.PROMOTE, 8)
 	c.unit = militia
 	cards.append(_save(c, "cards/knights_hall.tres") as CardDef)
-	c = _card("fire_arrows", "Fire Arrows", "Archers and towers set enemies Burning. Stops regen and reassembly; siege engines burn down.", CardDef.Effect.RUNE, 8)
+	c = _card("fire_arrows", "Fire Arrows", "Archers and towers set enemies Burning. Trolls can't regenerate while they burn; siege engines go up like kindling.", CardDef.Effect.RUNE, 8)
 	c.rune = fire
 	cards.append(_save(c, "cards/fire_arrows.tres") as CardDef)
 	c = _card("masons", "Masons", "Walls +25% max HP; repair the current wall.", CardDef.Effect.MASONS, 8)

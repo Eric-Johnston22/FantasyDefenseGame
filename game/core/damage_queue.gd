@@ -16,8 +16,10 @@ var target_id := PackedInt32Array() # id snapshot: a packet whose target row was
 var amount := PackedFloat32Array()
 var dtype := PackedByteArray()      # RuneDef.Element (NONE = physical)
 var src := PackedByteArray()
-var burn_dps := PackedFloat32Array() # on-hit Burning payload (0 = none)
-var burn_s := PackedFloat32Array()
+## On-hit rune payload, read by the packet's element (dtype): Fire = Burning dps for status_s
+## seconds; Frost = Chilled for status_s seconds; Holy = Smite, status_amt extra Holy damage.
+var status_amt := PackedFloat32Array()
+var status_s := PackedFloat32Array()
 ## Packets lost because the queue was full (raise CAPACITY if this is ever non-zero).
 var overflow: int = 0
 
@@ -28,12 +30,12 @@ func _init() -> void:
 	amount.resize(CAPACITY)
 	dtype.resize(CAPACITY)
 	src.resize(CAPACITY)
-	burn_dps.resize(CAPACITY)
-	burn_s.resize(CAPACITY)
+	status_amt.resize(CAPACITY)
+	status_s.resize(CAPACITY)
 
 
 func push(t: int, t_id: int, amt: float, d_type: int = RuneDef.Element.NONE, source: int = SRC_MELEE,
-		p_burn_dps: float = 0.0, p_burn_s: float = 0.0) -> void:
+		p_status_amt: float = 0.0, p_status_s: float = 0.0) -> void:
 	if count >= CAPACITY:
 		overflow += 1
 		return
@@ -42,8 +44,8 @@ func push(t: int, t_id: int, amt: float, d_type: int = RuneDef.Element.NONE, sou
 	amount[count] = amt
 	dtype[count] = d_type
 	src[count] = source
-	burn_dps[count] = p_burn_dps
-	burn_s[count] = p_burn_s
+	status_amt[count] = p_status_amt
+	status_s[count] = p_status_s
 	count += 1
 
 

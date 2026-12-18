@@ -1,6 +1,6 @@
 # Unit stat system: proposal (D25, proposed 2026-12-18, rev 2)
 
-Status: **accepted; phase 1 built 2026-12-18** (physical types, the armor table, % armor, data re-based: `data/defs/damage_table.gd`). Phases 2-6 to come. Rock splash is still flat 25 until phase 3 (soldier armor now applies to it). The idea is inspired by Warcraft 3's attack and armor types; the table, the types and the numbers are our own, sized for crowds on a phone. Decisions it would make are logged as D25 in [decisions.md](decisions.md). Once the open questions at the end are answered, it becomes a plan.
+Status: **accepted; phases 1 and 2 built 2026-12-18.** Phase 1: physical types, the armor table, % armor, data re-based (`data/defs/damage_table.gd`). Phase 2: natures, the element table, Fire through it, Holy keeps the dead down, Chilled. Phases 3-6 to come. Rock splash is still flat 25 until phase 3 (soldier armor now applies to it). The idea is inspired by Warcraft 3's attack and armor types; the table, the types and the numbers are our own, sized for crowds on a phone. Decisions it would make are logged as D25 in [decisions.md](decisions.md). Once the open questions at the end are answered, it becomes a plan.
 
 **Rev 2:** the elements **Ice, Fire and Holy** replace the generic "Magic" attack type, each with fantasy-trope strengths and weaknesses. Elements care about what a creature *is* (its nature), not what it wears (its armor).
 
@@ -104,7 +104,7 @@ Damage dealt in %:
 **Ice slows.**
 - Its damage is modest; its strength is the **slow**, which is the strongest effect there is against a tide.
 - Strong: fire-born things, and **cold-blooded kobolds** (they are reptiles: a chill lasts twice as long on them).
-- Weak: **the dead don't feel the cold** (half damage, half the slow), and frost-born things are immune.
+- Weak: **the dead don't feel the cold** (half damage, and a chill on them lasts half as long), and frost-born things are immune.
 - Effect: **Chilled**, -40% move speed and attack rate for 3 s; it doesn't stack.
 - *Optional:* **Shatter**: a Chilled enemy takes +25% from Siege. Frozen things break.
 

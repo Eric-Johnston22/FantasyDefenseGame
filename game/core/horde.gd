@@ -53,6 +53,8 @@ var next_attack_tick := PackedInt32Array()
 var hit_t := PackedFloat32Array()         # sim time of the last hit, -1 = never (hit flash)
 var burn_t := PackedFloat32Array()        # Burning seconds left (0 = not burning)
 var burn_dps := PackedFloat32Array()
+var chill_t := PackedFloat32Array()       # Chilled seconds left (Frost, D25): slower moves and swings
+var holy_t := PackedFloat32Array()        # seconds a Holy strike still keeps the dead from rising
 ## Damage already on its way (arrows in flight), recomputed every tick: archers skip enemies that
 ## are as good as dead, so a volley sweeps the horde instead of overkilling the nearest goblin.
 var incoming := PackedFloat32Array()
@@ -114,6 +116,8 @@ func _init(p_types: Array[EnemyDef], cfg: RunConfig) -> void:
 	hit_t.resize(CAPACITY)
 	burn_t.resize(CAPACITY)
 	burn_dps.resize(CAPACITY)
+	chill_t.resize(CAPACITY)
+	holy_t.resize(CAPACITY)
 	incoming.resize(CAPACITY)
 	revives.resize(CAPACITY)
 	regen_block_t.resize(CAPACITY)
@@ -159,6 +163,8 @@ func spawn(t: int, at: Vector2, grp: int) -> int:
 	hit_t[i] = -1.0
 	burn_t[i] = 0.0
 	burn_dps[i] = 0.0
+	chill_t[i] = 0.0
+	holy_t[i] = 0.0
 	incoming[i] = 0.0
 	revives[i] = 0
 	regen_block_t[i] = 0.0
@@ -191,6 +197,7 @@ func collapse(i: int) -> void:
 	target_id[i] = 0
 	burn_t[i] = 0.0
 	burn_dps[i] = 0.0
+	chill_t[i] = 0.0
 
 
 ## Wakes groups the hero has reached, raises bone piles whose time is up, moves awake enemies
@@ -230,7 +237,7 @@ func step(dt: float, w: Warband, anchor: Vector2) -> void:
 				hit_t[i] = -1.0
 			continue
 		var def: EnemyDef = types[type_idx[i]]
-		var desired := Vector2(0.0, def.speed * speed_mult) # marching down its lane toward the army's line
+		var desired := Vector2(0.0, def.speed * speed_mult * CombatSystem.pace(self, i)) # marching down its lane toward the army's line
 		if group_awake[group[i]] != 0:
 			desired = Vector2.ZERO
 			var goal: Vector2 = anchor
@@ -289,7 +296,7 @@ func step(dt: float, w: Warband, anchor: Vector2) -> void:
 			var to_goal: Vector2 = goal - pos[i]
 			var d: float = to_goal.length()
 			if d > stop_at and d > 0.001:
-				desired = to_goal / d * def.speed * speed_mult
+				desired = to_goal / d * def.speed * speed_mult * CombatSystem.pace(self, i)
 		vel[i] = vel[i].move_toward(desired, ACCEL * dt)
 		pos[i] += vel[i] * dt
 	_compact_dead()
@@ -350,6 +357,8 @@ func _swap_remove(i: int) -> void:
 		hit_t[i] = hit_t[last]
 		burn_t[i] = burn_t[last]
 		burn_dps[i] = burn_dps[last]
+		chill_t[i] = chill_t[last]
+		holy_t[i] = holy_t[last]
 		incoming[i] = incoming[last]
 		revives[i] = revives[last]
 		regen_block_t[i] = regen_block_t[last]
@@ -368,6 +377,8 @@ func hash_bytes() -> PackedByteArray:
 	b.append_array(vel.slice(0, count).to_byte_array())
 	b.append_array(hp.slice(0, count).to_byte_array())
 	b.append_array(burn_t.slice(0, count).to_byte_array())
+	b.append_array(chill_t.slice(0, count).to_byte_array())
+	b.append_array(holy_t.slice(0, count).to_byte_array())
 	b.append_array(revives.slice(0, count))
 	b.append_array(regen_block_t.slice(0, count).to_byte_array())
 	b.append_array(target_id.slice(0, count).to_byte_array())

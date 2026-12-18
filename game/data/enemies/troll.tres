@@ -19,5 +19,6 @@ cleave_targets = 3
 cleave_arc_m = 2.0
 armor_type = 2
 armor = 2
+nature = 1
 tint = Color(0.52, 0.38, 0.66, 1)
 body = 3

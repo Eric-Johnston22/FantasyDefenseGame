@@ -179,3 +179,16 @@ Entries before 2026-12-17 were reconstructed from commit history and the plan.
   3-4 instead of 3-5: arrows on wave 3's skeletons are weaker). The hero's Pierce bolt now
   one-shots a goblin (9 on 8 HP).
 - **Next:** phase 2, elements (Fire / Ice / Holy x natures).
+
+## 2026-12-18: Stat system phase 2: elements against natures (D25)
+- **Ask:** "yes push each commit, then start phase 2". From now on every commit is pushed.
+- **What:** `DamageTable.Nature` and `elem_percent` (Fire / Holy / Frost x 8 natures);
+  `EnemyDef.nature`, `cold_blooded`; `burn_mult` retired (Fire x Wooden 1000%). Rune payload renamed
+  `status_amt` / `status_s` and read by element in `CombatSystem.hit_rune`: Fire = Burning, Frost =
+  Chilled (`Horde.chill_t`; `CombatSystem.pace` slows moves and swings 40%), Holy = Smite +
+  `Horde.holy_t` (6 s: the dead don't rise). Skeletons are countered by Holy, no longer Fire.
+  Burning: engines 30 -> 20/s, trolls 2 -> 3/s. Chilled enemies tinted pale blue.
+- **Results:** 234 tests (Holy kill / window / steel-after-Holy, fire no longer stops rising, the
+  table, chill durations, slower march and swings, Smite through armor). Bots unchanged from phase 1
+  (Fire Arrows bots still lose at wave 3). No Frost or Holy card yet: phase 4.
+- **Next:** phase 3 (targets, splash, acquisition range per unit).

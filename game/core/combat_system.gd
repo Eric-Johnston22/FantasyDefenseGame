@@ -36,6 +36,10 @@ var projectiles := Projectiles.new()
 ## Attack type x armor type (D25): every physical hit is scaled by it when pushed; the target's
 ## armor value is applied when the packet resolves.
 var table: DamageTable
+## Holy: a skeleton struck by Holy this recently doesn't reassemble (D25 phase 2).
+const HOLY_WINDOW_S: float = 6.0
+## Chilled: move and attack this much slower.
+const CHILL_SLOW: float = 0.4
 var _scratch := PackedInt32Array()
 var _scratch_wide := PackedInt32Array() # ranged queries can see a whole blob
 var _runes: Array[RuneDef] = [null, null, null]
@@ -244,6 +248,11 @@ func zone_of(z: float) -> int:
 	return Z_WALL if z <= wall_z1 else Z_COURT
 
 
+## Enemy e's move and attack pace: Chilled enemies are CHILL_SLOW slower (D25 phase 2).
+static func pace(h: Horde, e: int) -> float:
+	return 1.0 - CHILL_SLOW if h.chill_t[e] > 0.0 else 1.0
+
+
 ## Attack type `attack` against enemy e's armor type (D25).
 func _vs_enemy(attack: int, h: Horde, e: int) -> float:
 	return table.mult(attack, h.types[h.type_idx[e]].armor_type)
@@ -347,7 +356,7 @@ func _enemy_swings(tick: int, w: Warband, h: Horde) -> void:
 		unit_dq.push(t, w.ids[t], def.damage * table.mult(def.attack_type, w.types[w.type_idx[t]].armor_type))
 		if def.cleave_targets > 1:
 			_cleave(t, def, w)
-		h.next_attack_tick[e] = tick + _period(def.attacks_per_sec)
+		h.next_attack_tick[e] = tick + _period(def.attacks_per_sec * pace(h, e))
 
 
 ## A cleaving swing also hits up to cleave_targets - 1 other units within cleave_arc_m of its
@@ -373,16 +382,17 @@ func _resolve_horde(now: float, h: Horde) -> void:
 			continue # stale, or already dead this tick: overkill is dropped
 		var def: EnemyDef = h.types[h.type_idx[e]]
 		var amt: float = dq.amount[k]
+		var element: int = dq.dtype[k]
 		if dq.src[k] == DamageQueue.SRC_DOT:
-			amt *= def.burn_mult # wooden engines burn well; Burning ignores armor
+			amt *= table.elem_mult(element, def.nature) # Burning: Fire vs its nature; ignores armor
 		else:
 			amt *= DamageTable.armor_factor(def.armor) # % armor (D25); the type was applied at the push
+			hit_rune(e, def, element, dq.status_amt[k], dq.status_s[k], h)
+			if element == RuneDef.Element.HOLY: # Smite: extra Holy damage, through no armor
+				amt += dq.status_amt[k] * table.elem_mult(element, def.nature)
 		h.hp[e] -= amt
 		if dq.src[k] != DamageQueue.SRC_DOT:
 			h.hit_t[e] = now # DoT ticks don't flash (burning has its own look)
-		if dq.burn_dps[k] > 0.0: # Burning: refresh, strongest wins (no stacking)
-			h.burn_t[e] = maxf(h.burn_t[e], dq.burn_s[k])
-			h.burn_dps[e] = maxf(h.burn_dps[e], dq.burn_dps[k])
 		var countered: bool = dq.dtype[k] != RuneDef.Element.NONE and def.countered_by.has(dq.dtype[k])
 		if countered and def.regen_per_sec > 0.0:
 			h.regen_block_t[e] = maxf(h.regen_block_t[e], def.regen_suppress_s)
@@ -396,10 +406,27 @@ func _resolve_horde(now: float, h: Horde) -> void:
 	dq.clear()
 
 
-## A reassembling enemy at 0 HP collapses instead of dying: if it has revives left, isn't burning
-## and wins the roll. The roll is drawn last so fire-killed skeletons don't consume the stream.
+## The status a rune's hit leaves (D25 phase 2), by element: Fire sets Burning (refresh, strongest
+## wins, no stacking); Frost sets Chilled (cold-blooded: twice as long; the dead: half as long);
+## Holy consecrates (the dead stay dead for HOLY_WINDOW_S).
+func hit_rune(e: int, def: EnemyDef, element: int, s_amt: float, s_s: float, h: Horde) -> void:
+	match element:
+		RuneDef.Element.FIRE:
+			if s_amt > 0.0:
+				h.burn_t[e] = maxf(h.burn_t[e], s_s)
+				h.burn_dps[e] = maxf(h.burn_dps[e], s_amt)
+		RuneDef.Element.FROST:
+			var t: float = s_s * (2.0 if def.cold_blooded else 1.0) * (0.5 if def.nature == DamageTable.Nature.UNDEAD else 1.0)
+			h.chill_t[e] = maxf(h.chill_t[e], t)
+		RuneDef.Element.HOLY:
+			h.holy_t[e] = HOLY_WINDOW_S
+
+
+## A reassembling enemy at 0 HP collapses instead of dying: if it has revives left, wasn't struck by
+## Holy in the last HOLY_WINDOW_S, and wins the roll. The roll is drawn last so consecrated
+## skeletons don't consume the stream.
 func _rises_again(e: int, def: EnemyDef, h: Horde) -> bool:
-	if not def.has_trait(EnemyDef.Trait.REASSEMBLE) or h.revives[e] >= def.reassemble_max or h.burn_t[e] > 0.0:
+	if not def.has_trait(EnemyDef.Trait.REASSEMBLE) or h.revives[e] >= def.reassemble_max or h.holy_t[e] > 0.0:
 		return false
 	return _rng.chance(def.reassemble_chance)
 
@@ -522,7 +549,7 @@ func _enemy_wall_hits(tick: int, w: Warband, h: Horde, f: Fortress) -> void:
 		elif def.siege == EnemyDef.Siege.CATAPULT:
 			if h.pos[e].y + h.radius[e] + def.attack_range >= wz:
 				_throw_rock(tick, h.pos[e], def, f)
-				h.next_attack_tick[e] = tick + _period(def.attacks_per_sec)
+				h.next_attack_tick[e] = tick + _period(def.attacks_per_sec * pace(h, e))
 			continue
 		elif def.siege == EnemyDef.Siege.RAM and absf(h.pos[e].x) > Fortress.GATE_HALF + h.radius[e]:
 			continue # the ram only breaks gates
@@ -531,7 +558,7 @@ func _enemy_wall_hits(tick: int, w: Warband, h: Horde, f: Fortress) -> void:
 		elif h.pos[e].y + h.radius[e] + def.attack_range < wz:
 			continue # not at the wall yet
 		total += def.damage * table.mult(def.attack_type, DamageTable.Armor.FORTIFIED) # walls are stone
-		h.next_attack_tick[e] = tick + _period(def.attacks_per_sec)
+		h.next_attack_tick[e] = tick + _period(def.attacks_per_sec * pace(h, e))
 	total += _land_rocks(tick, w, f)
 	wall_hits_this_tick = total
 	ring_fell = f.damage(total)
@@ -843,6 +870,10 @@ func _tick_abilities(tick: int, w: Warband, f: Fortress) -> void:
 ## enemies heal unless their regen is blocked (see _resolve_horde) or they are burning.
 func _tick_statuses(h: Horde) -> void:
 	for e in h.count:
+		if h.chill_t[e] > 0.0:
+			h.chill_t[e] = maxf(0.0, h.chill_t[e] - GameSim.DT)
+		if h.holy_t[e] > 0.0:
+			h.holy_t[e] = maxf(0.0, h.holy_t[e] - GameSim.DT)
 		if h.regen_block_t[e] > 0.0:
 			h.regen_block_t[e] = maxf(0.0, h.regen_block_t[e] - GameSim.DT)
 		elif h.ustate[e] == Horde.UState.ALIVE and h.burn_t[e] <= 0.0:

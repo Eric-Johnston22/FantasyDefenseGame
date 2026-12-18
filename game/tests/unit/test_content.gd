@@ -74,7 +74,7 @@ func test_enemy_rules_match_tuning_table() -> void:
 	assert_true(skel.has_trait(EnemyDef.Trait.REASSEMBLE))
 	assert_eq([skel.reassemble_delay_s, skel.reassemble_chance, skel.reassemble_max], [2.0, 0.75, 2])
 	assert_has(troll.countered_by, RuneDef.Element.FIRE)
-	assert_has(skel.countered_by, RuneDef.Element.FIRE)
+	assert_has(skel.countered_by, RuneDef.Element.HOLY, "Holy keeps the dead down (D25)")
 	assert_eq([run.boss.max_hp, run.boss.regen_per_sec], [13500, 65.0])
 
 

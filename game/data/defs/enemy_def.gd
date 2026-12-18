@@ -51,13 +51,15 @@ enum Siege { NONE, RAM, TOWER, CATAPULT }
 ## catapults are Siege, so they break walls (DamageTable).
 @export var attack_type: DamageTable.Attack = DamageTable.Attack.NORMAL
 @export var armor_type: DamageTable.Armor = DamageTable.Armor.LIGHT
-## % reduction of physical hits with diminishing returns (DamageTable.armor_factor); Burning ignores it.
+## % reduction of physical hits with diminishing returns (DamageTable.armor_factor); elements ignore it.
 @export_range(-20, 100) var armor: int = 0
+## What it is, for the elements (DamageTable.elem_mult): Fire burns Wooden engines, Holy smites Undead.
+@export var nature: DamageTable.Nature = DamageTable.Nature.LIVING
+## Reptiles (kobolds): a Frost chill lasts twice as long.
+@export var cold_blooded: bool = false
 
 @export_group("Siege engine")
 @export var siege: Siege = Siege.NONE
-## Burning deals this many times its damage (wooden engines burn well: Fire Arrows counter them).
-@export_range(0.0, 50.0, 0.5) var burn_mult: float = 1.0
 
 @export_group("Visuals")
 @export var tint: Color = Color(1.0, 0.3, 0.25)

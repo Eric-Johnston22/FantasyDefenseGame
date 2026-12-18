@@ -109,3 +109,98 @@ func test_a_trolls_club_on_a_knight_goes_through_type_and_armor() -> void:
 		c.step(t, t * DT, w, h, Vector2.ZERO)
 		t += 1
 	assert_almost_eq(1000.0 - w.hp[0], _on_unit(troll, knight), 0.01, "25 x 75% x armor 3")
+
+
+# --- Elements against natures (D25 phase 2) -----------------------------------------------------
+
+func test_the_element_table_follows_the_tropes() -> void:
+	var F := RuneDef.Element.FIRE
+	var H := RuneDef.Element.HOLY
+	var I := RuneDef.Element.FROST
+	var N := DamageTable.Nature
+	assert_eq(tbl.elem_mult(F, N.WOODEN), 10.0, "wood burns")
+	assert_eq(tbl.elem_mult(F, N.BRUTE), 1.5, "trolls fear fire")
+	assert_eq(tbl.elem_mult(F, N.STONE), 0.25, "stone doesn't burn")
+	assert_eq(tbl.elem_mult(F, N.FIRE_BORN), 0.0, "fire-born are immune")
+	assert_eq(tbl.elem_mult(H, N.UNDEAD), 2.5, "holy smites the dead")
+	assert_eq(tbl.elem_mult(H, N.STONE), 0.0, "you can't smite a wall")
+	assert_eq(tbl.elem_mult(I, N.UNDEAD), 0.5, "the dead don't feel the cold")
+	assert_eq(tbl.elem_mult(I, N.FROST_BORN), 0.0)
+	assert_eq(tbl.elem_mult(RuneDef.Element.NONE, N.UNDEAD), 1.0, "no element: no change")
+	assert_eq(_e("battering_ram").nature, N.WOODEN)
+	assert_eq(_e("troll").nature, N.BRUTE)
+	assert_eq(_e("skeleton").nature, N.UNDEAD)
+	assert_true(_e("kobold").cold_blooded)
+
+
+func _arena(enemy: EnemyDef) -> Array:
+	var cfg := RunConfig.new()
+	var w := Warband.new([_u("militia")] as Array[UnitDef], cfg, SeededRng.new(1))
+	var h := Horde.new([enemy] as Array[EnemyDef], cfg)
+	return [w, h, CombatSystem.new(cfg)]
+
+
+func test_holy_smites_the_dead_through_their_armor() -> void:
+	var skel := _e("skeleton")
+	var a := _arena(skel)
+	var h: Horde = a[1]
+	var c: CombatSystem = a[2]
+	h.spawn(0, Vector2(0.0, -30.0), 0)
+	h.hp[0] = 1000.0
+	c.horde_dq.push(0, h.ids[0], 4.0, RuneDef.Element.HOLY, DamageQueue.SRC_MELEE, 3.0, 0.0) # club + Smite 3
+	c._resolve_horde(0.0, h)
+	assert_almost_eq(1000.0 - h.hp[0], 4.0 * DamageTable.armor_factor(skel.armor) + 3.0 * 2.5, 0.01,
+		"the club through its armor, the Smite 2.5x and through nothing")
+
+
+func _chill(enemy: EnemyDef, seconds: float) -> float:
+	var a := _arena(enemy)
+	var h: Horde = a[1]
+	var c: CombatSystem = a[2]
+	h.spawn(0, Vector2(0.0, -30.0), 0)
+	c.horde_dq.push(0, h.ids[0], 0.0, RuneDef.Element.FROST, DamageQueue.SRC_PROJECTILE, 0.0, seconds)
+	c._resolve_horde(0.0, h)
+	return h.chill_t[0]
+
+
+func test_chill_lasts_longer_on_reptiles_and_shorter_on_the_dead() -> void:
+	assert_almost_eq(_chill(_e("goblin"), 3.0), 3.0, 0.001)
+	assert_almost_eq(_chill(_e("kobold"), 3.0), 6.0, 0.001, "cold-blooded: twice as long")
+	assert_almost_eq(_chill(_e("skeleton"), 3.0), 1.5, 0.001, "the dead: half as long")
+
+
+func test_chilled_enemies_march_slower() -> void:
+	var dist: Array[float] = []
+	for chilled in [false, true]:
+		var a := _arena(_e("goblin"))
+		var w: Warband = a[0]
+		var h: Horde = a[1]
+		h.spawn(0, Vector2(0.0, -40.0), 0)
+		h.group_awake[0] = 1
+		var z0: float = h.pos[0].y
+		for k in 30:
+			if chilled:
+				h.chill_t[0] = 1.0
+			h.step(DT, w, Vector2.ZERO)
+		dist.append(h.pos[0].y - z0)
+	assert_almost_eq(dist[1] / dist[0], 1.0 - CombatSystem.CHILL_SLOW, 0.05, "40% slower")
+
+
+func test_chilled_enemies_swing_slower() -> void:
+	var hits: Array[float] = []
+	for chilled in [false, true]:
+		var a := _arena(_e("goblin"))
+		var w: Warband = a[0]
+		var h: Horde = a[1]
+		var c: CombatSystem = a[2]
+		w.spawn(0, Vector2.ZERO)
+		w.hp[0] = 1e6
+		h.spawn(0, Vector2(0.0, -0.7), 0)
+		h.hp[0] = 1e6
+		h.group_awake[0] = 1
+		for t in 300:
+			if chilled:
+				h.chill_t[0] = 1.0
+			c.step(t, t * DT, w, h, Vector2.ZERO)
+		hits.append(1e6 - w.hp[0])
+	assert_almost_eq(hits[1] / hits[0], 1.0 - CombatSystem.CHILL_SLOW, 0.1, "40% fewer blows")

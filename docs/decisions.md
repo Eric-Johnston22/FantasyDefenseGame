@@ -40,7 +40,7 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
 | D22 | Kobolds, ogres, catapults; engines abandoned | Trial | 2026-12-17 |
 | D23 | The player is meant to be overwhelmed | Decided | 2026-12-17 |
 | D24 | Ballista hunts big enemies; ramparts and ground are separate levels | Decided | 2026-12-18 |
-| D25 | Unit stat system: attack x armor types; elements Ice, Fire, Holy x natures | Accepted; phase 1 built | 2026-12-18 |
+| D25 | Unit stat system: attack x armor types; elements Ice, Fire, Holy x natures | Accepted; phases 1-2 built | 2026-12-18 |
 | D26 | Tone: classic high/low fantasy tropes, a little grimdark | Decided | 2026-12-18 |
 
 ---
@@ -257,6 +257,9 @@ Status key: **Decided** (in force), **Trial** (in force, to be confirmed by play
   re-based numbers went in as proposed, including the deliberate changes (arrows weak against
   skeletons, knights armored but crushed by ogres, crowds batter the gate at half strength). This
   supersedes D24's ballista x2: the ballista is Siege and hunts Heavy and Fortified armor.
+- **Phase 2 built (2026-12-18):** "start phase 2". Natures and the element table as proposed; Fire
+  no longer stops reassembly (only Holy, within 6 s of the strike; proposed default for that open
+  question); a chill on the undead lasts half as long (how "half the slow" was built).
 - **Open:** which element cards, the deliberate balance changes, upgrade
   cards under D23, knights vs trolls (questions at the end of the proposal). If accepted, it supersedes D24's ballista bonus
   (the targeting stays, through `prefers_armor`).

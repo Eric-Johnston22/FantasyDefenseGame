@@ -12,4 +12,5 @@ attacks_per_sec = 1.2
 speed = 3.4
 radius = 0.25
 hooks = true
+cold_blooded = true
 tint = Color(0.88, 0.55, 0.18, 1)

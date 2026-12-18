@@ -31,8 +31,8 @@ var damage := PackedFloat32Array()
 ## Physical damage type (DamageTable.Attack): the table is applied to whoever the shot strikes.
 var atk := PackedByteArray()
 var dtype := PackedByteArray()        # RuneDef.Element
-var burn_dps := PackedFloat32Array()
-var burn_s := PackedFloat32Array()
+var status_amt := PackedFloat32Array()
+var status_s := PackedFloat32Array()
 var target_idx := PackedInt32Array()  # the enemy it was aimed at (overkill bookkeeping only)
 var target_id := PackedInt32Array()
 var kind := PackedByteArray()
@@ -60,8 +60,8 @@ func _init() -> void:
 	damage.resize(CAPACITY)
 	atk.resize(CAPACITY)
 	dtype.resize(CAPACITY)
-	burn_dps.resize(CAPACITY)
-	burn_s.resize(CAPACITY)
+	status_amt.resize(CAPACITY)
+	status_s.resize(CAPACITY)
 	target_idx.resize(CAPACITY)
 	target_id.resize(CAPACITY)
 	kind.resize(CAPACITY)
@@ -85,8 +85,8 @@ func fire(from: Vector2, aim: Vector2, speed: float, dmg: float, d_type: int, b_
 	damage[i] = dmg
 	atk[i] = a_type
 	dtype[i] = d_type
-	burn_dps[i] = b_dps
-	burn_s[i] = b_s
+	status_amt[i] = b_dps
+	status_s[i] = b_s
 	target_idx[i] = t_idx
 	target_id[i] = t_id
 	kind[i] = KIND_ARROW
@@ -147,7 +147,7 @@ func step(dt: float, h: Horde, grid: SpatialGrid, scratch: PackedInt32Array, dq:
 				for k in m:
 					var e: int = scratch[k]
 					if h.ustate[e] == Horde.UState.ALIVE and (h.pos[e] - land).length() <= h.radius[e] + LOB_RADIUS:
-						dq.push(e, h.ids[e], _dmg_on(i, h, e), dtype[i], DamageQueue.SRC_PROJECTILE, burn_dps[i], burn_s[i])
+						dq.push(e, h.ids[e], _dmg_on(i, h, e), dtype[i], DamageQueue.SRC_PROJECTILE, status_amt[i], status_s[i])
 						lob_hits += 1
 						break
 				pos[i] = land
@@ -183,7 +183,7 @@ func step(dt: float, h: Horde, grid: SpatialGrid, scratch: PackedInt32Array, dq:
 			pos[i] = a.lerp(b, best_t)
 			alive = false
 		elif best_e >= 0:
-			dq.push(best_e, h.ids[best_e], _dmg_on(i, h, best_e), dtype[i], DamageQueue.SRC_PROJECTILE, burn_dps[i], burn_s[i])
+			dq.push(best_e, h.ids[best_e], _dmg_on(i, h, best_e), dtype[i], DamageQueue.SRC_PROJECTILE, status_amt[i], status_s[i])
 			pos[i] = a.lerp(b, best_t)
 			alive = false # no pierce yet (Piercing Volley boon, G20)
 		if not alive:
@@ -231,8 +231,8 @@ func _swap_remove(i: int) -> void:
 		damage[i] = damage[last]
 		atk[i] = atk[last]
 		dtype[i] = dtype[last]
-		burn_dps[i] = burn_dps[last]
-		burn_s[i] = burn_s[last]
+		status_amt[i] = status_amt[last]
+		status_s[i] = status_s[last]
 		target_idx[i] = target_idx[last]
 		target_id[i] = target_id[last]
 		kind[i] = kind[last]

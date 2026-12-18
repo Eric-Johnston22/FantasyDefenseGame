@@ -578,7 +578,8 @@ func test_engines_shrug_off_arrows_and_burn_well() -> void:
 	hp0 = sim.horde.hp[ram]
 	c.horde_dq.push(ram, sim.horde.ids[ram], 2.0, RuneDef.Element.FIRE, DamageQueue.SRC_DOT) # Burning
 	c._resolve_horde(0.0, sim.horde)
-	assert_almost_eq(hp0 - sim.horde.hp[ram], 2.0 * def.burn_mult, 0.01, "wood burns")
+	assert_almost_eq(hp0 - sim.horde.hp[ram], 2.0 * c.table.elem_mult(RuneDef.Element.FIRE, def.nature), 0.01, "wood burns")
+	assert_eq(def.nature, DamageTable.Nature.WOODEN)
 
 
 func test_a_docked_siege_tower_is_a_bridge_for_everyone() -> void:
